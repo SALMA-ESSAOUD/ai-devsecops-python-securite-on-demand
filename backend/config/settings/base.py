@@ -57,7 +57,7 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "anon": "100/day",
         "user": "1000/day",
-        "login": "5/15min",   # quota strict sur le login (ENF-S02)
+        # login est géré par LoginRateThrottle.parse_rate (fenêtre 15 min)
     },
     "EXCEPTION_HANDLER": "apps.auth.exceptions.secure_exception_handler",
 }
