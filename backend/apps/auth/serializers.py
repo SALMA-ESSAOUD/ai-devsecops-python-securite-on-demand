@@ -3,7 +3,8 @@ Serializers de l'authentification (tâche 2.1).
 
 - RegisterSerializer : valide l'inscription (EF-01).
 - LoginSerializer   : hérite de TokenObtainPairSerializer pour JWT (EF-02).
-  Remplace le serializer par défaut de SimpleJWT via SIMPLE_JWT[TOKEN_OBTAIN_SERIALIZER].
+  Remplace le serializer par défaut de SimpleJWT via
+  SIMPLE_JWT[TOKEN_OBTAIN_SERIALIZER].
 
 Règles de mot de passe (politique de complexité, ENF-S01) :
   - 8 caractères minimum
@@ -12,6 +13,7 @@ Règles de mot de passe (politique de complexité, ENF-S01) :
   - au moins un chiffre
 """
 import re
+from typing import ClassVar
 
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
@@ -29,7 +31,7 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["email", "password"]
+        fields: ClassVar[list[str]] = ["email", "password"]
 
     def validate_password(self, value):
         if not PASSWORD_PATTERN.match(value):
@@ -48,9 +50,8 @@ class RegisterSerializer(serializers.ModelSerializer):
 
 class LoginSerializer(TokenObtainPairSerializer):
     """
-    Surcharge minimale : on s'assure que le message d'erreur en cas
-    d'identifiants incorrects ne révèle pas si c'est l'email ou le mot
-    de passe qui est faux (menace T04).
+    Surcharge minimale : le message d'erreur en cas d'identifiants incorrects
+    ne révèle pas si c'est l'email ou le mot de passe qui est faux (menace T04).
     """
 
     def validate(self, attrs):
@@ -67,5 +68,7 @@ class UserMeSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["id", "email", "role", "created_at"]
-        read_only_fields = fields
+        fields: ClassVar[list[str]] = ["id", "email", "role", "created_at"]
+        read_only_fields: ClassVar[list[str]] = [
+            "id", "email", "role", "created_at"
+        ]

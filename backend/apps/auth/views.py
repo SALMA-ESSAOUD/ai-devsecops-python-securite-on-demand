@@ -8,6 +8,8 @@ Endpoints :
   POST /api/auth/refresh/       — émet un nouvel access token + rotation (public)
   GET  /api/auth/moi/           — profil de l'utilisateur connecté (authentifié)
 """
+from typing import ClassVar
+
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -26,8 +28,8 @@ class RegisterView(APIView):
     Accès public (AllowAny) : seul endpoint qui échappe au refus par défaut.
     """
 
-    authentication_classes = []
-    permission_classes = [AllowAny]
+    authentication_classes: ClassVar[list] = []
+    permission_classes: ClassVar[list] = [AllowAny]
 
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
@@ -46,9 +48,9 @@ class LoginView(APIView):
     Retourne access_token (15 min) et refresh_token (7 jours).
     """
 
-    authentication_classes = []
-    permission_classes = [AllowAny]
-    throttle_classes = [LoginRateThrottle]
+    authentication_classes: ClassVar[list] = []
+    permission_classes: ClassVar[list] = [AllowAny]
+    throttle_classes: ClassVar[list] = [LoginRateThrottle]
 
     def post(self, request):
         serializer = LoginSerializer(
@@ -65,7 +67,7 @@ class LogoutView(APIView):
     L'access token reste valide jusqu'à son expiration (15 min max).
     """
 
-    permission_classes = [IsAuthenticated]
+    permission_classes: ClassVar[list] = [IsAuthenticated]
 
     def post(self, request):
         refresh_token = request.data.get("refresh")
@@ -91,8 +93,8 @@ class TokenRefreshSecureView(TokenRefreshView):
     L'ancien refresh token est révoqué, un nouveau est émis.
     """
 
-    authentication_classes = []
-    permission_classes = [AllowAny]
+    authentication_classes: ClassVar[list] = []
+    permission_classes: ClassVar[list] = [AllowAny]
 
 
 class MeView(APIView):
@@ -101,7 +103,7 @@ class MeView(APIView):
     Retourne uniquement les champs non-sensibles.
     """
 
-    permission_classes = [IsAuthenticated]
+    permission_classes: ClassVar[list] = [IsAuthenticated]
 
     def get(self, request):
         serializer = UserMeSerializer(request.user)
