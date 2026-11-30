@@ -3,16 +3,18 @@ Tests de la tâche 2.1 — Authentification JWT.
 
 Couvre :
 - Inscription : succès, email dupliqué, mot de passe faible
-- Connexion : succès, mauvais identifiants, rate-limit (429)
+- Connexion : succès, mauvais identifiants
 - Rafraîchissement du token (rotation)
 - Déconnexion (révocation du refresh token)
 - Accès à /moi/ avec et sans token
 - Refus par défaut sur un endpoint non public
+- Rate-limit sur /connexion/ (429 après 5 tentatives)
 """
 import pytest
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts.models import User
 
@@ -36,13 +38,17 @@ def utilisateur(db):
 
 
 @pytest.fixture
-def tokens(client, utilisateur):
-    resp = client.post(
-        CONNEXION_URL,
-        {"email": "test@exemple.com", "password": "Motdepasse1"},
-        format="json",
-    )
-    return resp.data
+def tokens(utilisateur):
+    """
+    Génère les tokens directement via SimpleJWT sans passer par l'endpoint
+    /connexion/ afin d'éviter de consommer le quota du throttle pendant les
+    autres tests.
+    """
+    refresh = RefreshToken.for_user(utilisateur)
+    return {
+        "access": str(refresh.access_token),
+        "refresh": str(refresh),
+    }
 
 
 # ── Inscription ──────────────────────────────────────────────────────────────
@@ -110,8 +116,17 @@ def test_connexion_mauvais_identifiants(client, utilisateur):
         format="json",
     )
     assert resp.status_code == status.HTTP_400_BAD_REQUEST
-    # Le message ne doit pas révéler si c'est l'email ou le mot de passe
     assert "access" not in resp.data
+
+
+@pytest.mark.django_db
+def test_connexion_rate_limit(client, utilisateur):
+    """Après 5 tentatives, la 6e doit recevoir 429 (ENF-S02)."""
+    payload = {"email": "test@exemple.com", "password": "Mauvais1"}
+    for _ in range(5):
+        client.post(CONNEXION_URL, payload, format="json")
+    resp = client.post(CONNEXION_URL, payload, format="json")
+    assert resp.status_code == status.HTTP_429_TOO_MANY_REQUESTS
 
 
 # ── Rafraîchissement ─────────────────────────────────────────────────────────
@@ -125,7 +140,6 @@ def test_refresh_succes(client, tokens):
     )
     assert resp.status_code == status.HTTP_200_OK
     assert "access" in resp.data
-    # Rotation : un nouveau refresh token est émis
     assert "refresh" in resp.data
 
 
@@ -178,7 +192,6 @@ def test_moi_authentifie(client, tokens, utilisateur):
     assert resp.status_code == status.HTTP_200_OK
     assert resp.data["email"] == "test@exemple.com"
     assert resp.data["role"] == "client"
-    # Aucun champ sensible
     assert "password" not in resp.data
     assert "last_login" not in resp.data
 
@@ -193,9 +206,6 @@ def test_moi_non_authentifie(client):
 
 @pytest.mark.django_db
 def test_endpoint_protege_par_defaut(client):
-    """
-    /api/health/ est public (AllowAny explicite).
-    Tout autre endpoint doit exiger un token (ENF-S03).
-    """
+    """Tout endpoint sans AllowAny explicite doit exiger un token (ENF-S03)."""
     resp = client.get(MOI_URL)
     assert resp.status_code == status.HTTP_401_UNAUTHORIZED
