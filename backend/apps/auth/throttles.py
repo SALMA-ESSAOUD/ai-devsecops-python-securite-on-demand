@@ -3,7 +3,7 @@ Throttle strict pour les tentatives de connexion.
 
 Fenêtre de 15 minutes, 5 tentatives maximum par adresse IP (ENF-S02).
 DRF ne supporte pas "15min" nativement : on surcharge get_cache_key
-et parse_rate pour obtenir une fenêtre de 900 secondes (15 × 60).
+et parse_rate pour obtenir une fenêtre de 900 secondes (15 x 60).
 """
 from rest_framework.throttling import SimpleRateThrottle
 
