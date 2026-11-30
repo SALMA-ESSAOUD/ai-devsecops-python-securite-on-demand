@@ -4,16 +4,15 @@ SECRET_KEY et les credentials DB sont lus depuis l'environnement ;
 une erreur explicite est levée en prod si SECRET_KEY est absente.
 """
 import os
+from datetime import timedelta
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 # --- Sécurité ----------------------------------------------------------------
-# La valeur par défaut vide n'est utilisée qu'en dev ; base.py ne définit pas
-# de fallback réel — chaque settings enfant gère la validation.
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
 
-DEBUG = False  # toujours False par défaut ; dev.py le passe à True
+DEBUG = False
 
 ALLOWED_HOSTS = [
     h.strip()
@@ -24,30 +23,71 @@ ALLOWED_HOSTS = [
 # --- Applications ------------------------------------------------------------
 INSTALLED_APPS = [
     "django.contrib.contenttypes",
-    "django.contrib.auth",        # requis par DRF pour l'authentification
+    "django.contrib.auth",
     "django.contrib.staticfiles",
     "rest_framework",
+    "rest_framework_simplejwt.token_blacklist",
     "apps.accounts",
+    "apps.auth",
     "apps.health",
 ]
 
 # --- Utilisateurs ------------------------------------------------------------
-# Modèle d'utilisateur personnalisé, à définir avant la première migration de
-# toute application qui y fait référence (Django ne permet pas de le changer
-# proprement ensuite).
 AUTH_USER_MODEL = "accounts.User"
+
+# --- Hachage des mots de passe (Argon2 — ENF-S01) ----------------------------
+PASSWORD_HASHERS = [
+    "django.contrib.auth.hashers.Argon2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher",  # fallback migration
+]
 
 # --- Django REST Framework ---------------------------------------------------
 REST_FRAMEWORK = {
-    # Pas d'authentification ni de permission par défaut sur les endpoints publics
-    "DEFAULT_AUTHENTICATION_CLASSES": [],
-    "DEFAULT_PERMISSION_CLASSES": [],
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
+    ],
+    # Refus par défaut : toute vue doit explicitement autoriser l'accès (ENF-S03)
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.IsAuthenticated",
+    ],
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": "100/day",
+        "user": "1000/day",
+        # login est géré par LoginRateThrottle.parse_rate (fenêtre 15 min)
+    },
+    "EXCEPTION_HANDLER": "apps.auth.exceptions.secure_exception_handler",
+}
+
+# --- SimpleJWT (ENF-S01) ------------------------------------------------------
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    "ROTATE_REFRESH_TOKENS": True,       # rotation à chaque refresh
+    "BLACKLIST_AFTER_ROTATION": True,    # l'ancien refresh token est révoqué
+    "UPDATE_LAST_LOGIN": True,
+    "ALGORITHM": "HS256",
+    "AUTH_HEADER_TYPES": ("Bearer",),
+    "USER_ID_FIELD": "id",
+    "USER_ID_CLAIM": "user_id",
+    "TOKEN_OBTAIN_SERIALIZER": "apps.auth.serializers.LoginSerializer",
+}
+
+# --- Cache (nécessaire pour le rate-limiting de connexion) -------------------
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+    }
 }
 
 # --- Middleware ---------------------------------------------------------------
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
