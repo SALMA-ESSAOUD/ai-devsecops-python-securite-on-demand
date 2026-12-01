@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import Connexion from "./pages/Connexion";
+import Dashboard from "./pages/Dashboard";
 import Inscription from "./pages/Inscription";
 import MFA from "./pages/MFA";
 import Profil from "./pages/Profil";
@@ -15,6 +16,7 @@ export default function App() {
         <Route path="/connexion" element={<Connexion />} />
         <Route path="/profil" element={<Profil />} />
         <Route path="/mfa" element={<MFA />} />
+        <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/reinitialisation" element={<Reinitialisation />} />
         <Route
           path="/reinitialisation/confirmer"
