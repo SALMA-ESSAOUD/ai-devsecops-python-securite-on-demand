@@ -72,3 +72,25 @@ class UserMeSerializer(serializers.ModelSerializer):
         read_only_fields: ClassVar[list[str]] = [
             "id", "email", "role", "created_at"
         ]
+
+
+class PasswordResetRequestSerializer(serializers.Serializer):
+    """Serializer pour la demande de réinitialisation (email uniquement)."""
+
+    email = serializers.EmailField()
+
+
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    """Serializer pour la confirmation (uid + token + nouveau mot de passe)."""
+
+    uid = serializers.CharField()
+    token = serializers.CharField()
+    password = serializers.CharField(write_only=True, min_length=8)
+
+    def validate_password(self, value):
+        if not PASSWORD_PATTERN.match(value):
+            raise serializers.ValidationError(
+                "Le mot de passe doit contenir au moins 8 caractères, "
+                "une majuscule, une minuscule et un chiffre."
+            )
+        return value

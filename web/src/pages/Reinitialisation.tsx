@@ -18,10 +18,12 @@ export default function Reinitialisation() {
     e.preventDefault();
     setChargement(true);
     try {
-      // Appel futur : POST /api/auth/reinitialisation/ { email }
-      // On affiche toujours le même message (EF-05 : sans révéler l'existence
-      // du compte).
-      await new Promise((r) => setTimeout(r, 600)); // simulation
+      await fetch("/api/auth/reinitialisation/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      // Toujours afficher le même message (EF-05 — ne révèle pas si l'email existe)
       setEnvoye(true);
     } finally {
       setChargement(false);
