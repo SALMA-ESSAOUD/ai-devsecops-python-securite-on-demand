@@ -8,7 +8,7 @@ d'unicité et à la capture de IntegrityError.
 import uuid
 from typing import ClassVar
 
-from django.db import IntegrityError, models
+from django.db import IntegrityError, models, transaction
 
 
 class ProcessedStripeEvent(models.Model):
@@ -32,10 +32,11 @@ def record_stripe_event(event_id: str, event_type: str) -> bool:
     N'utilise jamais le pattern « if exists() then create » (TOCTOU).
     """
     try:
-        ProcessedStripeEvent.objects.create(
-            event_id=event_id,
-            event_type=event_type,
-        )
+        with transaction.atomic():
+            ProcessedStripeEvent.objects.create(
+                event_id=event_id,
+                event_type=event_type,
+            )
         return True
     except IntegrityError:
         return False
