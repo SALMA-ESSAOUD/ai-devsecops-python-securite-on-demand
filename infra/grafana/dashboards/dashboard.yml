@@ -1,0 +1,7 @@
+apiVersion: 1
+
+providers:
+  - name: "SecOnDemand"
+    type: file
+    options:
+      path: /etc/grafana/dashboards

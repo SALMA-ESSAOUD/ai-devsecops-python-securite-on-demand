@@ -18,6 +18,7 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenRefreshView
 
+from apps.audit.metrics import auth_login_total, auth_register_total
 from apps.audit.models import ActionType, Result
 from apps.audit.utils import log_action
 
@@ -46,6 +47,7 @@ class RegisterView(APIView):
             target_id=str(user.id),
             result=Result.SUCCES,
         )
+        auth_register_total.labels(result="succes").inc()
         return Response(
             {"detail": "Compte créé. Vous pouvez maintenant vous connecter."},
             status=status.HTTP_201_CREATED,
@@ -76,6 +78,7 @@ class LoginView(APIView):
                 target_id=str(request.data.get("email", ""))[:128],
                 result=Result.ECHEC,
             )
+            auth_login_total.labels(result="echec").inc()
             return Response(
                 serializer.errors, status=status.HTTP_400_BAD_REQUEST
             )
@@ -88,6 +91,7 @@ class LoginView(APIView):
             target_id=str(user.id),
             result=Result.SUCCES,
         )
+        auth_login_total.labels(result="succes").inc()
         return Response(serializer.validated_data, status=status.HTTP_200_OK)
 
 
