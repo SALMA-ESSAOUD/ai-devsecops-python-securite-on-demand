@@ -1,5 +1,11 @@
 from django.urls import path
 
+from .mfa import (
+    MFAActivateView,
+    MFAConfirmView,
+    MFADeactivateView,
+    MFAVerifyView,
+)
 from .views import (
     LoginView,
     LogoutView,
@@ -26,4 +32,9 @@ urlpatterns = [
         PasswordResetConfirmView.as_view(),
         name="auth-reinit-confirm",
     ),
+    # MFA TOTP
+    path("mfa/activer/", MFAActivateView.as_view(), name="mfa-activer"),
+    path("mfa/confirmer/", MFAConfirmView.as_view(), name="mfa-confirmer"),
+    path("mfa/verifier/", MFAVerifyView.as_view(), name="mfa-verifier"),
+    path("mfa/desactiver/", MFADeactivateView.as_view(), name="mfa-desactiver"),
 ]
