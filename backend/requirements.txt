@@ -20,3 +20,9 @@ stripe==12.1.0
 pytest==9.2.0
 pytest-django==4.14.0
 ruff==0.17.5
+
+# Documentation
+drf-spectacular==0.28.0
+
+# Tests contrats API
+schemathesis==3.39.6
