@@ -1,0 +1,83 @@
+name: SCA / SBOM
+
+# Déclenché sur push vers main et sur toute pull_request.
+# Propriétaire : P2 (sca.yml). Ne pas confondre avec ci.yml (propriétaire P4).
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+# Principe du moindre privilège.
+permissions:
+  contents: read
+
+jobs:
+
+  # ── Audit des dépendances Python (pip-audit) ────────────────────────────────
+  sca:
+    name: SCA Python (pip-audit)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      - name: Setup Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Installer pip-audit
+        run: pip install pip-audit
+
+      - name: Lancer pip-audit
+        continue-on-error: true
+        run: pip-audit -r backend/requirements.txt --format json -o pip-audit-report.json
+
+      - name: Upload rapport pip-audit
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: pip-audit-report
+          path: pip-audit-report.json
+
+  # ── Audit des dépendances npm ───────────────────────────────────────────────
+  npm-audit:
+    name: Audit npm (web)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
+        with:
+          node-version: "20"
+
+      - name: Lancer npm audit
+        working-directory: web
+        run: npm audit --audit-level=high --json > npm-audit-report.json || true
+
+      - name: Upload rapport npm-audit
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: npm-audit-report
+          path: web/npm-audit-report.json
+
+  # ── Génération SBOM (Syft / SPDX) ──────────────────────────────────────────
+  sbom:
+    name: SBOM (SPDX)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      - name: Générer le SBOM
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56  # v0.24.4
+        with:
+          format: spdx-json
+          artifact-name: sbom.spdx.json
