@@ -13,6 +13,7 @@ Données sensibles exclues : mots de passe, jetons, données de carte (ENF-S13).
 La table est en append-only : pas de mise à jour ni de suppression via l'ORM.
 """
 import uuid
+from typing import ClassVar
 
 from django.conf import settings
 from django.db import models
@@ -73,7 +74,7 @@ class AuditLog(models.Model):
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:
-        ordering = ["-created_at"]
+        ordering: ClassVar[list[str]] = ["-created_at"]
         # Lecture seule via l'ORM : on désactive update et delete au niveau DB
         # via des permissions, mais on documente l'intention ici.
         verbose_name = "journal d'audit"
@@ -81,4 +82,7 @@ class AuditLog(models.Model):
 
     def __str__(self):
         actor_str = str(self.actor) if self.actor else "anonyme"
-        return f"{self.created_at:%Y-%m-%d %H:%M:%S} | {actor_str} | {self.action} | {self.result}"
+        return (
+            f"{self.created_at:%Y-%m-%d %H:%M:%S} | "
+            f"{actor_str} | {self.action} | {self.result}"
+        )

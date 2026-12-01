@@ -10,6 +10,8 @@ Couvre :
 - Un client ne peut pas accéder au journal
 """
 import pytest
+from typing import ClassVar
+
 from rest_framework import status
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -57,7 +59,7 @@ def client_token(client_user):
 @pytest.mark.django_db
 def test_log_action_cree_entree(client_user):
     class FakeRequest:
-        META = {"REMOTE_ADDR": "127.0.0.1"}
+        META: ClassVar[dict] = {"REMOTE_ADDR": "127.0.0.1"}
 
     log_action(
         request=FakeRequest(),
@@ -75,7 +77,7 @@ def test_log_action_cree_entree(client_user):
 @pytest.mark.django_db
 def test_log_action_anonyme():
     class FakeRequest:
-        META = {"REMOTE_ADDR": "10.0.0.1"}
+        META: ClassVar[dict] = {"REMOTE_ADDR": "10.0.0.1"}
 
     log_action(
         request=FakeRequest(),
@@ -91,7 +93,7 @@ def test_log_action_anonyme():
 @pytest.mark.django_db
 def test_log_action_detail_tronque_a_255(client_user):
     class FakeRequest:
-        META = {"REMOTE_ADDR": "127.0.0.1"}
+        META: ClassVar[dict] = {"REMOTE_ADDR": "127.0.0.1"}
 
     log_action(
         request=FakeRequest(),

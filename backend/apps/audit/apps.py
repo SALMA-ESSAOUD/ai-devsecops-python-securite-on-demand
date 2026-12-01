@@ -7,4 +7,4 @@ class AuditConfig(AppConfig):
 
     def ready(self):
         # Branche les signaux dès que l'app est chargée.
-        import apps.audit.signals  # noqa: F401
+        import apps.audit.signals

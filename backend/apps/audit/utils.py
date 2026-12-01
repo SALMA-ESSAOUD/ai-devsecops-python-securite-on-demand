@@ -61,4 +61,4 @@ def log_action(
         logger.exception("Impossible d'écrire dans le journal d'audit.")
 
 
-__all__ = ["log_action", "get_client_ip", "ActionType", "Result"]
+__all__ = ["ActionType", "Result", "get_client_ip", "log_action"]
