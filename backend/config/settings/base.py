@@ -29,6 +29,7 @@ INSTALLED_APPS = [
     "rest_framework_simplejwt.token_blacklist",
     "apps.accounts",
     "apps.auth",
+    "apps.audit",
     "apps.health",
 ]
 
@@ -60,6 +61,8 @@ REST_FRAMEWORK = {
         # login est géré par LoginRateThrottle.parse_rate (fenêtre 15 min)
     },
     "EXCEPTION_HANDLER": "apps.auth.exceptions.secure_exception_handler",
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "PAGE_SIZE": 50,
 }
 
 # --- SimpleJWT (ENF-S01) ------------------------------------------------------

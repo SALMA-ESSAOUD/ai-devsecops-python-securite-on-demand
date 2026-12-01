@@ -1,5 +1,5 @@
 """
-Vues d'authentification (tâche 2.1).
+Vues d'authentification (tâche 2.1) avec journalisation d'audit (tâche 2.2).
 
 Endpoints :
   POST /api/auth/inscription/   — crée un compte (public)
@@ -18,6 +18,9 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenRefreshView
 
+from apps.audit.models import ActionType, Result
+from apps.audit.utils import log_action
+
 from .serializers import LoginSerializer, RegisterSerializer, UserMeSerializer
 from .throttles import LoginRateThrottle
 
@@ -34,7 +37,15 @@ class RegisterView(APIView):
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        serializer.save()
+        user = serializer.save()
+        log_action(
+            request=request,
+            action=ActionType.INSCRIPTION,
+            actor=user,
+            target_type="utilisateur",
+            target_id=str(user.id),
+            result=Result.SUCCES,
+        )
         return Response(
             {"detail": "Compte créé. Vous pouvez maintenant vous connecter."},
             status=status.HTTP_201_CREATED,
@@ -56,7 +67,27 @@ class LoginView(APIView):
         serializer = LoginSerializer(
             data=request.data, context={"request": request}
         )
-        serializer.is_valid(raise_exception=True)
+        if not serializer.is_valid():
+            log_action(
+                request=request,
+                action=ActionType.ECHEC_CONNEXION,
+                actor=None,
+                target_type="email",
+                target_id=str(request.data.get("email", ""))[:128],
+                result=Result.ECHEC,
+            )
+            return Response(
+                serializer.errors, status=status.HTTP_400_BAD_REQUEST
+            )
+        user = serializer.user
+        log_action(
+            request=request,
+            action=ActionType.CONNEXION,
+            actor=user,
+            target_type="utilisateur",
+            target_id=str(user.id),
+            result=Result.SUCCES,
+        )
         return Response(serializer.validated_data, status=status.HTTP_200_OK)
 
 
@@ -84,6 +115,14 @@ class LogoutView(APIView):
                 {"detail": "Token invalide ou déjà révoqué."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        log_action(
+            request=request,
+            action=ActionType.DECONNEXION,
+            actor=request.user,
+            target_type="utilisateur",
+            target_id=str(request.user.id),
+            result=Result.SUCCES,
+        )
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
