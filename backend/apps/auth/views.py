@@ -22,8 +22,16 @@ from apps.audit.metrics import auth_login_total, auth_register_total
 from apps.audit.models import ActionType, Result
 from apps.audit.utils import log_action
 
-from .serializers import LoginSerializer, RegisterSerializer, UserMeSerializer
+from .email import send_reset_email
+from .serializers import (
+    LoginSerializer,
+    PasswordResetConfirmSerializer,
+    PasswordResetRequestSerializer,
+    RegisterSerializer,
+    UserMeSerializer,
+)
 from .throttles import LoginRateThrottle
+from .tokens import generate_reset_token, verify_reset_token
 
 
 class RegisterView(APIView):
@@ -151,3 +159,99 @@ class MeView(APIView):
     def get(self, request):
         serializer = UserMeSerializer(request.user)
         return Response(serializer.data)
+
+
+class PasswordResetRequestView(APIView):
+    """
+    Demande de réinitialisation du mot de passe — EF-05.
+
+    Répond toujours avec le même message quel que soit le résultat
+    (ne révèle pas si l'email existe — menace T04).
+    """
+
+    authentication_classes: ClassVar[list] = []
+    permission_classes: ClassVar[list] = [AllowAny]
+    throttle_classes: ClassVar[list] = [LoginRateThrottle]
+
+    def post(self, request):
+        serializer = PasswordResetRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data["email"]
+
+        # Import ici pour éviter la circularité
+        from django.contrib.auth import get_user_model
+        User = get_user_model()
+        try:
+            user = User.objects.get(email=email)
+            token = generate_reset_token(user)
+            send_reset_email(user, token)
+            log_action(
+                request=request,
+                action=ActionType.REINIT_MDP,
+                actor=user,
+                target_type="utilisateur",
+                target_id=str(user.id),
+                result=Result.SUCCES,
+            )
+        except User.DoesNotExist:
+            # Silence volontaire — même réponse si l'email n'existe pas
+            pass
+
+        return Response(
+            {
+                "detail": (
+                    "Si un compte correspond à cette adresse, un lien de "
+                    "réinitialisation valable 15 minutes vous a été envoyé."
+                )
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class PasswordResetConfirmView(APIView):
+    """
+    Confirmation de la réinitialisation du mot de passe.
+
+    Vérifie le token et met à jour le mot de passe.
+    Le token est invalidé immédiatement après usage (le hash du mot de passe
+    change, ce qui invalide la signature).
+    """
+
+    authentication_classes: ClassVar[list] = []
+    permission_classes: ClassVar[list] = [AllowAny]
+
+    def post(self, request):
+        serializer = PasswordResetConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        from django.contrib.auth import get_user_model
+        User = get_user_model()
+        try:
+            user = User.objects.get(pk=serializer.validated_data["uid"])
+        except (User.DoesNotExist, Exception):
+            return Response(
+                {"detail": "Lien invalide ou expiré."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if not verify_reset_token(user, serializer.validated_data["token"]):
+            return Response(
+                {"detail": "Lien invalide ou expiré."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        user.set_password(serializer.validated_data["password"])
+        user.save()
+        log_action(
+            request=request,
+            action=ActionType.REINIT_MDP,
+            actor=user,
+            target_type="utilisateur",
+            target_id=str(user.id),
+            result=Result.SUCCES,
+            detail="mot de passe réinitialisé",
+        )
+        return Response(
+            {"detail": "Mot de passe réinitialisé avec succès."},
+            status=status.HTTP_200_OK,
+        )

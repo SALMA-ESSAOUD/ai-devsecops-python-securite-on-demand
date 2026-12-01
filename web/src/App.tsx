@@ -3,6 +3,7 @@ import Connexion from "./pages/Connexion";
 import Inscription from "./pages/Inscription";
 import Profil from "./pages/Profil";
 import Reinitialisation from "./pages/Reinitialisation";
+import ReinitialisationConfirmer from "./pages/ReinitialisationConfirmer";
 
 export default function App() {
   return (
@@ -13,6 +14,10 @@ export default function App() {
         <Route path="/connexion" element={<Connexion />} />
         <Route path="/profil" element={<Profil />} />
         <Route path="/reinitialisation" element={<Reinitialisation />} />
+        <Route
+          path="/reinitialisation/confirmer"
+          element={<ReinitialisationConfirmer />}
+        />
       </Routes>
     </BrowserRouter>
   );
