@@ -1,36 +1,19 @@
-import { useEffect, useState } from "react";
-
-type HealthStatus = "loading" | "ok" | "error";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import Connexion from "./pages/Connexion";
+import Inscription from "./pages/Inscription";
+import Profil from "./pages/Profil";
+import Reinitialisation from "./pages/Reinitialisation";
 
 export default function App() {
-  const [status, setStatus] = useState<HealthStatus>("loading");
-
-  useEffect(() => {
-    fetch("/api/health/")
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json() as Promise<{ status: string }>;
-      })
-      .then((data) => {
-        setStatus(data.status === "ok" ? "ok" : "error");
-      })
-      .catch(() => {
-        setStatus("error");
-      });
-  }, []);
-
-  const label: Record<HealthStatus, string> = {
-    loading: "Vérification en cours…",
-    ok: "✅ API opérationnelle",
-    error: "❌ API inaccessible",
-  };
-
   return (
-    <main style={{ fontFamily: "sans-serif", padding: "2rem" }}>
-      <h1>SecOnDemand</h1>
-      <p>
-        <strong>Statut de l'API :</strong> {label[status]}
-      </p>
-    </main>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<Navigate to="/connexion" replace />} />
+        <Route path="/inscription" element={<Inscription />} />
+        <Route path="/connexion" element={<Connexion />} />
+        <Route path="/profil" element={<Profil />} />
+        <Route path="/reinitialisation" element={<Reinitialisation />} />
+      </Routes>
+    </BrowserRouter>
   );
 }
