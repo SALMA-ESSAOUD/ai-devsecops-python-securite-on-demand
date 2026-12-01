@@ -45,7 +45,7 @@ def _get_or_create_device(user) -> TOTPDevice:
     return device
 
 
-def _generate_qr_base64(device: TOTPDevice, user) -> str:  # noqa: ARG001
+def _generate_qr_base64(device: TOTPDevice, user) -> str:
     """Génère le QR code de provisionnement et le retourne en base64."""
     img = qrcode.make(
         device.config_url,
