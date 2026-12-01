@@ -39,7 +39,8 @@ def utilisateur(db):
 
 @pytest.mark.django_db
 def test_demande_email_existant(client, utilisateur):
-    with patch("apps.auth.views.send_reset_email") as mock_email:
+    with patch("apps.auth.views.send_reset_email") as mock_email, \
+         patch("apps.auth.views.PasswordResetRequestView.throttle_classes", []):
         resp = client.post(
             REINIT_URL, {"email": "test@exemple.com"}, format="json"
         )
@@ -51,7 +52,8 @@ def test_demande_email_existant(client, utilisateur):
 @pytest.mark.django_db
 def test_demande_email_inconnu(client, db):
     """Ne doit pas révéler que l'email n'existe pas."""
-    with patch("apps.auth.views.send_reset_email") as mock_email:
+    with patch("apps.auth.views.send_reset_email") as mock_email, \
+         patch("apps.auth.views.PasswordResetRequestView.throttle_classes", []):
         resp = client.post(
             REINIT_URL, {"email": "inconnu@exemple.com"}, format="json"
         )
@@ -111,7 +113,11 @@ def test_confirmer_succes(client, utilisateur):
 def test_confirmer_mauvais_token(client, utilisateur):
     resp = client.post(
         CONFIRMER_URL,
-        {"uid": str(utilisateur.pk), "token": "mauvais:token", "password": "NouveauMdp1"},
+        {
+            "uid": str(utilisateur.pk),
+            "token": "mauvais:token",
+            "password": "NouveauMdp1",
+        },
         format="json",
     )
     assert resp.status_code == status.HTTP_400_BAD_REQUEST
@@ -121,7 +127,11 @@ def test_confirmer_mauvais_token(client, utilisateur):
 def test_confirmer_uid_inconnu(client, db):
     resp = client.post(
         CONFIRMER_URL,
-        {"uid": "00000000-0000-0000-0000-000000000000", "token": "x:y", "password": "NouveauMdp1"},
+        {
+            "uid": "00000000-0000-0000-0000-000000000000",
+            "token": "x:y",
+            "password": "NouveauMdp1",
+        },
         format="json",
     )
     assert resp.status_code == status.HTTP_400_BAD_REQUEST

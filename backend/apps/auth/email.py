@@ -35,7 +35,9 @@ def send_reset_email(user, token: str) -> None:
         send_mail(
             subject=subject,
             message=message,
-            from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@secondemand.local"),
+            from_email=getattr(
+                settings, "DEFAULT_FROM_EMAIL", "noreply@secondemand.local"
+            ),
             recipient_list=[user.email],
             fail_silently=False,
         )
