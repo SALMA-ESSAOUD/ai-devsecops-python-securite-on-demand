@@ -1,0 +1,33 @@
+# Matrice de traçabilité — Menaces, exigences, tests
+
+## Convention de statut
+
+| Statut   | Signification                                                                       |
+|----------|-------------------------------------------------------------------------------------|
+| Couvert  | Test automatisé existant et passant en CI.                                          |
+| Partiel  | Contre-mesure implémentée mais test incomplet ou à venir dans une prochaine tâche. |
+| Planifié | Contre-mesure et test prévus dans une tâche future (module non encore implémenté). |
+
+---
+
+## Matrice
+
+| ID menace | Description courte                       | Exigence                                                        | Test(s) associé(s)                                                                   | Statut   |
+|-----------|------------------------------------------|-----------------------------------------------------------------|--------------------------------------------------------------------------------------|----------|
+| T01       | Brute-force authentification             | Rate-limiting 5 tentatives / 15 min                             | `test_auth.py::test_login_rate_limit` (à compléter)                                 | Partiel  |
+| T02       | Vol de token JWT                         | Durée de vie 15 min · rotation des refresh tokens              | `test_auth.py::test_token_rotation` (à compléter)                                   | Partiel  |
+| T03       | Falsification du contenu JWT             | `SECRET_KEY` depuis env, obligatoire en production             | `test_auth.py` (vérification HS256)                                                 | Couvert  |
+| T04       | Webhook Stripe replay                    | `ProcessedStripeEvent` unique par `event_id`                   | `test_payments_models.py::test_record_stripe_event_doublon_retourne_false`           | Couvert  |
+| T05       | Falsification du champ `status` commande | Champ `status` en lecture seule dans les serializers           | `test_payments_models.py` (à compléter en 2.3)                                      | Partiel  |
+| T06       | Absence de traçabilité audit             | Journal d'audit immuable (module audit)                        | À implémenter (tâche audit)                                                         | Planifié |
+| T07       | Données sensibles dans les logs          | Gestionnaire d'exceptions sécurisé · pas de sérialisation sensible | `test_auth.py::test_no_password_in_response`                                     | Couvert  |
+| T08       | Fuite d'informations techniques          | `DEBUG=False` en production · `secure_exception_handler`       | `test_health.py` (réponse sans stack trace)                                         | Couvert  |
+| T09       | Falsification `status`/`amount_cents`    | Champs `read_only` dans les serializers DRF, validation modèle | `test_payments_models.py` (à compléter en 2.3)                                      | Partiel  |
+| T10       | Escalade de privilège client → admin     | `IsAdminUser` sur endpoints admin                              | À implémenter (tâche orders)                                                        | Planifié |
+| T11       | BOLA — accès aux objets d'un autre client | Querysets filtrés par `owner=request.user` · UUID              | À implémenter (tâche orders)                                                        | Planifié |
+| T12       | DoS sur l'endpoint d'authentification    | `AnonRateThrottle` · `LoginRateThrottle`                       | `test_auth.py::test_login_rate_limit` (à compléter)                                 | Partiel  |
+| T13       | Flood de webhooks invalides              | Vérification de signature avant tout traitement                | `test_payments_signature.py::test_signature_falsifiee_rejetee`                      | Couvert  |
+| T14       | Fixation de session                      | Rotation des refresh tokens · blacklist                        | `test_auth.py::test_refresh_rotation` (à compléter)                                 | Partiel  |
+| T15       | Accès direct à la base de données        | PostgreSQL sans port exposé · réseau Docker isolé              | Vérification infrastructure (non automatisée)                                       | Couvert  |
+| T16       | Compromission du pipeline CI             | Actions GitHub épinglées par SHA 40 caractères                 | Revue `CODEOWNERS` obligatoire                                                      | Couvert  |
+| T17       | Falsification `price_override`           | Champ exclu du serializer client, recalcul serveur             | `test_payments_models.py` (à compléter en 2.3)                                      | Planifié |
