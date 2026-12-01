@@ -22,6 +22,7 @@ import io
 from typing import ClassVar
 
 import qrcode
+import qrcode.image.svg
 from django_otp.plugins.otp_totp.models import TOTPDevice
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -44,20 +45,14 @@ def _get_or_create_device(user) -> TOTPDevice:
     return device
 
 
-def _generate_qr_base64(device: TOTPDevice, user) -> str:
+def _generate_qr_base64(device: TOTPDevice, user) -> str:  # noqa: ARG001
     """Génère le QR code de provisionnement et le retourne en base64."""
-    otpauth_url = device.config_url.replace(
-        "otpauth://totp/",
-        f"otpauth://totp/SecOnDemand:{user.email}?issuer=SecOnDemand&",
+    img = qrcode.make(
+        device.config_url,
+        image_factory=qrcode.image.svg.SvgImage,
     )
-    # Reconstruit proprement l'URL
-    otpauth_url = (
-        f"otpauth://totp/SecOnDemand:{user.email}"
-        f"?secret={device.bin_key.hex()}&issuer=SecOnDemand"
-    )
-    img = qrcode.make(device.config_url)
     buf = io.BytesIO()
-    img.save(buf, format="PNG")
+    img.save(buf)
     return base64.b64encode(buf.getvalue()).decode()
 
 
@@ -79,7 +74,7 @@ class MFAActivateView(APIView):
         qr_b64 = _generate_qr_base64(device, request.user)
         return Response(
             {
-                "qr_code": f"data:image/png;base64,{qr_b64}",
+                "qr_code": f"data:image/svg+xml;base64,{qr_b64}",
                 "detail": (
                     "Scannez le QR code avec votre application TOTP, "
                     "puis confirmez avec /mfa/confirmer/."

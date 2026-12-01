@@ -52,7 +52,7 @@ def test_activer_genere_qr(client_auth):
     resp = client_auth.post(ACTIVER_URL)
     assert resp.status_code == status.HTTP_200_OK
     assert "qr_code" in resp.data
-    assert resp.data["qr_code"].startswith("data:image/png;base64,")
+    assert resp.data["qr_code"].startswith("data:image/svg+xml;base64,")
 
 
 @pytest.mark.django_db
