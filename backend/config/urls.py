@@ -2,7 +2,7 @@ from django.urls import include, path
 from drf_spectacular.views import (
     SpectacularAPIView,
     SpectacularRedocView,
-    SpectacularSwaggerUIView,
+    SpectacularSwaggerView,
 )
 from rest_framework.permissions import AllowAny
 
@@ -17,7 +17,7 @@ urlpatterns = [
     ),
     path(
         "api/schema/swagger-ui/",
-        SpectacularSwaggerUIView.as_view(permission_classes=[AllowAny]),
+        SpectacularSwaggerView.as_view(permission_classes=[AllowAny]),
         name="swagger-ui",
     ),
     path(
