@@ -47,7 +47,9 @@ jobs:
           cache-dependency-path: backend/requirements.txt
 
       - name: Installer les dépendances
-        run: pip install -r backend/requirements.txt
+        run: |
+          pip install -r backend/requirements.txt
+          pip install schemathesis==4.34.4
 
       - name: Lancer les migrations
         env:
@@ -76,11 +78,10 @@ jobs:
       - name: Lancer Schemathesis
         continue-on-error: true
         run: |
-          schemathesis run http://localhost:8000/api/schema/ \
+          st run http://localhost:8000/api/schema/ \
             --checks all \
             --hypothesis-max-examples 10 \
-            --junit-xml schemathesis-report.xml \
-            --continue-on-failure
+            --report=schemathesis-report.xml
 
       - name: Upload rapport Schemathesis
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
