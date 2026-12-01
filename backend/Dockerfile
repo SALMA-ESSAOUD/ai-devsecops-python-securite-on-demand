@@ -33,11 +33,5 @@ USER appuser
 
 EXPOSE 8000
 
-# gunicorn lie sur toutes les interfaces ; le nombre de workers est fixé à 2
-# pour l'environnement de base (ajustable via variable d'environnement).
-CMD ["gunicorn", "config.wsgi:application", \
-     "--bind", "0.0.0.0:8000", \
-     "--workers", "2", \
-     "--timeout", "30", \
-     "--access-logfile", "-", \
-     "--error-logfile", "-"]
+# Script de démarrage : applique les migrations puis lance gunicorn.
+CMD ["sh", "-c", "python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 2 --timeout 30 --access-logfile - --error-logfile -"]
