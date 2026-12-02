@@ -1,2 +1,53 @@
-# Chaque fichier du dépôt requiert une revue de @SALMA-ESSAOUD.
-* @SALMA-ESSAOUD
+# CODEOWNERS — principe du moindre privilège (Tier 2 : gestion des identités)
+#
+# Chaque dossier est sous la responsabilité de son propriétaire.
+# Toute PR modifiant un dossier requiert l'approbation du propriétaire.
+# Une PR qui touche plusieurs dossiers requiert l'approbation de chaque owner.
+#
+# Équipe :
+#   P1 — Hind Zabrati       : comptes, auth, audit, pages web auth
+#   P2 — Imane Arrach       : paiements, IA pipeline
+#   P3 — Salma Bender       : catalogue, missions, rapports
+#   P4 — Salma Essaoud      : pipeline CI/CD, infrastructure, déploiement
+
+# ── Défaut (si aucune règle ne correspond) ────────────────────────────────────
+*                               @SALMA-ESSAOUD
+
+# ── Infrastructure et pipeline (P4) ──────────────────────────────────────────
+/.github/                       @SALMA-ESSAOUD
+/infra/                         @SALMA-ESSAOUD
+/docker-compose.yml             @SALMA-ESSAOUD
+/backend/Dockerfile             @SALMA-ESSAOUD
+/web/Dockerfile                 @SALMA-ESSAOUD
+
+# ── Back-end : comptes et authentification (P1) ───────────────────────────────
+/backend/apps/accounts/         @hind-za
+/backend/apps/auth/             @hind-za
+/backend/apps/audit/            @hind-za
+
+# ── Back-end : paiements (P2) ─────────────────────────────────────────────────
+/backend/apps/payments/         @imane-arrach
+
+# ── Back-end : catalogue, missions, rapports (P3) ─────────────────────────────
+/backend/apps/catalogue/        @salma-bender
+/backend/apps/missions/         @salma-bender
+/backend/apps/rapports/         @salma-bender
+
+# ── Front-end web (P1 auth, P2 paiements, P3 catalogue) ───────────────────────
+/web/src/pages/Inscription.tsx  @hind-za
+/web/src/pages/Connexion.tsx    @hind-za
+/web/src/pages/Profil.tsx       @hind-za
+/web/src/pages/MFA.tsx          @hind-za
+/web/src/pages/Dashboard.tsx    @hind-za
+/web/src/pages/Reinitialisation.tsx         @hind-za
+/web/src/pages/ReinitialisationConfirmer.tsx @hind-za
+/web/src/api.ts                 @hind-za
+
+# ── Tests (chaque owner valide ses propres tests) ─────────────────────────────
+/backend/tests/test_accounts_user.py        @hind-za
+/backend/tests/test_auth.py                 @hind-za
+/backend/tests/test_audit.py                @hind-za
+/backend/tests/test_mfa.py                  @hind-za
+/backend/tests/test_reinitialisation.py     @hind-za
+/backend/tests/test_dashboard.py            @hind-za
+/backend/tests/test_securite_autorisation.py @hind-za
