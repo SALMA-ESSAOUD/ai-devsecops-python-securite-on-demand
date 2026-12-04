@@ -28,7 +28,7 @@ export default function ChatWidget() {
     setMessages((prev) => [...prev, { role: "user", content: trimmedInput }]);
 
     try {
-      const token = localStorage.getItem("access_token") ?? "";
+      const token = localStorage.getItem("access") ?? "";
       const res = await fetch("/api/chat/", {
         method: "POST",
         headers: {

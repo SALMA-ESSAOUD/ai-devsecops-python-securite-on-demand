@@ -24,7 +24,7 @@ export default function App() {
           element={<ReinitialisationConfirmer />}
         />
       </Routes>
-      {localStorage.getItem("access_token") && <ChatWidget />}
+      {localStorage.getItem("access") && <ChatWidget />}
     </BrowserRouter>
   );
 }

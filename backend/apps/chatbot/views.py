@@ -1,5 +1,6 @@
 from typing import ClassVar
 
+from django.db import transaction
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -31,19 +32,14 @@ class ChatView(APIView):
                 status=400,
             )
 
-        # Retrieve last 10 messages for context
+        # Retrieve last 10 messages for context (scoped to the owner)
         history = list(
-            ConversationMessage.objects.filter(session_id=session_id)
+            ConversationMessage.objects.filter(
+                session_id=session_id, user=request.user
+            )
             .order_by("-created_at")[:10]
         )
         history.reverse()
-
-        # Persist user message
-        ConversationMessage.objects.create(
-            session_id=session_id,
-            role="user",
-            content=message,
-        )
 
         # Build message list for Groq
         groq_messages = [
@@ -56,12 +52,20 @@ class ChatView(APIView):
         except ChatServiceError as exc:
             return Response({"error": str(exc)}, status=503)
 
-        # Persist assistant reply
-        ConversationMessage.objects.create(
-            session_id=session_id,
-            role="assistant",
-            content=reply,
-        )
+        # Persist both messages atomically only after a successful Groq response
+        with transaction.atomic():
+            ConversationMessage.objects.create(
+                session_id=session_id,
+                user=request.user,
+                role="user",
+                content=message,
+            )
+            ConversationMessage.objects.create(
+                session_id=session_id,
+                user=request.user,
+                role="assistant",
+                content=reply,
+            )
 
         return Response({"response": reply, "session_id": session_id})
 
@@ -74,7 +78,9 @@ class ChatView(APIView):
             )
 
         messages = (
-            ConversationMessage.objects.filter(session_id=session_id)
+            ConversationMessage.objects.filter(
+                session_id=session_id, user=request.user
+            )
             .order_by("-created_at")[:20]
         )
         messages_list = [

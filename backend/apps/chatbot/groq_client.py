@@ -37,5 +37,7 @@ def get_chat_response(messages: list[dict]) -> str:
         return response.choices[0].message.content
     except groq.RateLimitError as exc:
         raise ChatServiceError("Rate limit reached on Groq API.") from exc
+    except groq.APIConnectionError as exc:
+        raise ChatServiceError(f"Groq connection error: {exc}") from exc
     except groq.APIError as exc:
         raise ChatServiceError(f"Groq API error: {exc}") from exc
