@@ -17,3 +17,14 @@ if not ALLOWED_HOSTS:
 # Email affiché dans les logs en dev (pas d'envoi réel)
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 FRONTEND_URL = "http://localhost:8080"
+
+# Clé de chiffrement des rapports dérivée de la SECRET_KEY de développement
+# si aucune n'est fournie. Développement et tests uniquement : en
+# production, RAPPORTS_CLES absente fait échouer tout dépôt (échec fermé).
+if not RAPPORTS_CLES:
+    import base64
+    import hashlib
+
+    _cle_dev = hashlib.sha256(f"rapports-dev:{SECRET_KEY}".encode()).digest()
+    RAPPORTS_CLES = "dev:" + base64.urlsafe_b64encode(_cle_dev).decode()
+    RAPPORTS_CLE_ACTIVE = "dev"

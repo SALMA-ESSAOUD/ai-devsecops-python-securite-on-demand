@@ -56,3 +56,4 @@
 /backend/apps/common/                       @salma-bender
 /backend/tests/test_api_catalogue_commandes.py @salma-bender
 /backend/tests/test_api_missions_admin.py   @salma-bender
+/backend/tests/test_rapports.py             @salma-bender

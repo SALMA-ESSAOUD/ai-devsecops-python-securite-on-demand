@@ -20,6 +20,7 @@ dist/
 # Django
 staticfiles/
 media/
+stockage_rapports/
 
 # Terraform
 .terraform/

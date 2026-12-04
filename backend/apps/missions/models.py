@@ -59,11 +59,14 @@ class EtatCommande(models.TextChoices):
 # Seule transition réservée au webhook de paiement signé (EF-15).
 TRANSITION_PAIEMENT = (EtatCommande.EN_ATTENTE_PAIEMENT, EtatCommande.PAYEE)
 
-# Transitions autorisées à l'administrateur (EF-09). Toute autre transition,
-# y compris un retour en arrière, est refusée.
+# Livraison : uniquement par le dépôt du rapport (EF-10), jamais par une
+# simple transition. Garantit l'invariant « livrée ⇔ rapport présent ».
+TRANSITION_LIVRAISON = (EtatCommande.EN_COURS, EtatCommande.LIVREE)
+
+# Transitions directes autorisées à l'administrateur (EF-09). Toute autre
+# transition, y compris un retour en arrière, est refusée.
 TRANSITIONS_ADMIN: dict[str, str] = {
     EtatCommande.PAYEE: EtatCommande.EN_COURS,
-    EtatCommande.EN_COURS: EtatCommande.LIVREE,
     EtatCommande.LIVREE: EtatCommande.CLOTUREE,
 }
 
@@ -393,22 +396,48 @@ class Commande(models.Model):
             detail=f"{depuis} -> {vers} (webhook)",
         )
 
-    def changer_etat(self, nouvel_etat: str, *, acteur, request=None) -> None:
-        """Transition déclenchée par un administrateur (EF-09)."""
-        depuis = self.etat
-        est_admin = (
+    @staticmethod
+    def _est_admin_actif(acteur) -> bool:
+        return bool(
             acteur is not None
             and getattr(acteur, "is_authenticated", False)
             and getattr(acteur, "is_active", False)
             and getattr(acteur, "is_admin", False)
         )
-        if not est_admin:
-            self._journaliser_refus(
-                acteur, depuis, nouvel_etat, request, "non autorisé"
-            )
+
+    def _exiger_admin(self, acteur, depuis, vers, request):
+        if not self._est_admin_actif(acteur):
+            self._journaliser_refus(acteur, depuis, vers, request, "non autorisé")
             raise PermissionDenied(
                 "Seul un administrateur peut faire évoluer une mission."
             )
+
+    def marquer_livree(self, *, acteur, request=None) -> None:
+        """À appeler **uniquement** par le dépôt du rapport, dans la même
+        transaction que sa création (apps.rapports.services)."""
+        depuis, vers = TRANSITION_LIVRAISON
+        self._exiger_admin(acteur, self.etat, vers, request)
+        if not Commande.objects.filter(pk=self.pk, rapport__isnull=False).exists():
+            self._journaliser_refus(acteur, self.etat, vers, request, "sans rapport")
+            raise TransitionInterdite(
+                "Une mission ne peut être livrée sans rapport.",
+                code="rapport_manquant",
+            )
+        self._appliquer_transition(depuis, vers)
+        log_action(
+            request=request,
+            action=ActionType.ETAT_MISSION,
+            actor=acteur,
+            target_type="commande",
+            target_id=str(self.pk),
+            result=Result.SUCCES,
+            detail=f"{depuis} -> {vers} (dépôt du rapport)",
+        )
+
+    def changer_etat(self, nouvel_etat: str, *, acteur, request=None) -> None:
+        """Transition déclenchée par un administrateur (EF-09)."""
+        depuis = self.etat
+        self._exiger_admin(acteur, depuis, nouvel_etat, request)
         if TRANSITIONS_ADMIN.get(depuis) != nouvel_etat:
             self._journaliser_refus(
                 acteur, depuis, nouvel_etat, request, "transition invalide"

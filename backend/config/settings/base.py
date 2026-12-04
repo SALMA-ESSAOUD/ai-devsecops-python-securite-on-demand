@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     "apps.payments",
     "apps.catalogue",
     "apps.missions",
+    "apps.rapports",
 ]
 
 # --- Utilisateurs ------------------------------------------------------------
@@ -138,6 +139,18 @@ STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
 STRIPE_PUBLISHABLE_KEY = os.environ.get("STRIPE_PUBLISHABLE_KEY", "")
 STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
 STRIPE_CURRENCY = os.environ.get("STRIPE_CURRENCY", "eur")
+
+# --- Rapports de mission (EF-10, EF-11, ENF-S08) ----------------------------
+# Clés maîtres AES-256 : jamais dans le dépôt, injectées par l'environnement
+# (coffre de secrets en production). Format : "v1:<base64url>,v2:<...>".
+RAPPORTS_CLES = os.environ.get("RAPPORTS_CLES", "")
+RAPPORTS_CLE_ACTIVE = os.environ.get("RAPPORTS_CLE_ACTIVE", "")
+# Répertoire hors des fichiers statiques : jamais servi par nginx.
+RAPPORTS_STOCKAGE_DIR = os.environ.get(
+    "RAPPORTS_STOCKAGE_DIR", str(BASE_DIR / "stockage_rapports")
+)
+RAPPORT_TAILLE_MAX = 10 * 1024 * 1024  # 10 Mio
+RAPPORT_LIEN_DUREE_SECONDES = 300  # lien de téléchargement : 5 minutes
 
 # --- Documentation OpenAPI (drf-spectacular) ---------------------------------
 SPECTACULAR_SETTINGS = {

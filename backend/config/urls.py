@@ -12,6 +12,7 @@ urlpatterns = [
     path("api/audit/", include("apps.audit.urls")),
     path("api/catalogue/", include("apps.catalogue.urls")),
     path("api/commandes/", include("apps.missions.urls")),
+    path("api/rapports/", include("apps.rapports.urls")),
     path(
         "api/schema/",
         SpectacularAPIView.as_view(permission_classes=[AllowAny]),

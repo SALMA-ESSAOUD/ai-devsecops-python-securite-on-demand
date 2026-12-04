@@ -100,6 +100,7 @@ class CommandeAdminSerializer(CommandeSerializer):
     client_id = serializers.UUIDField(source="client.id", read_only=True)
     client_email = serializers.EmailField(source="client.email", read_only=True)
     transition_possible = serializers.SerializerMethodField()
+    rapport_attendu = serializers.SerializerMethodField()
 
     class Meta(CommandeSerializer.Meta):
         fields = (
@@ -107,11 +108,16 @@ class CommandeAdminSerializer(CommandeSerializer):
             "client_id",
             "client_email",
             "transition_possible",
+            "rapport_attendu",
         )
         read_only_fields = fields
 
     def get_transition_possible(self, obj) -> str | None:
         return TRANSITIONS_ADMIN.get(obj.etat)
+
+    def get_rapport_attendu(self, obj) -> bool:
+        """Vrai si l'étape suivante est le dépôt du rapport (livraison)."""
+        return obj.etat == EtatCommande.EN_COURS
 
 
 class TransitionSerializer(StrictFieldsMixin, serializers.Serializer):

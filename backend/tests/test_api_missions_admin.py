@@ -159,17 +159,25 @@ def test_commande_inexistante(admin):
 # ── Transitions (EF-09, T05) ──────────────────────────────────────────────────
 
 
-def test_parcours_complet(admin, commande_payee):
-    api = _api(admin)
-    for etat in (E.EN_COURS, E.LIVREE, E.CLOTUREE):
-        rep = _transition(api, commande_payee, etat)
-        assert rep.status_code == 200
-        assert rep.data["etat"] == etat
+def test_demarrage_par_admin(admin, commande_payee):
+    rep = _transition(_api(admin), commande_payee, E.EN_COURS)
+    assert rep.status_code == 200
+    assert rep.data["etat"] == E.EN_COURS
+    # Étape suivante : dépôt du rapport, pas une transition directe.
     assert rep.data["transition_possible"] is None
-    succes = AuditLog.objects.filter(
-        action=ActionType.ETAT_MISSION, actor=admin, result=Result.SUCCES
+    assert rep.data["rapport_attendu"] is True
+    assert (
+        AuditLog.objects.filter(
+            action=ActionType.ETAT_MISSION, actor=admin, result=Result.SUCCES
+        ).count()
+        == 1
     )
-    assert succes.count() == 3
+
+
+def test_livraison_par_transition_refusee(admin, commande_payee):
+    api = _api(admin)
+    _transition(api, commande_payee, E.EN_COURS)
+    assert _transition(api, commande_payee, E.LIVREE).status_code == 409
 
 
 @pytest.mark.parametrize("etat", [E.PAYEE, E.LIVREE, E.CLOTUREE, E.EN_ATTENTE_PAIEMENT])

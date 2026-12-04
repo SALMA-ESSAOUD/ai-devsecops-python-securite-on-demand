@@ -7,6 +7,7 @@ Menaces couvertes (docs/threat-model/THREAT_MODEL.md) :
   A05       : injection / XSS stocké dans le périmètre déclaré ;
   rejeu et concurrence sur les transitions d'état (TOCTOU).
 """
+
 import pytest
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -290,19 +291,38 @@ def test_admin_ne_peut_pas_marquer_payee(commande, admin):
 # ── Suivi de mission par l'administrateur (EF-09) ─────────────────────────────
 
 
-def test_parcours_complet_par_admin(commande_payee, admin):
-    for etat in (E.EN_COURS, E.LIVREE, E.CLOTUREE):
-        commande_payee.changer_etat(etat, acteur=admin)
+def test_transitions_directes_par_admin(commande_payee, admin):
+    commande_payee.changer_etat(E.EN_COURS, acteur=admin)
     commande_payee.refresh_from_db()
-    assert commande_payee.etat == E.CLOTUREE
-    assert commande_payee.demarree_le and commande_payee.livree_le
-    assert commande_payee.cloturee_le
+    assert commande_payee.etat == E.EN_COURS
+    assert commande_payee.demarree_le is not None
     assert (
         AuditLog.objects.filter(
             action=ActionType.ETAT_MISSION, result=Result.SUCCES
         ).count()
-        == 4  # paiement + 3 transitions admin
+        == 2  # paiement + démarrage
     )
+
+
+def test_livraison_impossible_par_simple_transition(commande_payee, admin):
+    """« Livrée » ne s'obtient que par le dépôt du rapport (EF-10)."""
+    commande_payee.changer_etat(E.EN_COURS, acteur=admin)
+    with pytest.raises(TransitionInterdite):
+        commande_payee.changer_etat(E.LIVREE, acteur=admin)
+
+
+def test_marquer_livree_sans_rapport_refuse(commande_payee, admin):
+    commande_payee.changer_etat(E.EN_COURS, acteur=admin)
+    with pytest.raises(TransitionInterdite):
+        commande_payee.marquer_livree(acteur=admin)
+    commande_payee.refresh_from_db()
+    assert commande_payee.etat == E.EN_COURS
+
+
+def test_marquer_livree_reserve_admin(commande_payee, admin, client_a):
+    commande_payee.changer_etat(E.EN_COURS, acteur=admin)
+    with pytest.raises(PermissionDenied):
+        commande_payee.marquer_livree(acteur=client_a)
 
 
 @pytest.mark.parametrize("cible", [E.LIVREE, E.CLOTUREE, E.EN_ATTENTE_PAIEMENT])
