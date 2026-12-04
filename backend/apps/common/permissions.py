@@ -17,3 +17,19 @@ class EstClient(BasePermission):
             and user.is_active
             and user.role == Role.CLIENT
         )
+
+
+class EstAdministrateur(BasePermission):
+    """Réservé aux administrateurs actifs (contrôle par fonction, API5).
+
+    Vérifie aussi ``is_active`` sans dépendre du seul contrôle fait par
+    l'authentification JWT (défense en profondeur)."""
+
+    def has_permission(self, request, view):
+        user = request.user
+        return bool(
+            user
+            and user.is_authenticated
+            and user.is_active
+            and user.role == Role.ADMIN
+        )

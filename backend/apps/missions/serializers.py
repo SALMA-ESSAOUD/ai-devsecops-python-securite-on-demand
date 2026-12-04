@@ -12,7 +12,14 @@ from rest_framework.exceptions import APIException
 from apps.catalogue.models import Offre
 from apps.common.serializers import StrictFieldsMixin
 
-from .models import PERIMETRE_MAX, Commande, QuotaDepasse, TypePerimetre
+from .models import (
+    PERIMETRE_MAX,
+    TRANSITIONS_ADMIN,
+    Commande,
+    EtatCommande,
+    QuotaDepasse,
+    TypePerimetre,
+)
 
 
 class QuotaCommandesDepasse(APIException):
@@ -84,3 +91,28 @@ class CommandeCreationSerializer(StrictFieldsMixin, serializers.Serializer):
 
     def to_representation(self, instance):
         return CommandeSerializer(instance, context=self.context).data
+
+
+class CommandeAdminSerializer(CommandeSerializer):
+    """Vue administrateur : ajoute l'identité du client et l'étape suivante
+    possible. Toujours en lecture seule."""
+
+    client_id = serializers.UUIDField(source="client.id", read_only=True)
+    client_email = serializers.EmailField(source="client.email", read_only=True)
+    transition_possible = serializers.SerializerMethodField()
+
+    class Meta(CommandeSerializer.Meta):
+        fields = (
+            *CommandeSerializer.Meta.fields,
+            "client_id",
+            "client_email",
+            "transition_possible",
+        )
+        read_only_fields = fields
+
+    def get_transition_possible(self, obj) -> str | None:
+        return TRANSITIONS_ADMIN.get(obj.etat)
+
+
+class TransitionSerializer(StrictFieldsMixin, serializers.Serializer):
+    etat = serializers.ChoiceField(choices=EtatCommande.choices)
