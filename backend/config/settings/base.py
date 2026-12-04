@@ -68,6 +68,9 @@ REST_FRAMEWORK = {
         # login est géré par LoginRateThrottle.parse_rate (fenêtre 15 min)
     },
     "EXCEPTION_HANDLER": "apps.auth.exceptions.secure_exception_handler",
+    # Requis par drf-spectacular : sans lui /api/schema/ lève une erreur
+    # et Schemathesis (DAST d'API) ne peut rien tester.
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 50,
 }

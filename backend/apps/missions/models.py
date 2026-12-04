@@ -30,6 +30,7 @@ Utilisation pour les autres modules :
     commande.changer_etat(EtatCommande.EN_COURS,  # P3, vue admin
                           acteur=admin, request=request)
 """
+
 import ipaddress
 import re
 import uuid
@@ -148,13 +149,9 @@ def normaliser_perimetre(perimetre_type: str, perimetre_valeur: str) -> str:
             "Type de périmètre inconnu.", code="perimetre_type_invalide"
         )
     if not isinstance(perimetre_valeur, str) or not perimetre_valeur.strip():
-        raise ValidationError(
-            "Le périmètre est obligatoire.", code="perimetre_vide"
-        )
+        raise ValidationError("Le périmètre est obligatoire.", code="perimetre_vide")
     if len(perimetre_valeur) > PERIMETRE_MAX:
-        raise ValidationError(
-            "Périmètre trop long.", code="perimetre_trop_long"
-        )
+        raise ValidationError("Périmètre trop long.", code="perimetre_trop_long")
     # Caractères de contrôle (CR, LF, NUL, tabulation...) refusés et non
     # simplement retirés : ils signalent une tentative d'injection
     # (en-têtes, journaux, CSV) et ne figurent dans aucun périmètre légitime.
@@ -167,6 +164,16 @@ def normaliser_perimetre(perimetre_type: str, perimetre_valeur: str) -> str:
 
 
 # ── Modèle ────────────────────────────────────────────────────────────────────
+
+# Quota anti-abus (API6, risque R3) : nombre maximal de commandes non payées
+# simultanées par client. Empêche le remplissage massif de la base et la
+# création en rafale de PaymentIntent Stripe.
+MAX_COMMANDES_EN_ATTENTE = 5
+
+
+class QuotaDepasse(ValidationError):
+    """Le client a atteint le nombre maximal de commandes non payées."""
+
 
 # Champs fixés à la création et jamais modifiables ensuite.
 CHAMPS_IMMUABLES = (
@@ -197,7 +204,8 @@ class CommandeManager(models.Manager.from_queryset(CommandeQuerySet)):
         """Seul point de création d'une commande.
 
         Le montant est lu sur l'offre en base (verrouillée le temps de la
-        transaction), jamais reçu du client. L'offre doit être active.
+        transaction), jamais reçu du client. L'offre doit être active et le
+        client ne doit pas dépasser MAX_COMMANDES_EN_ATTENTE.
         """
         if client is None or not getattr(client, "is_authenticated", False):
             raise PermissionDenied("Authentification requise.")
@@ -207,6 +215,20 @@ class CommandeManager(models.Manager.from_queryset(CommandeQuerySet)):
         valeur = normaliser_perimetre(perimetre_type, perimetre_valeur)
 
         with transaction.atomic():
+            # Verrou sur la ligne du client : deux créations simultanées
+            # du même client sont sérialisées, le quota ne peut pas être
+            # contourné par des requêtes parallèles. Ordre des verrous
+            # constant (client puis offre) pour éviter les interblocages.
+            type(client).objects.select_for_update().only("pk").get(pk=client.pk)
+            en_attente = self.filter(
+                client=client, etat=EtatCommande.EN_ATTENTE_PAIEMENT
+            ).count()
+            if en_attente >= MAX_COMMANDES_EN_ATTENTE:
+                raise QuotaDepasse(
+                    "Trop de commandes en attente de paiement.",
+                    code="quota_commandes",
+                )
+
             # Relecture verrouillée : le prix et le statut actif font foi
             # en base, pas dans l'objet éventuellement périmé reçu en argument.
             try:

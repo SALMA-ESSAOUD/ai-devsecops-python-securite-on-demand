@@ -53,3 +53,5 @@
 /backend/tests/test_securite_autorisation.py @hind-za
 /backend/tests/test_catalogue_offre.py      @salma-bender
 /backend/tests/test_missions_commande.py    @salma-bender
+/backend/apps/common/                       @salma-bender
+/backend/tests/test_api_catalogue_commandes.py @salma-bender
