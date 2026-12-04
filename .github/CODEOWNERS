@@ -51,3 +51,5 @@
 /backend/tests/test_reinitialisation.py     @hind-za
 /backend/tests/test_dashboard.py            @hind-za
 /backend/tests/test_securite_autorisation.py @hind-za
+/backend/tests/test_catalogue_offre.py      @salma-bender
+/backend/tests/test_missions_commande.py    @salma-bender

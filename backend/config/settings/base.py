@@ -36,6 +36,8 @@ INSTALLED_APPS = [
     "apps.audit",
     "apps.health",
     "apps.payments",
+    "apps.catalogue",
+    "apps.missions",
 ]
 
 # --- Utilisateurs ------------------------------------------------------------
