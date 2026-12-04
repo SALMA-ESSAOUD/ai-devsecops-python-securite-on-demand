@@ -36,6 +36,7 @@ INSTALLED_APPS = [
     "apps.audit",
     "apps.health",
     "apps.payments",
+    "apps.chatbot",
 ]
 
 # --- Utilisateurs ------------------------------------------------------------
@@ -64,6 +65,7 @@ REST_FRAMEWORK = {
         "anon": "100/day",
         "user": "1000/day",
         # login est géré par LoginRateThrottle.parse_rate (fenêtre 15 min)
+        "chat": "20/hour",
     },
     "EXCEPTION_HANDLER": "apps.auth.exceptions.secure_exception_handler",
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
@@ -133,6 +135,9 @@ STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
 STRIPE_PUBLISHABLE_KEY = os.environ.get("STRIPE_PUBLISHABLE_KEY", "")
 STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
 STRIPE_CURRENCY = os.environ.get("STRIPE_CURRENCY", "eur")
+
+# --- Chatbot (Groq) ----------------------------------------------------------
+GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "")
 
 # --- Documentation OpenAPI (drf-spectacular) ---------------------------------
 SPECTACULAR_SETTINGS = {

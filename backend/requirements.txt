@@ -17,6 +17,9 @@ django-prometheus==2.3.1
 # Paiements
 stripe==12.1.0
 
+# Chatbot IA
+groq>=0.30.0
+
 # Tests et qualité
 pytest==9.2.0
 pytest-django==4.14.0
