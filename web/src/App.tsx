@@ -6,6 +6,12 @@ import MFA from "./pages/MFA";
 import Profil from "./pages/Profil";
 import Reinitialisation from "./pages/Reinitialisation";
 import ReinitialisationConfirmer from "./pages/ReinitialisationConfirmer";
+import AdminMission from "./missions/pages/AdminMission";
+import AdminMissions from "./missions/pages/AdminMissions";
+import Catalogue from "./missions/pages/Catalogue";
+import Commander from "./missions/pages/Commander";
+import MesMissions from "./missions/pages/MesMissions";
+import SuiviMission from "./missions/pages/SuiviMission";
 
 export default function App() {
   return (
@@ -22,6 +28,13 @@ export default function App() {
           path="/reinitialisation/confirmer"
           element={<ReinitialisationConfirmer />}
         />
+        {/* Module catalogue, missions et rapports (P3) */}
+        <Route path="/catalogue" element={<Catalogue />} />
+        <Route path="/commander/:offreId" element={<Commander />} />
+        <Route path="/missions" element={<MesMissions />} />
+        <Route path="/missions/:id" element={<SuiviMission />} />
+        <Route path="/admin/missions" element={<AdminMissions />} />
+        <Route path="/admin/missions/:id" element={<AdminMission />} />
       </Routes>
     </BrowserRouter>
   );
