@@ -1,7 +1,7 @@
 import re
 
 PATTERNS = [
-    r"ignore (all |previous |above )?instructions?",
+    r"ignore\b.{0,30}\binstructions?",
     r"forget (everything|all|your instructions)",
     r"you are now",
     r"act as (a|an|if)",
