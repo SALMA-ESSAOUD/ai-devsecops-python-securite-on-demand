@@ -23,3 +23,43 @@ export async function creerPaymentIntent(
   }
   return (await res.json()) as PaymentIntentResponse;
 }
+
+export interface Recu {
+  id: string;
+  numero: string;
+  commande_id: string;
+  montant_centimes: number;
+  devise: string;
+  reference_stripe: string;
+  emis_le: string;
+  montant_formate: string;
+}
+
+export async function listerRecus(): Promise<Recu[]> {
+  // Charge toutes les pages pour éviter la troncature silencieuse.
+  const tous: Recu[] = [];
+  let url: string | null = "/payments/recus/";
+  while (url) {
+    const res = await apiFetch(url);
+    if (!res.ok) throw new Error("Erreur lors du chargement des reçus.");
+    const data = (await res.json()) as { results: Recu[]; next: string | null };
+    tous.push(...data.results);
+    // next est une URL absolue ou null — on extrait le path+query pour apiFetch.
+    if (data.next) {
+      try {
+        url = new URL(data.next).pathname + new URL(data.next).search;
+      } catch {
+        url = null;
+      }
+    } else {
+      url = null;
+    }
+  }
+  return tous;
+}
+
+export async function lireRecu(id: string): Promise<Recu> {
+  const res = await apiFetch(`/payments/recus/${id}/`);
+  if (!res.ok) throw new Error("Reçu introuvable.");
+  return (await res.json()) as Recu;
+}
