@@ -15,7 +15,7 @@ RUN npm run build
 # nginx:1.27-alpine inclut un utilisateur "nginx" (UID 101) précréé.
 # On reconfigure nginx pour écouter sur le port 8080 (> 1024) afin de
 # pouvoir lancer le processus sans privilèges root.
-FROM nginx:1.27-alpine AS production
+FROM nginx:1.31-alpine AS production
 
 # Supprimer la configuration nginx par défaut.
 RUN rm /etc/nginx/conf.d/default.conf
