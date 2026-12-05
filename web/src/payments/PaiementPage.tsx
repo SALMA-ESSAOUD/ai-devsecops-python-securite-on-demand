@@ -21,7 +21,6 @@ function FormulairePaiement({
   commande,
 }: {
   commande: Commande;
-  clientSecret: string;
 }) {
   const stripe = useStripe();
   const elements = useElements();
@@ -151,7 +150,7 @@ export default function PaiementPage() {
             appearance: { theme: "stripe" },
           }}
         >
-          <FormulairePaiement commande={commande} clientSecret={clientSecret} />
+          <FormulairePaiement commande={commande} />
         </Elements>
       )}
     </Page>
