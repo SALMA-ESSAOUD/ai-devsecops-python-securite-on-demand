@@ -29,13 +29,13 @@ export default function SuiviMission() {
   const [rapport, setRapport] = useState<Rapport | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [telechargement, setTelechargement] = useState(false);
+  // Identifiant invalide dans l'URL : erreur dérivée au rendu, sans appel
+  // réseau ni mise à jour d'état dans un effet.
+  const erreurAffichee = estUuid(id) ? erreur : "Mission introuvable.";
 
   useEffect(() => {
     if (!pret) return;
-    if (!estUuid(id)) {
-      setErreur("Mission introuvable.");
-      return;
-    }
+    if (!estUuid(id)) return;
     lireCommande(id)
       .then(async (c) => {
         setCommande(c);
@@ -62,8 +62,8 @@ export default function SuiviMission() {
   return (
     <Page titre="Suivi de mission">
       <p><Link to="/missions" style={styles.lienRetour}>← Mes missions</Link></p>
-      {erreur && <Alerte message={erreur} />}
-      {!commande && !erreur && <p>Chargement…</p>}
+      {erreurAffichee && <Alerte message={erreurAffichee} />}
+      {!commande && !erreurAffichee && <p>Chargement…</p>}
       {commande && (
         <div style={{ display: "grid", gap: "1rem" }}>
           <section style={styles.carte}>

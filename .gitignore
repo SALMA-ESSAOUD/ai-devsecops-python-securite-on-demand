@@ -35,3 +35,8 @@ stockage_rapports/
 # OS
 .DS_Store
 Thumbs.db
+
+# Rapports SAST générés (Semgrep, Bandit, ESLint)
+*.sarif
+web/eslint.json
+semgrep-local.json

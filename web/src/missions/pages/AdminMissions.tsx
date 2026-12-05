@@ -12,7 +12,6 @@ export default function AdminMissions() {
 
   useEffect(() => {
     if (!pret) return;
-    setCommandes(null);
     listerCommandesAdmin(etat || undefined)
       .then(setCommandes)
       .catch((e) => setErreur(e instanceof ErreurApi ? e.message : "Erreur de chargement."));
@@ -26,7 +25,10 @@ export default function AdminMissions() {
           id="filtre"
           style={styles.input}
           value={etat}
-          onChange={(e) => setEtat(e.target.value as Etat | "")}
+          onChange={(e) => {
+            setCommandes(null); // affiche « Chargement… » pendant le nouveau filtre
+            setEtat(e.target.value as Etat | "");
+          }}
         >
           <option value="">Tous</option>
           {ETATS.map((e) => (
