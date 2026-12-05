@@ -8,6 +8,7 @@ import logging
 from uuid import UUID
 
 from apps.missions.models import Commande, EtatCommande, TransitionInterdite
+from apps.payments.models import Recu
 
 logger = logging.getLogger(__name__)
 
@@ -41,3 +42,15 @@ def mark_commande_paid(commande_id: str) -> None:
         logger.warning(
             "mark_commande_paid: transition refusée pour %s — %s", commande_id, exc
         )
+        return
+
+    # Transition réussie — émettre le reçu
+    Recu.objects.get_or_create(
+        commande=commande,
+        defaults={
+            "user": commande.client,
+            "montant_centimes": commande.montant_centimes,
+            "devise": commande.devise,
+            "reference_stripe": commande_id,
+        },
+    )
