@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     "apps.catalogue",
     "apps.missions",
     "apps.rapports",
+    "apps.chatbot",
 ]
 
 # --- Utilisateurs ------------------------------------------------------------
@@ -67,6 +68,7 @@ REST_FRAMEWORK = {
         "anon": "100/day",
         "user": "1000/day",
         # login est géré par LoginRateThrottle.parse_rate (fenêtre 15 min)
+        "chat": "20/hour",
     },
     "EXCEPTION_HANDLER": "apps.auth.exceptions.secure_exception_handler",
     # Requis par drf-spectacular : sans lui /api/schema/ lève une erreur
@@ -151,6 +153,9 @@ RAPPORTS_STOCKAGE_DIR = os.environ.get(
 )
 RAPPORT_TAILLE_MAX = 10 * 1024 * 1024  # 10 Mio
 RAPPORT_LIEN_DUREE_SECONDES = 300  # lien de téléchargement : 5 minutes
+
+# --- Chatbot (Groq) ----------------------------------------------------------
+GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "")
 
 # --- Documentation OpenAPI (drf-spectacular) ---------------------------------
 SPECTACULAR_SETTINGS = {
