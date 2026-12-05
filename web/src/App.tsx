@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import ChatWidget from "./components/ChatWidget";
 import Connexion from "./pages/Connexion";
 import Dashboard from "./pages/Dashboard";
 import Inscription from "./pages/Inscription";
@@ -36,6 +37,7 @@ export default function App() {
         <Route path="/admin/missions" element={<AdminMissions />} />
         <Route path="/admin/missions/:id" element={<AdminMission />} />
       </Routes>
+      {localStorage.getItem("access") && <ChatWidget />}
     </BrowserRouter>
   );
 }
