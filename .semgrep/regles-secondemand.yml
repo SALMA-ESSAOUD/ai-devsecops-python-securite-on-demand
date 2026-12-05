@@ -23,10 +23,12 @@ rules:
     paths:
       exclude:
         # Points d'accès publics revus : inscription, connexion, rafraîchissement,
-        # réinitialisation (auth), catalogue en lecture, santé, schéma OpenAPI.
+        # réinitialisation (auth), catalogue en lecture, santé, schéma OpenAPI,
+        # webhook Stripe (signature HMAC-SHA256 vérifiée côté applicatif, T04).
         - "/backend/apps/auth/views.py"
         - "/backend/apps/catalogue/views.py"
         - "/backend/apps/health/views.py"
+        - "/backend/apps/payments/views.py"
         - "/backend/config/urls.py"
         - "/backend/tests/"
     pattern-either:
