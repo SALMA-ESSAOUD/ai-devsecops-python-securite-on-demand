@@ -26,6 +26,9 @@ export default function MesMissions() {
         </p>
       )}
       {commandes && commandes.length > 0 && (
+        <p><Link to="/recus" style={styles.lien}>Mes reçus →</Link></p>
+      )}
+      {commandes && commandes.length > 0 && (
         <div style={styles.defilement}>
         <table style={styles.tableau}>
           <thead>
