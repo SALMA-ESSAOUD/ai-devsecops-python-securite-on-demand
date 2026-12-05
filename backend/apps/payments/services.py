@@ -8,11 +8,12 @@ import logging
 from uuid import UUID
 
 from apps.missions.models import Commande, EtatCommande, TransitionInterdite
+from apps.payments.models import Recu
 
 logger = logging.getLogger(__name__)
 
 
-def mark_commande_paid(commande_id: str) -> None:
+def mark_commande_paid(commande_id: str, payment_intent_id: str = "") -> None:
     """Marque une commande comme payée à partir de son identifiant UUID.
 
     Idempotent : si la commande est déjà à l'état PAYEE, rien n'est fait.
@@ -41,3 +42,17 @@ def mark_commande_paid(commande_id: str) -> None:
         logger.warning(
             "mark_commande_paid: transition refusée pour %s — %s", commande_id, exc
         )
+        return
+
+    # Transition réussie — émettre le reçu
+    # reference_stripe stocke le payment_intent_id Stripe (pi_...) si fourni,
+    # sinon l'ID de commande comme fallback.
+    Recu.objects.get_or_create(
+        commande=commande,
+        defaults={
+            "user": commande.client,
+            "montant_centimes": commande.montant_centimes,
+            "devise": commande.devise,
+            "reference_stripe": payment_intent_id or commande_id,
+        },
+    )
