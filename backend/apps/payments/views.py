@@ -9,14 +9,16 @@ import stripe
 from django.conf import settings
 from django.shortcuts import get_object_or_404
 from rest_framework import status
+from rest_framework.generics import ListAPIView, RetrieveAPIView
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.missions.models import Commande, EtatCommande
 from apps.payments import stripe_client as _stripe_client
-from apps.payments.models import record_stripe_event
-from apps.payments.serializers import CreatePaymentIntentSerializer
+from apps.payments.models import Recu, record_stripe_event
+from apps.payments.serializers import CreatePaymentIntentSerializer, RecuSerializer
 from apps.payments.services import mark_commande_paid
 
 logger = logging.getLogger(__name__)
@@ -98,3 +100,25 @@ class StripeWebhookView(APIView):
             )
 
         return Response({"status": "ok"}, status=status.HTTP_200_OK)
+
+
+class RecuPagination(PageNumberPagination):
+    page_size = 20
+
+
+class RecuListView(ListAPIView):
+    permission_classes: ClassVar[list] = [IsAuthenticated]
+    serializer_class = RecuSerializer
+    pagination_class = RecuPagination
+
+    def get_queryset(self):
+        return Recu.objects.filter(user=self.request.user)
+
+
+class RecuDetailView(RetrieveAPIView):
+    permission_classes: ClassVar[list] = [IsAuthenticated]
+    serializer_class = RecuSerializer
+    lookup_field = "id"
+
+    def get_queryset(self):
+        return Recu.objects.filter(user=self.request.user)
