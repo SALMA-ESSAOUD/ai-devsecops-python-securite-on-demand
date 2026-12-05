@@ -58,3 +58,18 @@
 /backend/tests/test_api_missions_admin.py   @salma-bender
 /backend/tests/test_rapports.py             @salma-bender
 /web/src/missions/                          @salma-bender
+
+# Pratiques DevSecOps de P3 : SAST, shift left, secrets, correctifs, collaboration
+/.semgrep/                                  @salma-bender
+/.gitleaks.toml                             @salma-bender
+/.pre-commit-config.yaml                    @salma-bender
+/.github/workflows/sast.yml                 @salma-bender
+/.github/workflows/secrets.yml              @salma-bender
+/.github/workflows/projet.yml               @salma-bender
+/.github/dependabot.yml                     @salma-bender
+/.github/ISSUE_TEMPLATE/                    @salma-bender
+/SECURITY.md                                @salma-bender
+/web/lint/                                  @salma-bender
+/docs/devsecops/                            @salma-bender
+/docs/securite/ROTATION_SECRETS.md          @salma-bender
+/backend/tests/test_rotation_cles.py        @salma-bender
