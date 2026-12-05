@@ -12,10 +12,12 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: ["dist/**", "node_modules/**", "lint/**"],
+    ignores: ["**/dist/**", "**/node_modules/**", "**/lint/**"],
   },
   {
-    files: ["src/**/*.{ts,tsx}"],
+    // « **/src » : fonctionne depuis web/ (npm run lint) comme depuis la
+    // racine du dépôt (hook pré-commit, qui passe web/src/...).
+    files: ["**/src/**/*.{ts,tsx}"],
     extends: [
       js.configs.recommended,
       ...tseslint.configs.recommended,

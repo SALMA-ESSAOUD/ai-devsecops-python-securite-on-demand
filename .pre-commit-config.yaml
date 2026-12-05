@@ -1,0 +1,80 @@
+# Hooks pré-commit — « shift left » (propriétaire : P3).
+#
+# Les mêmes contrôles que la CI, lancés sur le poste avant chaque commit :
+# un secret ou une faille est arrêté avant de quitter la machine.
+#
+# Installation (une fois par clone) : docs/devsecops/PRE_COMMIT.md
+#   pip install pre-commit==4.6.2   # compatible Python 3.10+
+#   pre-commit install
+#   (cd web/lint && npm ci)        # pour le hook ESLint
+#
+# Toutes les révisions sont épinglées ; Dependabot ne gère pas ce fichier :
+# `pre-commit autoupdate` puis revue de la PR.
+
+minimum_pre_commit_version: "4.0.0"
+default_install_hook_types: [pre-commit]
+fail_fast: false
+
+repos:
+
+  # ── Secrets : bloque tout commit contenant un secret ─────────────────────
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+        # Analyse uniquement les changements indexés, avec les règles du projet.
+        args: ["--config", ".gitleaks.toml", "--redact"]
+
+  # ── Hygiène du dépôt (contrôles sans modification de fichiers) ───────────
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: detect-private-key
+      - id: check-added-large-files
+        args: ["--maxkb=1024"]
+      - id: check-merge-conflict
+      - id: check-yaml
+      - id: check-toml
+      - id: check-json
+      - id: no-commit-to-branch
+        # Tout passe par une pull request revue (CODEOWNERS).
+        args: ["--branch", "main"]
+
+  # ── Python : lint (même version que ci.yml) ──────────────────────────────
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.5
+    hooks:
+      - id: ruff-check
+        # Pas de --config : ruff trouve backend/ruff.toml à partir de chaque
+        # fichier, et ses motifs (per-file-ignores) restent relatifs à backend/.
+        files: ^backend/
+
+  # ── Python : SAST Bandit (mêmes seuils que sast.yml) ─────────────────────
+  - repo: https://github.com/PyCQA/bandit
+    rev: 1.9.4
+    hooks:
+      - id: bandit
+        args: ["-ll", "-ii", "-x", "*/migrations/*,*/tests/*"]
+        files: ^backend/(apps|config)/
+
+  # ── SAST Semgrep : règles du projet (hors ligne, rapide) ─────────────────
+  # Image Docker : Semgrep ne s'installe pas de façon fiable sous Windows.
+  # Les jeux publics (p/python, p/django…) tournent en CI.
+  - repo: local
+    hooks:
+      - id: semgrep-secondemand
+        name: semgrep (règles SecOnDemand)
+        language: docker_image
+        entry: >-
+          semgrep/semgrep:1.188.0 semgrep scan --metrics=off --quiet --error
+          --disable-version-check --skip-unknown-extensions
+          --config .semgrep/regles-secondemand.yml
+        files: ^backend/.*\.py$
+        exclude: ^backend/(tests|apps/[^/]+/migrations)/
+
+  # ── Front-end : ESLint (règles de sécurité de web/lint/) ─────────────────
+      - id: eslint-web
+        name: eslint (web)
+        language: system
+        entry: node web/lint/node_modules/eslint/bin/eslint.js -c web/lint/eslint.config.js --max-warnings 0
+        files: ^web/src/.*\.(ts|tsx)$
