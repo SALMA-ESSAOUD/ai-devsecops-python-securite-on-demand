@@ -108,14 +108,12 @@ export default function PaiementPage() {
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
 
-  // Validation UUID avant tout appel réseau.
+  // Validation UUID : erreur dérivée au rendu, sans setState dans un effet.
   const idValide = estUuid(commandeId);
+  const erreurAffichee = idValide ? erreur : "Identifiant de commande invalide.";
 
   useEffect(() => {
-    if (!idValide) {
-      setErreur("Identifiant de commande invalide.");
-      return;
-    }
+    if (!idValide) return;
     let actif = true;
     // Charge la commande et crée le PaymentIntent en parallèle.
     Promise.all([
@@ -139,8 +137,8 @@ export default function PaiementPage() {
 
   return (
     <Page titre="Paiement">
-      {erreur && <Alerte message={erreur} />}
-      {!erreur && (!commande || !clientSecret) && <p>Chargement…</p>}
+      {erreurAffichee && <Alerte message={erreurAffichee} />}
+      {!erreurAffichee && (!commande || !clientSecret) && <p>Chargement…</p>}
       {commande && clientSecret && (
         <Elements
           stripe={stripePromise}
