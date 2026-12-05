@@ -4,7 +4,7 @@ import groq
 
 from .exceptions import ChatServiceError
 
-MODEL = "llama-3.1-8b-instant"
+MODEL = "qwen/qwen3.8-27b"
 
 SYSTEM_PROMPT = (
     "Tu es l'assistant virtuel de SecOnDemand, une plateforme de services "
