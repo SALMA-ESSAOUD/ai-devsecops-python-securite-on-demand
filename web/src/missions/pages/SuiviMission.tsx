@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import {
   ErreurApi,
   estUuid,
@@ -31,7 +31,9 @@ export default function SuiviMission() {
   const [telechargement, setTelechargement] = useState(false);
   // Identifiant invalide dans l'URL : erreur dérivée au rendu, sans appel
   // réseau ni mise à jour d'état dans un effet.
+  const location = useLocation();
   const erreurAffichee = estUuid(id) ? erreur : "Mission introuvable.";
+  const paiementReussi = (location.state as { paiementReussi?: boolean } | null)?.paiementReussi === true;
 
   useEffect(() => {
     if (!pret) return;
@@ -62,6 +64,7 @@ export default function SuiviMission() {
   return (
     <Page titre="Suivi de mission">
       <p><Link to="/missions" style={styles.lienRetour}>← Mes missions</Link></p>
+      {paiementReussi && <Alerte message="Paiement effectué avec succès !" type="succes" />}
       {erreurAffichee && <Alerte message={erreurAffichee} />}
       {!commande && !erreurAffichee && <p>Chargement…</p>}
       {commande && (

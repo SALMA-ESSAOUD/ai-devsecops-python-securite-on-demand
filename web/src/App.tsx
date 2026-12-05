@@ -13,6 +13,7 @@ import Catalogue from "./missions/pages/Catalogue";
 import Commander from "./missions/pages/Commander";
 import MesMissions from "./missions/pages/MesMissions";
 import SuiviMission from "./missions/pages/SuiviMission";
+import PaiementPage from "./payments/PaiementPage";
 
 export default function App() {
   return (
@@ -36,6 +37,8 @@ export default function App() {
         <Route path="/missions/:id" element={<SuiviMission />} />
         <Route path="/admin/missions" element={<AdminMissions />} />
         <Route path="/admin/missions/:id" element={<AdminMission />} />
+        {/* Module paiements (P2) */}
+        <Route path="/paiement/:commandeId" element={<PaiementPage />} />
       </Routes>
       {localStorage.getItem("access") && <ChatWidget />}
     </BrowserRouter>
