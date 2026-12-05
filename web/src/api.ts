@@ -56,7 +56,11 @@ export async function apiFetch(
 ): Promise<Response> {
   const token = getAccessToken();
   const headers = new Headers(options.headers ?? {});
-  headers.set("Content-Type", "application/json");
+  // FormData (dépôt de fichier) : le navigateur fixe lui-même le
+  // Content-Type multipart avec sa frontière ; ne pas l'écraser.
+  if (!(options.body instanceof FormData)) {
+    headers.set("Content-Type", "application/json");
+  }
   if (token) headers.set("Authorization", `Bearer ${token}`);
 
   let res = await fetch(`${BASE}${path}`, { ...options, headers });

@@ -1,0 +1,19 @@
+{
+  "name": "secondemand-web-lint",
+  "private": true,
+  "description": "Outillage ESLint isolé (SAST front-end). TypeScript 7 n'expose plus d'API JavaScript : l'analyseur de typescript-eslint utilise ici TypeScript 6, uniquement pour lire le code. La compilation du projet reste en TypeScript 7.",
+  "type": "module",
+  "scripts": {
+    "lint": "cd .. && node lint/node_modules/eslint/bin/eslint.js -c lint/eslint.config.js --max-warnings 0 src",
+    "lint:sarif": "cd .. && node lint/node_modules/eslint/bin/eslint.js -c lint/eslint.config.js --format json --output-file eslint.json src; node lint/vers-sarif.js eslint.json eslint.sarif"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.16.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "eslint-plugin-security": "4.2.1",
+    "globals": "17.15.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0"
+  }
+}

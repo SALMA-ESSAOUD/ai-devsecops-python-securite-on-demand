@@ -20,6 +20,7 @@ dist/
 # Django
 staticfiles/
 media/
+stockage_rapports/
 
 # Terraform
 .terraform/
@@ -34,3 +35,8 @@ media/
 # OS
 .DS_Store
 Thumbs.db
+
+# Rapports SAST générés (Semgrep, Bandit, ESLint)
+*.sarif
+web/eslint.json
+semgrep-local.json

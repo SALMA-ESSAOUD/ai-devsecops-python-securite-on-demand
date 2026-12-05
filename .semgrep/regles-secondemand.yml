@@ -1,0 +1,236 @@
+# Règles Semgrep propres à SecOnDemand (propriétaire : P3).
+#
+# Ces règles complètent les jeux publics (p/python, p/django) avec les
+# invariants de sécurité du projet. Chaque règle est testée : voir
+# regles-secondemand.py (annotations « ruleid » / « ok ») et
+# `semgrep --test .semgrep/`.
+#
+# Lancer en local : semgrep scan --config .semgrep/ --error backend/
+
+rules:
+
+  # ── API5 / A01 : refus par défaut ────────────────────────────────────────
+  - id: secondemand-allowany-hors-liste
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Point d'accès public (AllowAny) hors de la liste revue. Le projet refuse
+      tout accès par défaut (DEFAULT_PERMISSION_CLASSES). Un nouvel accès public
+      doit être justifié en revue et ajouté à paths.exclude de cette règle.
+    metadata:
+      owasp: ["A01:2025 - Broken Access Control", "API5:2023 - Broken Function Level Authorization"]
+      menace: T11
+    paths:
+      exclude:
+        # Points d'accès publics revus : inscription, connexion, rafraîchissement,
+        # réinitialisation (auth), catalogue en lecture, santé, schéma OpenAPI.
+        - "/backend/apps/auth/views.py"
+        - "/backend/apps/catalogue/views.py"
+        - "/backend/apps/health/views.py"
+        - "/backend/config/urls.py"
+        - "/backend/tests/"
+    pattern-either:
+      - pattern: |
+          permission_classes = [..., AllowAny, ...]
+      - pattern: |
+          permission_classes: $T = [..., AllowAny, ...]
+      - pattern: |
+          @permission_classes([..., AllowAny, ...])
+          def $F(...):
+              ...
+      - pattern: |
+          $VIEW.as_view(..., permission_classes=[..., AllowAny, ...], ...)
+
+  # ── API1 / CA-02 : une commande se lit toujours via son propriétaire ─────
+  - id: secondemand-commande-sans-proprietaire
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Accès direct à Commande dans une vue client : risque de BOLA (lecture de
+      la commande d'un autre client). Passer par
+      Commande.objects.du_client(request.user) ; les vues d'administration
+      vivent dans views_admin.py.
+    metadata:
+      owasp: ["API1:2023 - Broken Object Level Authorization", "A01:2025 - Broken Access Control"]
+      menace: T11
+    paths:
+      include:
+        - "/backend/apps/*/views.py"
+        - "/backend/apps/*/serializers.py"
+        - "/.semgrep/"
+    pattern-either:
+      - patterns:
+          - pattern: Commande.objects.$METHODE(...)
+          - metavariable-regex:
+              metavariable: $METHODE
+              regex: ^(get|filter|all|exclude|first|last|in_bulk|get_or_create|select_for_update)$
+      - pattern: get_object_or_404(Commande, ...)
+
+  # ── T17 / EF-14 : le montant n'est jamais lu dans la requête ─────────────
+  - id: secondemand-montant-depuis-requete
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Montant ou prix lu dans la requête du client. Le montant est toujours
+      relu en base sur l'offre verrouillée (Commande.objects.creer) ; une valeur
+      envoyée par le client ne doit jamais servir au paiement.
+    metadata:
+      owasp: ["API3:2023 - Broken Object Property Level Authorization"]
+      menace: T17
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.data[$CLE]
+              - pattern: $REQ.data.get($CLE, ...)
+              - pattern: $REQ.POST[$CLE]
+              - pattern: $REQ.POST.get($CLE, ...)
+              - pattern: $REQ.query_params.get($CLE, ...)
+          - metavariable-regex:
+              metavariable: $CLE
+              regex: (?i).*(montant|prix|amount|price|total|centimes).*
+
+  # ── A05 : injection SQL ──────────────────────────────────────────────────
+  - id: secondemand-sql-brut
+    languages: [python]
+    severity: ERROR
+    message: >-
+      SQL brut ou construit par concaténation. Utiliser l'ORM ou des requêtes
+      paramétrées (cursor.execute(sql, [params])).
+    metadata:
+      owasp: ["A05:2025 - Injection"]
+      cwe: "CWE-89"
+    pattern-either:
+      - pattern: $MODELE.objects.raw(...)
+      - pattern: $QS.extra(...)
+      - pattern: RawSQL(...)
+      - pattern: $CUR.execute(f"...", ...)
+      - pattern: $CUR.execute($SQL % $ARGS, ...)
+      - pattern: $CUR.execute($SQL.format(...), ...)
+      - pattern: $CUR.execute($A + $B, ...)
+
+  # ── A05 : XSS côté serveur ───────────────────────────────────────────────
+  - id: secondemand-mark-safe
+    languages: [python]
+    severity: ERROR
+    message: >-
+      mark_safe/SafeString désactive l'échappement de Django : risque de XSS.
+      Laisser Django échapper, ou utiliser format_html avec des arguments.
+    metadata:
+      owasp: ["A05:2025 - Injection"]
+      cwe: "CWE-79"
+    pattern-either:
+      - pattern: mark_safe(...)
+      - pattern: SafeString(...)
+
+  # ── A08 : webhook sans protection CSRF ───────────────────────────────────
+  - id: secondemand-csrf-exempt-hors-webhook
+    languages: [python]
+    severity: ERROR
+    message: >-
+      csrf_exempt hors du module de paiement. Seul le webhook Stripe en a
+      besoin, et il doit vérifier la signature (payments/signature.py).
+    metadata:
+      owasp: ["A01:2025 - Broken Access Control"]
+      cwe: "CWE-352"
+    paths:
+      exclude:
+        - "/backend/apps/payments/"
+    pattern-either:
+      - pattern: |
+          @csrf_exempt
+          def $F(...):
+              ...
+      - pattern: csrf_exempt($VUE)
+
+  # ── A07 : jeton JWT accepté sans vérification ────────────────────────────
+  - id: secondemand-jwt-sans-verification
+    languages: [python]
+    severity: ERROR
+    message: Décodage JWT sans vérification de signature ni d'expiration.
+    metadata:
+      owasp: ["A07:2025 - Identification and Authentication Failures"]
+      cwe: "CWE-347"
+    pattern-either:
+      - pattern: |
+          jwt.decode(..., options={..., "verify_signature": False, ...}, ...)
+      - pattern: |
+          jwt.decode(..., options={..., "verify_exp": False, ...}, ...)
+
+  # ── Comparaison de secrets en temps non constant ─────────────────────────
+  - id: secondemand-comparaison-secret
+    languages: [python]
+    severity: WARNING
+    message: >-
+      Comparaison d'un secret avec « == » : le temps de réponse peut révéler le
+      secret octet par octet. Utiliser hmac.compare_digest.
+    metadata:
+      cwe: "CWE-208"
+    patterns:
+      - pattern-either:
+          - pattern: $A == $B
+          - pattern: $A != $B
+      - metavariable-regex:
+          metavariable: $A
+          regex: (?i).*(signature|jeton|token|secret|digest|hmac).*
+      - pattern-not: $A == None
+      - pattern-not: $A != None
+      - pattern-not: $A == ""
+      - pattern-not: $A != ""
+
+  # ── A10 / SSRF et disponibilité : appels HTTP sortants ───────────────────
+  - id: secondemand-http-sans-timeout
+    languages: [python]
+    severity: WARNING
+    message: >-
+      Appel HTTP sortant sans timeout (blocage d'un worker gunicorn) ou avec
+      vérification TLS désactivée.
+    metadata:
+      owasp: ["A10:2025 - Mishandling of Exceptional Conditions"]
+      cwe: "CWE-400"
+    pattern-either:
+      - patterns:
+          - pattern: requests.$M(...)
+          - metavariable-regex:
+              metavariable: $M
+              regex: ^(get|post|put|patch|delete|head|request)$
+          - pattern-not: requests.$M(..., timeout=$T, ...)
+      - pattern: requests.$M(..., verify=False, ...)
+      - pattern: httpx.$M(..., verify=False, ...)
+
+  # ── A02 : configuration de production ────────────────────────────────────
+  - id: secondemand-config-prod-dangereuse
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Configuration dangereuse dans les réglages partagés ou de production
+      (DEBUG actif, hôtes autorisés ouverts à tous, CORS ouvert).
+    metadata:
+      owasp: ["A02:2025 - Security Misconfiguration"]
+    paths:
+      include:
+        - "/backend/config/settings/base.py"
+        - "/backend/config/settings/prod.py"
+        - "/.semgrep/"
+    pattern-either:
+      - pattern: DEBUG = True
+      - pattern: ALLOWED_HOSTS = [..., "*", ...]
+      - pattern: CORS_ALLOW_ALL_ORIGINS = True
+      - pattern: CORS_ORIGIN_ALLOW_ALL = True
+
+  # ── A01 : chemin de fichier venant de la requête ─────────────────────────
+  - id: secondemand-chemin-depuis-requete
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Chemin de fichier construit à partir de la requête : risque de traversée
+      de répertoire. Les rapports sont stockés sous un nom aléatoire généré
+      par le serveur (rapports/services.py).
+    metadata:
+      owasp: ["A01:2025 - Broken Access Control"]
+      cwe: "CWE-22"
+    pattern-either:
+      - pattern: open(<... $REQ.data ...>, ...)
+      - pattern: open(<... $REQ.FILES ...>, ...)
+      - pattern: open(<... $REQ.query_params ...>, ...)
+      - pattern: os.path.join(..., <... $REQ.data ...>, ...)
+      - pattern: os.path.join(..., <... $REQ.query_params ...>, ...)

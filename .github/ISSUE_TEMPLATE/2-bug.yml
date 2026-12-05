@@ -1,0 +1,45 @@
+name: Bogue
+description: Un comportement incorrect de l'application (hors faille de sécurité).
+title: "[Bogue] "
+labels: ["bogue", "a-trier"]
+body:
+  - type: dropdown
+    id: module
+    attributes:
+      label: Module concerné
+      options:
+        - P1 — Authentification, IAM, audit
+        - P2 — Paiements
+        - P3 — Catalogue, missions, rapports
+        - P4 — Infrastructure, CI, chatbot
+        - Transverse
+    validations:
+      required: true
+  - type: textarea
+    id: etapes
+    attributes:
+      label: Étapes pour reproduire
+      placeholder: |
+        1. Se connecter en client
+        2. Ouvrir /missions
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: attendu
+    attributes:
+      label: Résultat attendu et résultat obtenu
+    validations:
+      required: true
+  - type: input
+    id: environnement
+    attributes:
+      label: Environnement
+      placeholder: "docker compose, branche main, Firefox 140"
+  - type: checkboxes
+    id: verifications
+    attributes:
+      label: Vérifications
+      options:
+        - label: Les captures et journaux joints ne contiennent ni jeton, ni secret, ni donnée personnelle.
+          required: true

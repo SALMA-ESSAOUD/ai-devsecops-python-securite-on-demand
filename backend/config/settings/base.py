@@ -36,6 +36,9 @@ INSTALLED_APPS = [
     "apps.audit",
     "apps.health",
     "apps.payments",
+    "apps.catalogue",
+    "apps.missions",
+    "apps.rapports",
     "apps.chatbot",
 ]
 
@@ -68,6 +71,9 @@ REST_FRAMEWORK = {
         "chat": "20/hour",
     },
     "EXCEPTION_HANDLER": "apps.auth.exceptions.secure_exception_handler",
+    # Requis par drf-spectacular : sans lui /api/schema/ lève une erreur
+    # et Schemathesis (DAST d'API) ne peut rien tester.
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 50,
 }
@@ -149,6 +155,18 @@ STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
 STRIPE_PUBLISHABLE_KEY = os.environ.get("STRIPE_PUBLISHABLE_KEY", "")
 STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
 STRIPE_CURRENCY = os.environ.get("STRIPE_CURRENCY", "eur")
+
+# --- Rapports de mission (EF-10, EF-11, ENF-S08) ----------------------------
+# Clés maîtres AES-256 : jamais dans le dépôt, injectées par l'environnement
+# (coffre de secrets en production). Format : "v1:<base64url>,v2:<...>".
+RAPPORTS_CLES = os.environ.get("RAPPORTS_CLES", "")
+RAPPORTS_CLE_ACTIVE = os.environ.get("RAPPORTS_CLE_ACTIVE", "")
+# Répertoire hors des fichiers statiques : jamais servi par nginx.
+RAPPORTS_STOCKAGE_DIR = os.environ.get(
+    "RAPPORTS_STOCKAGE_DIR", str(BASE_DIR / "stockage_rapports")
+)
+RAPPORT_TAILLE_MAX = 10 * 1024 * 1024  # 10 Mio
+RAPPORT_LIEN_DUREE_SECONDES = 300  # lien de téléchargement : 5 minutes
 
 # --- Chatbot (Groq) ----------------------------------------------------------
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "")
