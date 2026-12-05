@@ -68,9 +68,20 @@ class Recu(models.Model):
     def save(self, *args, **kwargs):
         if not self.numero:
             today = datetime.date.today()
-            count = Recu.objects.filter(emis_le__date=today).count()
-            self.numero = f"REC-{today.strftime('%Y%m%d')}-{count + 1:04d}"
-        super().save(*args, **kwargs)
+            # Utilise une transaction atomique avec verrou pour éviter les
+            # collisions de numérotation sous concurrence (deux webhooks Stripe
+            # simultanés). Le SELECT FOR UPDATE verrouille les lignes du jour
+            # avant de compter, garantissant l'unicité du numéro.
+            with transaction.atomic():
+                count = (
+                    Recu.objects.select_for_update()
+                    .filter(emis_le__date=today)
+                    .count()
+                )
+                self.numero = f"REC-{today.strftime('%Y%m%d')}-{count + 1:04d}"
+                super().save(*args, **kwargs)
+        else:
+            super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.numero} — {self.user}"
