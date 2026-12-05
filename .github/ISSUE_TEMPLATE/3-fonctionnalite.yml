@@ -1,0 +1,39 @@
+name: Fonctionnalité (récit utilisateur)
+description: Une nouvelle fonctionnalité, avec ses exigences de sécurité dès la conception.
+title: "[Fonctionnalité] "
+labels: ["fonctionnalite"]
+body:
+  - type: textarea
+    id: recit
+    attributes:
+      label: Récit utilisateur
+      placeholder: "En tant que client, je veux télécharger le rapport de ma mission afin de ..."
+    validations:
+      required: true
+  - type: input
+    id: exigence
+    attributes:
+      label: Exigence du cahier des charges
+      placeholder: "EF-11"
+  - type: textarea
+    id: acceptation
+    attributes:
+      label: Critères d'acceptation
+    validations:
+      required: true
+  - type: textarea
+    id: securite
+    attributes:
+      label: Exigences de sécurité (security by design)
+      description: Qui a le droit de faire quoi, données sensibles, scénarios d'abus à refuser.
+      placeholder: |
+        - Seul le propriétaire de la commande peut demander le lien (sinon 404, pas 403)
+        - Lien à usage unique, valable 5 minutes
+        - Scénario d'abus : un client tente l'identifiant de la commande d'un autre
+    validations:
+      required: true
+  - type: input
+    id: menaces
+    attributes:
+      label: Menaces liées (modèle de menaces)
+      placeholder: "T11, T17"

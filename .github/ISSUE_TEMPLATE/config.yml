@@ -1,0 +1,9 @@
+# Modèles de tickets (propriétaire : P3). Les tickets libres sont désactivés :
+# chaque ticket suit un modèle, pour être trié et relié au modèle de menaces.
+blank_issues_enabled: false
+contact_links:
+  - name: Signaler une vulnérabilité exploitable (privé)
+    url: https://github.com/SALMA-ESSAOUD/ai-devsecops-python-securite-on-demand/security/advisories/new
+    about: >-
+      Dépôt public : une faille exploitable ne se décrit jamais dans un ticket.
+      Utiliser le signalement privé (voir SECURITY.md).
