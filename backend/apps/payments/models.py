@@ -68,18 +68,24 @@ class Recu(models.Model):
     def save(self, *args, **kwargs):
         if not self.numero:
             today = datetime.date.today()
-            # Utilise une transaction atomique avec verrou pour éviter les
-            # collisions de numérotation sous concurrence (deux webhooks Stripe
-            # simultanés). Le SELECT FOR UPDATE verrouille les lignes du jour
-            # avant de compter, garantissant l'unicité du numéro.
-            with transaction.atomic():
-                count = (
-                    Recu.objects.select_for_update()
-                    .filter(emis_le__date=today)
-                    .count()
+            # Génère le numéro dans une boucle de retry pour gérer les
+            # collisions sous concurrence (IntegrityError sur unique=True).
+            # Pas de SELECT FOR UPDATE : on laisse la contrainte DB garantir
+            # l'unicité et on réessaie avec un compteur incrémenté.
+            for tentative in range(10):
+                count = Recu.objects.filter(emis_le__date=today).count()
+                self.numero = (
+                    f"REC-{today.strftime('%Y%m%d')}-{count + 1 + tentative:04d}"
                 )
-                self.numero = f"REC-{today.strftime('%Y%m%d')}-{count + 1:04d}"
-                super().save(*args, **kwargs)
+                try:
+                    super().save(*args, **kwargs)
+                    return
+                except IntegrityError:
+                    # Numéro déjà pris par un autre worker concurrent.
+                    continue
+            raise IntegrityError(
+                "Impossible de générer un numéro de reçu unique après 10 tentatives."
+            )
         else:
             super().save(*args, **kwargs)
 
