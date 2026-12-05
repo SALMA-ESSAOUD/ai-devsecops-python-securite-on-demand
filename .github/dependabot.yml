@@ -1,0 +1,119 @@
+# Dependabot — gestion des correctifs (propriétaire : P3).
+#
+# Ouvre chaque semaine des PR de mise à jour, regroupées par famille pour
+# limiter le bruit. Chaque PR passe par toute la CI (tests, SAST, SCA,
+# secrets) et par la revue CODEOWNERS avant fusion.
+# Politique et délais : docs/devsecops/GESTION_CORRECTIFS.md.
+#
+# Les alertes et mises à jour de sécurité (Settings > Code security) sont
+# traitées à part : elles sont ouvertes dès la publication de la CVE, sans
+# attendre le créneau hebdomadaire ni le délai de « cooldown ».
+
+version: 2
+
+updates:
+
+  # ── Backend Python ─────────────────────────────────────────────────────────
+  - package-ecosystem: pip
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Africa/Casablanca
+    # Délai avant de proposer une version toute neuve : une version piégée
+    # (attaque de la chaîne d'approvisionnement) est en général retirée du
+    # registre en quelques jours.
+    cooldown:
+      default-days: 3
+      semver-major-days: 14
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "deps(pip)"
+    groups:
+      django:
+        patterns: ["Django", "django*", "djangorestframework*", "drf-*"]
+      securite-crypto:
+        patterns: ["cryptography", "PyJWT", "argon2-cffi", "django-otp"]
+      outils-dev:
+        patterns: ["pytest*", "ruff"]
+
+  # ── Front-end React ────────────────────────────────────────────────────────
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Africa/Casablanca
+    cooldown:
+      default-days: 3
+      semver-major-days: 14
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "deps(npm)"
+    groups:
+      react:
+        patterns: ["react", "react-dom", "react-router-dom", "@types/react*"]
+      outillage:
+        patterns: ["vite", "@vitejs/*", "typescript"]
+
+  # ── Outillage ESLint (SAST) ────────────────────────────────────────────────
+  - package-ecosystem: npm
+    directory: /web/lint
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Africa/Casablanca
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: "deps(lint)"
+    groups:
+      eslint:
+        patterns: ["*"]
+    ignore:
+      # TypeScript 6 est volontaire : typescript-eslint ne prend pas encore
+      # en charge TypeScript 7 (voir web/lint/package.json).
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+
+  # ── Images Docker de base ──────────────────────────────────────────────────
+  - package-ecosystem: docker
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "deps(docker)"
+
+  - package-ecosystem: docker
+    directory: /web
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "deps(docker)"
+
+  # ── Images de docker-compose (PostgreSQL, nginx, Prometheus, Grafana) ──────
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "deps(compose)"
+
+  # ── Actions GitHub (épinglées par SHA : Dependabot met le SHA à jour) ──────
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "deps(actions)"
+    groups:
+      actions:
+        patterns: ["*"]

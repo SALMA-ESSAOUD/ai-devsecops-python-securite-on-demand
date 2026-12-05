@@ -1,0 +1,39 @@
+name: GitHub Projects (tableau de l'équipe)
+
+# Propriétaire : P3 (projet.yml).
+#
+# Ajoute automatiquement au tableau GitHub Projects de l'équipe chaque
+# nouveau ticket et chaque nouvelle pull request, pour qu'aucune alerte de
+# sécurité ne reste hors du suivi.
+#
+# Réglages (une fois, par un administrateur) : docs/devsecops/COLLABORATION.md
+#   - variable de dépôt PROJET_URL (adresse du tableau) ;
+#   - secret PROJET_TOKEN : jeton à granularité fine, droit « Projects:
+#     read and write » sur le compte propriétaire du tableau, rien d'autre.
+# Sans ces réglages, le job est ignoré (pas d'échec).
+#
+# Comme dans ci.yml, pull_request_target n'est jamais utilisé : les PR
+# venant d'un fork n'ont pas accès au secret et sont ignorées (elles sont
+# ajoutées au tableau à la main lors du tri).
+on:
+  issues:
+    types: [opened, reopened, transferred]
+  pull_request:
+    types: [opened, reopened]
+
+permissions: {}
+
+jobs:
+  ajouter-au-tableau:
+    name: Ajouter au tableau
+    if: >-
+      vars.PROJET_URL != '' &&
+      (github.event_name == 'issues' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ajouter le ticket ou la PR au projet
+        uses: actions/add-to-project@f2c1f1fa649a891be84948ea89b5dfba1526ef05  # v2.0.1
+        with:
+          project-url: ${{ vars.PROJET_URL }}
+          github-token: ${{ secrets.PROJET_TOKEN }}

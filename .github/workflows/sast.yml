@@ -1,0 +1,164 @@
+name: SAST (Semgrep, Bandit, ESLint)
+
+# Propriétaire : P3 (sast.yml). Ne pas confondre avec ci.yml (propriétaire P4).
+#
+# Trois analyseurs statiques complémentaires :
+#   - Semgrep : règles du projet (.semgrep/) + jeux publics Python, Django,
+#     React, TypeScript et secrets ;
+#   - Bandit  : failles courantes du code Python ;
+#   - ESLint  : règles de sécurité du front-end React (web/lint/).
+# Chaque outil publie un rapport SARIF dans l'onglet « Security > Code
+# scanning » et fait échouer la PR sur un problème bloquant.
+#
+# pull_request_target n'est JAMAIS utilisé (exécution de code non approuvé
+# avec les secrets du dépôt).
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  schedule:
+    # Chaque lundi à 06:00 UTC : de nouvelles règles publiques peuvent révéler
+    # une faille dans du code qui n'a pas changé.
+    - cron: "0 6 * * 1"
+
+# Moindre privilège : lecture seule par défaut ; seule la publication SARIF
+# demande security-events: write, au niveau du job.
+permissions:
+  contents: read
+
+concurrency:
+  group: sast-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+
+  # ── Semgrep ─────────────────────────────────────────────────────────────────
+  semgrep:
+    name: Semgrep
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    container:
+      # Image épinglée par empreinte (version 1.188.0).
+      image: semgrep/semgrep@sha256:6b9720fe4840fd9469f9189ce61a8cfa5ff6200c786e7ef5a822c3ec58f880c8
+    env:
+      SEMGREP_SEND_METRICS: "off"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      # Les règles du projet sont elles-mêmes testées : une règle qui ne
+      # détecte plus son cas « ruleid » fait échouer le job.
+      - name: Tester les règles du projet
+        run: semgrep --test --config .semgrep/regles-secondemand.yml .semgrep/regles-secondemand.py
+
+      - name: Analyse (rapport SARIF)
+        run: >-
+          semgrep scan --metrics=off
+          --config .semgrep/regles-secondemand.yml
+          --config p/python --config p/django
+          --config p/react --config p/typescript --config p/secrets
+          --exclude .semgrep --exclude backend/tests --exclude "**/migrations"
+          --sarif --output semgrep.sarif
+          backend web/src
+
+      - name: Publier le rapport SARIF
+        if: always() && hashFiles('semgrep.sarif') != ''
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
+
+      # Porte bloquante : toute alerte de gravité ERROR fait échouer la PR.
+      - name: Bloquer sur les erreurs
+        run: >-
+          semgrep scan --metrics=off --error --severity ERROR
+          --config .semgrep/regles-secondemand.yml
+          --config p/python --config p/django
+          --config p/react --config p/typescript --config p/secrets
+          --exclude .semgrep --exclude backend/tests --exclude "**/migrations"
+          backend web/src
+
+  # ── Bandit ──────────────────────────────────────────────────────────────────
+  bandit:
+    name: Bandit
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      - name: Setup Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with:
+          python-version: "3.14"
+
+      - name: Installer Bandit
+        run: pip install "bandit[sarif]==1.9.4"
+
+      # Rapport complet (toutes gravités) pour la revue.
+      - name: Analyse (rapport SARIF)
+        run: bandit -r apps config -x "*/migrations/*" -f sarif -o ../bandit.sarif --exit-zero
+
+      - name: Publier le rapport SARIF
+        if: always() && hashFiles('bandit.sarif') != ''
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
+        with:
+          sarif_file: bandit.sarif
+          category: bandit
+
+      # Porte bloquante : gravité moyenne ou haute (-ll) avec une confiance
+      # moyenne ou haute (-ii). Les alertes faibles restent visibles dans le
+      # rapport sans bloquer.
+      - name: Bloquer sur gravité moyenne ou haute
+        run: bandit -r apps config -x "*/migrations/*" -ll -ii
+
+  # ── ESLint ──────────────────────────────────────────────────────────────────
+  eslint:
+    name: ESLint (web)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    defaults:
+      run:
+        working-directory: web/lint
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/lint/package-lock.json
+
+      # npm ci : installe exactement le package-lock (pas de mise à jour
+      # silencieuse) ; --ignore-scripts bloque les scripts d'installation.
+      - name: Installer l'outillage
+        run: npm ci --ignore-scripts
+
+      - name: Analyse (rapport SARIF)
+        run: npm run lint:sarif
+
+      - name: Publier le rapport SARIF
+        if: always() && hashFiles('web/eslint.sarif') != ''
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
+        with:
+          sarif_file: web/eslint.sarif
+          category: eslint
+
+      # Porte bloquante : aucune erreur ni avertissement toléré.
+      - name: Bloquer sur toute alerte
+        run: npm run lint

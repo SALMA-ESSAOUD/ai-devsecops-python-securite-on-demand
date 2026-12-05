@@ -1,0 +1,87 @@
+name: Alerte de sécurité (outil ou revue)
+description: Trier une alerte SAST, SCA, Gitleaks, Dependabot ou un constat de revue de code.
+title: "[Sécurité] "
+labels: ["securite", "a-trier"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Dépôt public.** Ne collez ni secret, ni donnée personnelle, ni preuve d'exploitation pas à pas.
+        Une faille exploitable en production se signale en privé ([SECURITY.md](../blob/main/SECURITY.md)).
+  - type: dropdown
+    id: source
+    attributes:
+      label: Source de l'alerte
+      options:
+        - Semgrep
+        - Bandit
+        - ESLint
+        - Gitleaks
+        - pip-audit / npm audit
+        - Dependabot
+        - Schemathesis (DAST)
+        - Revue de code
+        - Autre
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: Module concerné
+      options:
+        - P1 — Authentification, IAM, audit
+        - P2 — Paiements
+        - P3 — Catalogue, missions, rapports
+        - P4 — Infrastructure, CI, chatbot
+        - Transverse
+    validations:
+      required: true
+  - type: dropdown
+    id: gravite
+    attributes:
+      label: Gravité estimée (CVSS)
+      description: Délais de correction dans docs/devsecops/GESTION_CORRECTIFS.md.
+      options:
+        - Critique (9,0 à 10) — 48 heures
+        - Haute (7,0 à 8,9) — 7 jours
+        - Moyenne (4,0 à 6,9) — 30 jours
+        - Faible (moins de 4,0)
+        - À évaluer
+    validations:
+      required: true
+  - type: input
+    id: menace
+    attributes:
+      label: Menace du modèle de menaces
+      description: Identifiant de docs/threat-model/THREAT_MODEL.md (T01 à T50), si elle existe.
+      placeholder: "T11 — Accès aux commandes d'un autre client"
+  - type: input
+    id: owasp
+    attributes:
+      label: Catégorie OWASP
+      placeholder: "API1:2023 Broken Object Level Authorization"
+  - type: textarea
+    id: constat
+    attributes:
+      label: Constat
+      description: Règle déclenchée, fichier et ligne, lien vers l'alerte (onglet Code scanning ou Dependabot).
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Impact si la faille était exploitée
+    validations:
+      required: true
+  - type: textarea
+    id: correctif
+    attributes:
+      label: Correctif ou mesure proposée
+  - type: checkboxes
+    id: verifications
+    attributes:
+      label: Vérifications
+      options:
+        - label: Ce ticket ne contient aucun secret ni aucune donnée personnelle.
+          required: true
+        - label: Le correctif sera accompagné d'un test qui échoue sans lui.

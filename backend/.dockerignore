@@ -24,3 +24,4 @@ pytest.ini
 # IDE
 .idea/
 .vscode/
+stockage_rapports/
