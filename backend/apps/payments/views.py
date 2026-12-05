@@ -93,7 +93,8 @@ class StripeWebhookView(APIView):
 
         if event.type == "payment_intent.succeeded":
             commande_id = event.data.object.metadata.get("commande_id", "")
-            mark_commande_paid(commande_id)
+            payment_intent_id = event.data.object.id  # pi_... du PaymentIntent Stripe
+            mark_commande_paid(commande_id, payment_intent_id=payment_intent_id)
         elif event.type == "payment_intent.payment_failed":
             logger.warning(
                 "PaymentIntent failed: %s", event.data.object.id

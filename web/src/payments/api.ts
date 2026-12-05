@@ -36,10 +36,26 @@ export interface Recu {
 }
 
 export async function listerRecus(): Promise<Recu[]> {
-  const res = await apiFetch("/payments/recus/");
-  if (!res.ok) throw new Error("Erreur lors du chargement des reçus.");
-  const data = (await res.json()) as { results: Recu[] };
-  return data.results;
+  // Charge toutes les pages pour éviter la troncature silencieuse.
+  const tous: Recu[] = [];
+  let url: string | null = "/payments/recus/";
+  while (url) {
+    const res = await apiFetch(url);
+    if (!res.ok) throw new Error("Erreur lors du chargement des reçus.");
+    const data = (await res.json()) as { results: Recu[]; next: string | null };
+    tous.push(...data.results);
+    // next est une URL absolue ou null — on extrait le path+query pour apiFetch.
+    if (data.next) {
+      try {
+        url = new URL(data.next).pathname + new URL(data.next).search;
+      } catch {
+        url = null;
+      }
+    } else {
+      url = null;
+    }
+  }
+  return tous;
 }
 
 export async function lireRecu(id: string): Promise<Recu> {
