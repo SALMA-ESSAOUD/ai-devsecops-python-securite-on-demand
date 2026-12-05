@@ -1,0 +1,72 @@
+# Configuration Gitleaks — détection de secrets (propriétaire : P3).
+#
+# Utilisée par le hook pré-commit (avant chaque commit) et par la CI
+# (.github/workflows/secrets.yml, sur tout l'historique). Elle reprend les
+# règles par défaut de Gitleaks et ajoute les secrets propres au projet.
+# Procédure en cas de fuite : docs/securite/ROTATION_SECRETS.md.
+
+title = "SecOnDemand"
+
+[extend]
+useDefault = true
+
+# ── Secrets propres au projet ────────────────────────────────────────────────
+
+[[rules]]
+id = "secondemand-rapports-cle-maitre"
+description = "Clé maître AES-256 des rapports (RAPPORTS_CLES : vN:<32 octets base64url>)"
+regex = '''(?i)RAPPORTS_CLES\s*[=:]\s*["']?(v[0-9]{1,3}:[A-Za-z0-9_-]{43}=?(?:\s*,\s*v[0-9]{1,3}:[A-Za-z0-9_-]{43}=?)*)'''
+secretGroup = 1
+keywords = ["rapports_cles"]
+
+[[rules]]
+id = "secondemand-cle-versionnee"
+description = "Clé maître versionnée isolée (vN:<32 octets base64url>)"
+regex = '''["'](v[0-9]{1,3}:[A-Za-z0-9_-]{43}=?)["']'''
+secretGroup = 1
+entropy = 4.0
+keywords = ["v1:", "v2:", "v3:", "v4:", "v5:", "v6:", "v7:", "v8:", "v9:"]
+
+[[rules]]
+id = "secondemand-django-secret-key"
+description = "SECRET_KEY Django (signature des sessions et jetons)"
+regex = '''(?i)(?:DJANGO_)?SECRET_KEY\s*[=:]\s*["']?([^\s"'#]{32,})'''
+secretGroup = 1
+entropy = 3.5
+keywords = ["secret_key"]
+
+[[rules]]
+id = "secondemand-groq-api-key"
+description = "Clé d'API Groq (chatbot)"
+regex = '''\b(gsk_[A-Za-z0-9]{40,64})\b'''
+secretGroup = 1
+keywords = ["gsk_"]
+
+[[rules]]
+id = "secondemand-stripe-webhook-secret"
+description = "Secret de signature des webhooks Stripe"
+regex = '''\b(whsec_[A-Za-z0-9]{24,64})\b'''
+secretGroup = 1
+keywords = ["whsec_"]
+
+# ── Exceptions revues ────────────────────────────────────────────────────────
+# Uniquement des valeurs factices documentées. Toute nouvelle exception passe
+# en revue (CODEOWNERS) : jamais d'exception pour un vrai secret, on le
+# révoque et on le remplace.
+
+[[allowlists]]
+description = "Valeurs factices des fichiers d'exemple et de développement"
+regexTarget = "match"
+regexes = [
+  '''remplacer-par''',
+  '''changeme''',
+  '''dev-only-insecure''',
+  '''not-for-production''',   # clé jetable de la base éphémère de schemathesis.yml
+  '''test_password''',
+]
+
+[[allowlists]]
+description = "Empreintes d'intégrité des paquets npm (pas des secrets)"
+paths = [
+  '''(^|/)package-lock\.json$''',
+]

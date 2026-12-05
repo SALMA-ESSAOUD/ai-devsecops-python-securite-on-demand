@@ -11,6 +11,7 @@ vérifie l'empreinte SHA-256 enregistrée au dépôt avant tout envoi.
 
 import logging
 import uuid
+from dataclasses import dataclass, field
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -134,3 +135,69 @@ def lire_rapport(rapport: Rapport) -> bytes:
     if chiffrement.empreinte_sha256(clair) != rapport.empreinte_sha256:
         raise RapportCorrompu()
     return clair
+
+
+# ── Rotation de la clé maître (docs/securite/ROTATION_SECRETS.md) ─────────────
+
+
+@dataclass
+class BilanRotation:
+    a_traiter: int = 0
+    reenveloppes: int = 0
+    echecs: list[str] = field(default_factory=list)
+
+
+def reenvelopper_rapports(
+    *, simulation: bool = False, verifier: bool = True
+) -> BilanRotation:
+    """Ré-enveloppe la DEK de chaque rapport qui n'utilise pas la clé active.
+
+    Pour chaque rapport, dans sa propre transaction et sous verrou :
+    1. (verifier) le fichier est relu, déchiffré et son empreinte SHA-256
+       contrôlée avec l'ancienne clé : on ne touche jamais un rapport déjà
+       illisible ;
+    2. la DEK est ré-enveloppée avec la clé active ;
+    3. (verifier) le rapport est relu avec la nouvelle enveloppe ; en cas
+       d'échec, la transaction est annulée et l'ancienne enveloppe conservée.
+    Échoue fermé si la configuration des clés est invalide (ImproperlyConfigured).
+    """
+    _, active = chiffrement.charger_cles()
+    bilan = BilanRotation()
+    ids = list(Rapport.objects.exclude(cle_version=active).values_list("pk", flat=True))
+    bilan.a_traiter = len(ids)
+    for pk in ids:
+        try:
+            with transaction.atomic():
+                rapport = Rapport.objects.select_for_update().get(pk=pk)
+                if rapport.cle_version == active:
+                    continue  # traité entre-temps par une autre exécution
+                if verifier:
+                    lire_rapport(rapport)
+                enveloppe, version = chiffrement.reenvelopper(
+                    bytes(rapport.cle_enveloppee), rapport.cle_version, str(pk)
+                )
+                if simulation:
+                    bilan.reenveloppes += 1
+                    continue
+                # save() refuse toute modification d'un rapport : seule
+                # l'enveloppe de la clé change ici, par une mise à jour
+                # conditionnelle (le fichier et l'empreinte restent identiques).
+                Rapport.objects.filter(pk=pk, cle_version=rapport.cle_version).update(
+                    cle_enveloppee=enveloppe, cle_version=version
+                )
+                if verifier:
+                    lire_rapport(Rapport.objects.get(pk=pk))
+                bilan.reenveloppes += 1
+        except (RapportCorrompu, chiffrement.ErreurChiffrement):
+            # Aucune donnée sensible dans le journal : seulement l'identifiant.
+            logger.error("Rotation impossible pour le rapport %s.", pk)
+            bilan.echecs.append(str(pk))
+    logger.info(
+        "Rotation des clés de rapports : %s à traiter, %s ré-enveloppé(s), "
+        "%s échec(s)%s.",
+        bilan.a_traiter,
+        bilan.reenveloppes,
+        len(bilan.echecs),
+        " (simulation)" if simulation else "",
+    )
+    return bilan

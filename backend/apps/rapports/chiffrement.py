@@ -17,8 +17,10 @@ Configuration (variables d'environnement, jamais dans le dépôt, ENF-S09) :
 
 Rotation : ajouter une nouvelle version et la rendre active. Les nouveaux
 rapports utilisent la nouvelle clé ; les anciens restent lisibles tant que
-leur version est conservée dans RAPPORTS_CLES (seule la petite DEK est à
-ré-envelopper, pas le fichier entier).
+leur version est conservée dans RAPPORTS_CLES. La commande
+`python manage.py rotation_cles_rapports` ré-enveloppe leur DEK avec la clé
+active (le fichier n'est pas réécrit), après quoi l'ancienne version peut
+être retirée. Procédure : docs/securite/ROTATION_SECRETS.md.
 
 Générer une clé :
   python -c "import os,base64;print(base64.urlsafe_b64encode(os.urandom(32)).decode())"
@@ -129,6 +131,22 @@ def dechiffrer(contenu: ContenuChiffre, rapport_id: str) -> bytes:
         raise ErreurChiffrement("Version de clé inconnue.")
     dek = _dechiffrer(kek, contenu.cle_enveloppee, _aad(rapport_id, "dek"))
     return _dechiffrer(dek, contenu.donnees, _aad(rapport_id, "contenu"))
+
+
+def reenvelopper(
+    cle_enveloppee: bytes, cle_version: str, rapport_id: str
+) -> tuple[bytes, str]:
+    """Rotation de la clé maître : déchiffre la DEK avec l'ancienne KEK et la
+    ré-enveloppe avec la KEK active. Le fichier chiffré n'est pas touché (même
+    DEK) ; une fois tous les rapports traités, l'ancienne KEK peut être retirée
+    de RAPPORTS_CLES. Renvoie (nouvelle enveloppe, version active)."""
+    cles, active = charger_cles()
+    ancienne = cles.get(cle_version)
+    if ancienne is None:
+        raise ErreurChiffrement("Version de clé inconnue.")
+    aad = _aad(rapport_id, "dek")
+    dek = _dechiffrer(ancienne, cle_enveloppee, aad)
+    return _chiffrer(cles[active], dek, aad), active
 
 
 def empreinte_sha256(donnees: bytes) -> str:
