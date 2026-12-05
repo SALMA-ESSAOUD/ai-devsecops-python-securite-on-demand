@@ -70,7 +70,7 @@ export default function Commander() {
       {erreur && <Alerte message={erreur} />}
       {offre && (
         <div style={styles.carte}>
-          <h2 style={{ marginTop: 0 }}>{offre.intitule}</h2>
+          <h2 style={styles.carteTitre}>{offre.intitule}</h2>
           <p style={styles.prix}>{formatPrix(offre.prix_centimes, offre.devise)}</p>
           <form onSubmit={envoyer} noValidate>
             <fieldset style={{ border: "none", padding: 0, margin: "0 0 1rem" }}>
@@ -120,8 +120,13 @@ export default function Commander() {
             </label>
             <button type="submit" style={styles.bouton} disabled={envoi || !engagement}>
               {envoi ? "Envoi…" : "Valider la commande"}
-            </button>{" "}
-            <Link to="/catalogue">Annuler</Link>
+            </button>
+            <Link
+              to="/catalogue"
+              style={{ ...styles.boutonSecondaire, marginLeft: "0.75rem", textDecoration: "none", display: "inline-block" }}
+            >
+              Annuler
+            </Link>
           </form>
         </div>
       )}

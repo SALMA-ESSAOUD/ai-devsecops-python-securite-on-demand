@@ -26,7 +26,7 @@ export default function Catalogue() {
       <div style={styles.grille}>
         {offres?.map((o) => (
           <article key={o.id} style={{ ...styles.carte, display: "flex", flexDirection: "column" }}>
-            <h2 style={{ marginTop: 0, fontSize: "1.15rem", color: "#2c3e50" }}>{o.intitule}</h2>
+            <h2 style={styles.carteTitre}>{o.intitule}</h2>
             <p style={{ flexGrow: 1, color: "#444", whiteSpace: "pre-line" }}>{o.description}</p>
             <p style={styles.petit}>Durée indicative : {o.duree_jours} jour{o.duree_jours > 1 ? "s" : ""}</p>
             <p style={styles.prix}>{formatPrix(o.prix_centimes, o.devise)}</p>

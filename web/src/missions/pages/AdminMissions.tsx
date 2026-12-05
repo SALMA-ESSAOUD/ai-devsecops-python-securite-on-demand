@@ -19,7 +19,7 @@ export default function AdminMissions() {
   }, [pret, etat]);
 
   return (
-    <Page titre="Administration des missions">
+    <Page espace="admin" titre="Administration des missions">
       <div style={{ ...styles.champ, maxWidth: 320 }}>
         <label htmlFor="filtre" style={styles.label}>Filtrer par état</label>
         <select
@@ -38,6 +38,7 @@ export default function AdminMissions() {
       {!commandes && !erreur && <p>Chargement…</p>}
       {commandes?.length === 0 && <p>Aucune mission.</p>}
       {commandes && commandes.length > 0 && (
+        <div style={styles.defilement}>
         <table style={styles.tableau}>
           <thead>
             <tr>
@@ -55,7 +56,7 @@ export default function AdminMissions() {
               <tr key={c.id}>
                 <td style={styles.td}>{c.client_email}</td>
                 <td style={styles.td}>
-                  <Link to={`/admin/missions/${c.id}`}>{c.offre.intitule}</Link>
+                  <Link to={`/admin/missions/${c.id}`} style={styles.lien}>{c.offre.intitule}</Link>
                 </td>
                 <td style={styles.td}>{c.perimetre_valeur}</td>
                 <td style={styles.td}>{formatPrix(c.montant_centimes, c.devise)}</td>
@@ -72,6 +73,7 @@ export default function AdminMissions() {
             ))}
           </tbody>
         </table>
+        </div>
       )}
     </Page>
   );

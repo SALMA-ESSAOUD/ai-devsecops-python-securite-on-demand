@@ -61,13 +61,13 @@ export default function SuiviMission() {
 
   return (
     <Page titre="Suivi de mission">
-      <p><Link to="/missions">← Mes missions</Link></p>
+      <p><Link to="/missions" style={styles.lienRetour}>← Mes missions</Link></p>
       {erreur && <Alerte message={erreur} />}
       {!commande && !erreur && <p>Chargement…</p>}
       {commande && (
         <div style={{ display: "grid", gap: "1rem" }}>
           <section style={styles.carte}>
-            <h2 style={{ marginTop: 0 }}>{commande.offre.intitule}</h2>
+            <h2 style={styles.carteTitre}>{commande.offre.intitule}</h2>
             <p><EtatBadge etat={commande.etat} /></p>
             <p>Périmètre : <strong>{commande.perimetre_valeur}</strong></p>
             <p>Montant : <strong>{formatPrix(commande.montant_centimes, commande.devise)}</strong></p>
@@ -81,7 +81,7 @@ export default function SuiviMission() {
           </section>
 
           <section style={styles.carte}>
-            <h2 style={styles.sousTitre}>Avancement</h2>
+            <h2 style={styles.carteTitre}>Avancement</h2>
             <Frise
               etat={commande.etat}
               dates={{
@@ -96,7 +96,7 @@ export default function SuiviMission() {
 
           {rapport && (
             <section style={styles.carte}>
-              <h2 style={styles.sousTitre}>Rapport de mission</h2>
+              <h2 style={styles.carteTitre}>Rapport de mission</h2>
               <p>
                 {rapport.nom_fichier} — {formatTaille(rapport.taille_octets)}, déposé le{" "}
                 {formatDate(rapport.depose_le)}
