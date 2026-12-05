@@ -5,7 +5,7 @@
  */
 
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import { apiMoi, clearTokens, getAccessToken } from "../api";
 import type { Etat, TypePerimetre } from "./api";
 
@@ -111,17 +111,51 @@ export function Frise({
 
 // ── Mise en page ─────────────────────────────────────────────────────────────
 
-export function Page({ titre, children }: { titre: string; children: ReactNode }) {
+// Liens de navigation selon l'espace (confort ; l'API contrôle l'accès).
+const LIENS: Record<"client" | "admin" | "visiteur", { to: string; libelle: string }[]> = {
+  client: [
+    { to: "/catalogue", libelle: "Catalogue" },
+    { to: "/missions", libelle: "Mes missions" },
+    { to: "/profil", libelle: "Profil" },
+  ],
+  admin: [
+    { to: "/admin/missions", libelle: "Missions" },
+    { to: "/dashboard", libelle: "Tableau de bord" },
+    { to: "/profil", libelle: "Profil" },
+  ],
+  visiteur: [
+    { to: "/catalogue", libelle: "Catalogue" },
+    { to: "/connexion", libelle: "Connexion" },
+  ],
+};
+
+export function Page({
+  titre,
+  espace = "client",
+  children,
+}: {
+  titre: string;
+  espace?: "client" | "admin";
+  children: ReactNode;
+}) {
   useEffect(() => {
     document.title = `${titre} — SecOnDemand`;
   }, [titre]);
+  const liens = LIENS[getAccessToken() ? espace : "visiteur"];
   return (
     <main style={styles.page}>
       <div style={styles.conteneur}>
         <nav style={styles.nav} aria-label="Navigation principale">
-          <Link to="/catalogue">Catalogue</Link>
-          <Link to="/missions">Mes missions</Link>
-          <Link to="/profil">Profil</Link>
+          <span style={styles.marque}>SecOnDemand</span>
+          {liens.map((l) => (
+            <NavLink
+              key={l.to}
+              to={l.to}
+              style={({ isActive }) => (isActive ? { ...styles.lienNav, ...styles.lienNavActif } : styles.lienNav)}
+            >
+              {l.libelle}
+            </NavLink>
+          ))}
         </nav>
         <h1 style={styles.titre}>{titre}</h1>
         {children}
@@ -185,24 +219,42 @@ export function useRole(requis?: Role): { role: Role | null; pret: boolean } {
 export const styles: Record<string, CSSProperties> = {
   page: { minHeight: "100vh", background: "#f5f5f5", fontFamily: "sans-serif", padding: "2rem" },
   conteneur: { maxWidth: 1000, margin: "0 auto" },
-  nav: { display: "flex", gap: "1.5rem", marginBottom: "1.5rem", fontSize: "0.95rem" },
+  nav: {
+    display: "flex",
+    alignItems: "center",
+    gap: "1.5rem",
+    marginBottom: "2rem",
+    padding: "0.75rem 1.5rem",
+    background: "#fff",
+    borderRadius: 8,
+    boxShadow: "0 1px 4px rgba(0,0,0,0.1)",
+    fontSize: "0.95rem",
+  },
+  marque: { fontWeight: 700, color: "#2c3e50", marginRight: "auto" },
+  lienNav: { color: "#666", textDecoration: "none", paddingBottom: 2, borderBottom: "2px solid transparent" },
+  lienNavActif: { color: "#2c3e50", fontWeight: 600, borderBottom: "2px solid #2c3e50" },
   titre: { marginTop: 0, fontSize: "1.75rem", color: "#2c3e50" },
-  sousTitre: { fontSize: "1.1rem", color: "#2c3e50", margin: "1.5rem 0 0.75rem" },
+  sousTitre: { fontSize: "1.1rem", color: "#2c3e50", margin: "1.5rem 0 1rem" },
+  carteTitre: { marginTop: 0, fontSize: "1.15rem", color: "#2c3e50" },
+  lien: { color: "#2c3e50", fontWeight: 600 },
+  lienRetour: { color: "#2c3e50", textDecoration: "none", fontSize: "0.9rem" },
   carte: { background: "#fff", borderRadius: 8, padding: "1.5rem", boxShadow: "0 1px 4px rgba(0,0,0,0.1)" },
   grille: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "1rem" },
   prix: { fontSize: "1.5rem", fontWeight: 700, color: "#2c3e50" },
   petit: { fontSize: "0.85rem", color: "#666" },
-  badge: { display: "inline-block", padding: "0.2rem 0.6rem", borderRadius: 12, fontSize: "0.8rem", fontWeight: 600 },
-  erreur: { background: "#fde8e8", color: "#c0392b", padding: "0.75rem", borderRadius: 4, fontSize: "0.9rem" },
-  succes: { background: "#e8f5e9", color: "#27ae60", padding: "0.75rem", borderRadius: 4, fontSize: "0.9rem" },
+  badge: { display: "inline-block", padding: "0.2rem 0.6rem", borderRadius: 12, fontSize: "0.8rem", fontWeight: 600, whiteSpace: "nowrap" },
+  erreur: { background: "#fde8e8", color: "#c0392b", padding: "0.75rem", borderRadius: 4, marginBottom: "1rem", fontSize: "0.9rem" },
+  succes: { background: "#e8f5e9", color: "#27ae60", padding: "0.75rem", borderRadius: 4, marginBottom: "1rem", fontSize: "0.9rem" },
   champ: { marginBottom: "1rem" },
   label: { display: "block", marginBottom: 4, fontWeight: 600, fontSize: "0.9rem" },
   input: { width: "100%", padding: "0.5rem", border: "1px solid #ccc", borderRadius: 4, fontSize: "1rem", boxSizing: "border-box" },
-  bouton: { padding: "0.6rem 1.2rem", background: "#2c3e50", color: "#fff", border: "none", borderRadius: 4, fontSize: "1rem", cursor: "pointer" },
-  boutonSecondaire: { padding: "0.6rem 1.2rem", background: "#fff", color: "#2c3e50", border: "1px solid #2c3e50", borderRadius: 4, fontSize: "1rem", cursor: "pointer" },
+  bouton: { padding: "0.75rem 1.5rem", background: "#2c3e50", color: "#fff", border: "none", borderRadius: 4, fontSize: "1rem", cursor: "pointer" },
+  boutonSecondaire: { padding: "0.75rem 1.5rem", background: "#fff", color: "#2c3e50", border: "1px solid #2c3e50", borderRadius: 4, fontSize: "1rem", cursor: "pointer" },
+  // Les tableaux défilent horizontalement sur petit écran au lieu de déborder.
+  defilement: { overflowX: "auto", borderRadius: 8, boxShadow: "0 1px 4px rgba(0,0,0,0.1)" },
   tableau: { width: "100%", borderCollapse: "collapse", background: "#fff", borderRadius: 8, overflow: "hidden", boxShadow: "0 1px 4px rgba(0,0,0,0.1)" },
-  th: { textAlign: "left", padding: "0.75rem", background: "#2c3e50", color: "#fff", fontSize: "0.85rem" },
-  td: { padding: "0.75rem", borderBottom: "1px solid #eee", fontSize: "0.9rem" },
+  th: { textAlign: "left", padding: "0.75rem 1rem", background: "#2c3e50", color: "#fff", fontSize: "0.85rem" },
+  td: { padding: "0.6rem 1rem", borderBottom: "1px solid #eee", fontSize: "0.85rem" },
   frise: { listStyle: "none", padding: 0, margin: 0, display: "grid", gap: "0.75rem" },
   etape: { display: "flex", alignItems: "center", gap: "0.75rem" },
   pastille: { width: 14, height: 14, borderRadius: "50%", flexShrink: 0 },

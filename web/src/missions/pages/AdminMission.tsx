@@ -114,15 +114,15 @@ export default function AdminMission() {
   }
 
   return (
-    <Page titre="Mission (administration)">
-      <p><Link to="/admin/missions">← Toutes les missions</Link></p>
+    <Page espace="admin" titre="Mission (administration)">
+      <p><Link to="/admin/missions" style={styles.lienRetour}>← Toutes les missions</Link></p>
       {erreur && <Alerte message={erreur} />}
       {succes && <Alerte message={succes} type="succes" />}
       {!commande && !erreur && <p>Chargement…</p>}
       {commande && (
         <div style={{ display: "grid", gap: "1rem" }}>
           <section style={styles.carte}>
-            <h2 style={{ marginTop: 0 }}>{commande.offre.intitule}</h2>
+            <h2 style={styles.carteTitre}>{commande.offre.intitule}</h2>
             <p><EtatBadge etat={commande.etat} /></p>
             <p>Client : <strong>{commande.client_email}</strong></p>
             <p>Périmètre : <strong>{commande.perimetre_valeur}</strong></p>
@@ -141,7 +141,7 @@ export default function AdminMission() {
           </section>
 
           <section style={styles.carte}>
-            <h2 style={styles.sousTitre}>Avancement</h2>
+            <h2 style={styles.carteTitre}>Avancement</h2>
             <Frise
               etat={commande.etat}
               dates={{
@@ -156,7 +156,7 @@ export default function AdminMission() {
 
           {commande.rapport_attendu && !rapport && (
             <section style={styles.carte}>
-              <h2 style={styles.sousTitre}>Déposer le rapport</h2>
+              <h2 style={styles.carteTitre}>Déposer le rapport</h2>
               <p style={styles.petit}>
                 PDF uniquement, 10 Mio maximum, sans contenu actif. Le fichier est chiffré
                 au dépôt et la mission passe automatiquement à « Livrée ».
@@ -181,7 +181,7 @@ export default function AdminMission() {
 
           {rapport && (
             <section style={styles.carte}>
-              <h2 style={styles.sousTitre}>Rapport déposé</h2>
+              <h2 style={styles.carteTitre}>Rapport déposé</h2>
               <p>
                 {rapport.nom_fichier} — {formatTaille(rapport.taille_octets)}, le{" "}
                 {formatDate(rapport.depose_le)}

@@ -22,10 +22,11 @@ export default function MesMissions() {
       {!commandes && !erreur && <p>Chargement…</p>}
       {commandes?.length === 0 && (
         <p>
-          Aucune commande pour l'instant. <Link to="/catalogue">Voir le catalogue</Link>
+          Aucune commande pour l'instant. <Link to="/catalogue" style={styles.lien}>Voir le catalogue</Link>
         </p>
       )}
       {commandes && commandes.length > 0 && (
+        <div style={styles.defilement}>
         <table style={styles.tableau}>
           <thead>
             <tr>
@@ -40,7 +41,7 @@ export default function MesMissions() {
             {commandes.map((c) => (
               <tr key={c.id}>
                 <td style={styles.td}>
-                  <Link to={`/missions/${c.id}`}>{c.offre.intitule}</Link>
+                  <Link to={`/missions/${c.id}`} style={styles.lien}>{c.offre.intitule}</Link>
                 </td>
                 <td style={styles.td}>{c.perimetre_valeur}</td>
                 <td style={styles.td}>{formatPrix(c.montant_centimes, c.devise)}</td>
@@ -50,6 +51,7 @@ export default function MesMissions() {
             ))}
           </tbody>
         </table>
+        </div>
       )}
     </Page>
   );
