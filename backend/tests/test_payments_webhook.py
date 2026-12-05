@@ -150,7 +150,7 @@ def test_webhook_payment_succeeded(mock_construct, mock_mark, commande):
 
     assert response.status_code == 200
     assert response.data["status"] == "ok"
-    mock_mark.assert_called_once_with(str(commande.id))
+    mock_mark.assert_called_once_with(str(commande.id), payment_intent_id="pi_test")
 
 
 @patch("apps.payments.views.stripe.Webhook.construct_event")
