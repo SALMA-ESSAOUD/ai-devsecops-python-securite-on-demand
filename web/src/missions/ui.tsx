@@ -30,9 +30,28 @@ export function formatTaille(octets: number): string {
 
 // ── Validation du périmètre (confort de saisie ; le serveur fait foi) ────────
 
-const DOMAINE_RE =
-  /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
-const IPV4_RE = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
+// Validation libellé par libellé plutôt qu'une seule expression avec des
+// quantificateurs imbriqués : aucun retour arrière exponentiel possible
+// (ReDoS, signalé par eslint-plugin-security).
+const LIBELLE_RE = /^[a-z0-9-]{1,63}$/;
+const TLD_RE = /^[a-z]{2,63}$/;
+const OCTET_RE = /^(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
+
+function domaineValide(v: string): boolean {
+  if (v.length < 4 || v.length > 253) return false;
+  const libelles = v.split(".");
+  const tld = libelles.pop() ?? "";
+  return (
+    libelles.length > 0 &&
+    TLD_RE.test(tld) &&
+    libelles.every((l) => LIBELLE_RE.test(l) && !l.startsWith("-") && !l.endsWith("-"))
+  );
+}
+
+function ipv4Valide(v: string): boolean {
+  const octets = v.split(".");
+  return octets.length === 4 && octets.every((o) => OCTET_RE.test(o));
+}
 
 export function erreurPerimetre(type: TypePerimetre, valeur: string): string | null {
   const v = valeur.trim().toLowerCase();
@@ -40,11 +59,11 @@ export function erreurPerimetre(type: TypePerimetre, valeur: string): string | n
   // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001f\u007f]/.test(valeur)) return "Caractère non autorisé.";
   if (type === "domaine") {
-    if (!DOMAINE_RE.test(v.replace(/\.$/, ""))) return "Nom de domaine invalide.";
+    if (!domaineValide(v.replace(/\.$/, ""))) return "Nom de domaine invalide.";
     if (v === "localhost" || /\.(localhost|local|internal)\.?$/.test(v)) {
       return "Ce domaine n'est pas un périmètre autorisé.";
     }
-  } else if (!IPV4_RE.test(v) && !(v.includes(":") && /^[0-9a-f:.]+$/.test(v))) {
+  } else if (!ipv4Valide(v) && !(v.includes(":") && /^[0-9a-f:.]+$/.test(v))) {
     return "Adresse IP invalide.";
   }
   return null;

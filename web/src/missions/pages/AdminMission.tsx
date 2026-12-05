@@ -25,6 +25,15 @@ import {
 
 const TAILLE_MAX = 10 * 1024 * 1024; // identique au serveur (RAPPORT_TAILLE_MAX)
 
+/** Commande et, à partir de la livraison, son rapport. Un rapport n'existe
+ *  qu'une fois la mission livrée : inutile de le demander avant (évite une
+ *  404 attendue dans la console). */
+async function lireMission(id: string): Promise<{ commande: CommandeAdmin; rapport: Rapport | null }> {
+  const commande = await lireCommandeAdmin(id);
+  const livree = commande.etat === "livree" || commande.etat === "cloturee";
+  return { commande, rapport: livree ? await lireRapportAdmin(commande.id) : null };
+}
+
 /** Détail d'une mission : faire avancer l'état, déposer le rapport (EF-09, EF-10). */
 export default function AdminMission() {
   const { id } = useParams();
@@ -36,28 +45,28 @@ export default function AdminMission() {
   const [action, setAction] = useState(false);
   const [fichier, setFichier] = useState<File | null>(null);
   const champFichier = useRef<HTMLInputElement>(null);
+  // Identifiant invalide dans l'URL : erreur dérivée au rendu, sans appel
+  // réseau ni mise à jour d'état dans un effet.
+  const erreurAffichee = estUuid(id) ? erreur : "Mission introuvable.";
 
+  const appliquer = useCallback((m: { commande: CommandeAdmin; rapport: Rapport | null }) => {
+    setCommande(m.commande);
+    setRapport(m.rapport);
+  }, []);
+  const signalerErreur = useCallback((e: unknown) => {
+    setErreur(e instanceof ErreurApi ? e.message : "Erreur de chargement.");
+  }, []);
+
+  // Rechargement après une action (transition, dépôt).
   const charger = useCallback(async () => {
-    if (!estUuid(id)) {
-      setErreur("Mission introuvable.");
-      return;
-    }
-    try {
-      const c = await lireCommandeAdmin(id);
-      setCommande(c);
-      // Un rapport n'existe qu'à partir de la livraison : inutile de le
-      // demander avant (évite une 404 attendue dans la console).
-      setRapport(
-        c.etat === "livree" || c.etat === "cloturee" ? await lireRapportAdmin(c.id) : null
-      );
-    } catch (e) {
-      setErreur(e instanceof ErreurApi ? e.message : "Erreur de chargement.");
-    }
-  }, [id]);
+    if (!estUuid(id)) return;
+    await lireMission(id).then(appliquer, signalerErreur);
+  }, [id, appliquer, signalerErreur]);
 
   useEffect(() => {
-    if (pret) void charger();
-  }, [pret, charger]);
+    if (!pret || !estUuid(id)) return;
+    lireMission(id).then(appliquer, signalerErreur);
+  }, [pret, id, appliquer, signalerErreur]);
 
   async function avancer() {
     if (!commande?.transition_possible || action) return;
@@ -116,9 +125,9 @@ export default function AdminMission() {
   return (
     <Page espace="admin" titre="Mission (administration)">
       <p><Link to="/admin/missions" style={styles.lienRetour}>← Toutes les missions</Link></p>
-      {erreur && <Alerte message={erreur} />}
+      {erreurAffichee && <Alerte message={erreurAffichee} />}
       {succes && <Alerte message={succes} type="succes" />}
-      {!commande && !erreur && <p>Chargement…</p>}
+      {!commande && !erreurAffichee && <p>Chargement…</p>}
       {commande && (
         <div style={{ display: "grid", gap: "1rem" }}>
           <section style={styles.carte}>

@@ -27,12 +27,12 @@ export default function Commander() {
   const [erreur, setErreur] = useState<string | null>(null);
   const [erreurChamp, setErreurChamp] = useState<string | null>(null);
   const [envoi, setEnvoi] = useState(false);
+  // Identifiant invalide dans l'URL : erreur dérivée au rendu, sans appel
+  // réseau ni mise à jour d'état dans un effet.
+  const erreurAffichee = estUuid(offreId) ? erreur : "Prestation introuvable.";
 
   useEffect(() => {
-    if (!estUuid(offreId)) {
-      setErreur("Prestation introuvable.");
-      return;
-    }
+    if (!estUuid(offreId)) return;
     lireOffre(offreId)
       .then(setOffre)
       .catch(() => setErreur("Prestation introuvable ou indisponible."));
@@ -67,7 +67,7 @@ export default function Commander() {
 
   return (
     <Page titre="Commander une prestation">
-      {erreur && <Alerte message={erreur} />}
+      {erreurAffichee && <Alerte message={erreurAffichee} />}
       {offre && (
         <div style={styles.carte}>
           <h2 style={styles.carteTitre}>{offre.intitule}</h2>
