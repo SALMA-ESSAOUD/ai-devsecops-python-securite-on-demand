@@ -1,5 +1,5 @@
 # ── Étape unique : image de production ──────────────────────────────────────
-FROM python:3.14-slim
+FROM python:3.15-slim
 
 # Variables Python : pas de .pyc sur disque, logs non bufférisés (utile pour
 # Docker), et PYTHONPATH pointe sur le répertoire de travail.
