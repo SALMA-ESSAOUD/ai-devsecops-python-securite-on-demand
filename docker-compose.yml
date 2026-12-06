@@ -34,6 +34,11 @@ services:
       POSTGRES_HOST: db
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1,backend}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
+      RAPPORTS_STOCKAGE_DIR: /app/stockage_rapports
+    volumes:
+      # Rapports chiffrés (ENF-S08) : volume persistant, sinon les rapports
+      # déposés disparaissent à chaque redémarrage du conteneur backend.
+      - rapports_data:/app/stockage_rapports
     depends_on:
       db:
         condition: service_healthy
@@ -98,6 +103,7 @@ services:
 volumes:
   db_data:
   grafana_data:
+  rapports_data:
 
 networks:
   backend_net:
