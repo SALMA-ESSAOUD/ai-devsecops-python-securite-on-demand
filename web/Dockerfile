@@ -17,6 +17,13 @@ RUN npm run build
 # pouvoir lancer le processus sans privilèges root.
 FROM nginx:1.27-alpine AS production
 
+# Correctif PR #39 (Trivy image web, commit 366c223) : 3 CRITIQUE
+# dans l'image Alpine 3.21.3 — CVE-2026-111497 brotli-libs 1.1.0-r2
+# (corrigée en 1.1.1-r0) et CVE-2026-31789 libcrypto3 / libssl3
+# 3.3.3-r0 (corrigées en 3.3.7-r0). On met à jour les paquets
+# système de l'image finale, sans changer la version de nginx.
+RUN apk update && apk upgrade --no-cache
+
 # Supprimer la configuration nginx par défaut.
 RUN rm /etc/nginx/conf.d/default.conf
 
