@@ -6,6 +6,9 @@ name: Trivy (images et dépendances)
 # backend et web construites en CI, ainsi que le système de fichiers du dépôt.
 # Porte de qualité (cahier des charges §6.4) : blocage si une vulnérabilité
 # CRITIQUE corrigeable est présente dans une image.
+# Correctif run PR #39 : load: true sur les builds, sinon Buildx ne charge
+# pas l'image dans le daemon Docker et Trivy ne la trouve pas
+# ("No such image: secondemand-backend:ci" / "secondemand-web:ci").
 # Les vulnérabilités HIGH sont publiées dans le rapport SARIF sans bloquer.
 #
 # Trivy v0.36.0 de l'action, binaire v0.76.2 explicite (le défaut de
@@ -54,6 +57,7 @@ jobs:
         with:
           context: ./backend
           push: false
+          load: true
           tags: secondemand-backend:ci
 
       - name: Scan (rapport SARIF)
@@ -106,6 +110,7 @@ jobs:
         with:
           context: ./web
           push: false
+          load: true
           tags: secondemand-web:ci
 
       - name: Scan (rapport SARIF)
