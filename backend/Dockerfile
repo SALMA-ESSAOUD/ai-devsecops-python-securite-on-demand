@@ -33,5 +33,10 @@ USER appuser
 
 EXPOSE 8000
 
+# Santé de l'application (Checkov CKV_DOCKER_2, supervision T1-05) :
+# l'endpoint /api/health/ renvoie {"status": "ok"}.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health/')" || exit 1
+
 # Script de démarrage : applique les migrations puis lance gunicorn.
 CMD ["sh", "-c", "python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 2 --timeout 30 --access-logfile - --error-logfile -"]

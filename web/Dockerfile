@@ -37,4 +37,9 @@ USER nginx
 
 EXPOSE 8080
 
+# Santé de l'application (Checkov CKV_DOCKER_2) : la page d'accueil
+# doit répondre. wget est fourni par BusyBox dans l'image Alpine.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD wget -q -O /dev/null http://localhost:8080/ || exit 1
+
 CMD ["nginx", "-g", "daemon off;"]

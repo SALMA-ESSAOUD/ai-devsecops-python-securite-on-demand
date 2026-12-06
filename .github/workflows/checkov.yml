@@ -1,0 +1,75 @@
+name: Checkov (IaC et Dockerfiles)
+
+# Propriétaire : P4 — Salma Essaoud.
+#
+# Analyse des erreurs de configuration de l'infrastructure (Tier 2,
+# durcissement de l'environnement ; Tier 1, T1-04) : scanne les
+# Dockerfiles, docker-compose.yml et les workflows GitHub Actions.
+# Le framework Terraform sera ajouté quand les fichiers Terraform
+# arriveront (étape suivante P4) : pour l'instant, infra/ ne contient
+# que nginx, Prometheus et Grafana, sans fichier .tf.
+#
+# Porte de qualité (cahier des charges §6.4) : blocage si un écart
+# critique Checkov est détecté (soft_fail: false).
+# Exception documentée : CKV_DOCKER_7 (image de base par digest).
+# Les images de base sont épinglées par tag exact (python:3.14-slim,
+# node:24-alpine, nginx:1.27-alpine) et suivies par Dependabot, qui
+# ouvre des PR de mise à jour ; un épinglage par digest casserait
+# ce suivi. Les tags sont donc le compromis retenu, revu à chaque
+# PR Dependabot.
+#
+# pull_request_target n'est JAMAIS utilisé.
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    paths:
+      - "infra/**"
+      - "backend/Dockerfile"
+      - "web/Dockerfile"
+      - "docker-compose.yml"
+      - ".github/workflows/checkov.yml"
+  schedule:
+    # Chaque lundi à 06:00 UTC : de nouvelles règles peuvent révéler
+    # un écart dans une configuration qui n'a pas changé.
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checkov-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checkov:
+    name: Checkov
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+
+      - name: Scan IaC et Dockerfiles
+        uses: bridgecrewio/checkov-action@cc0e17d456ef1713bbfd963ebac19dc776775cb2  # v12.3128.0
+        with:
+          directory: .
+          framework: dockerfile,docker_compose,github_actions
+          output_format: cli,sarif
+          output_file_path: console,results.sarif
+          soft_fail: false
+          skip_check: CKV_DOCKER_7
+
+      - name: Publier le rapport SARIF
+        if: always() && hashFiles('results.sarif') != ''
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
+        with:
+          sarif_file: results.sarif
+          category: checkov
