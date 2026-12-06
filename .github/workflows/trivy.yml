@@ -1,0 +1,184 @@
+name: Trivy (images et dépendances)
+
+# Propriétaire : P4 — Salma Essaoud.
+#
+# Analyse de vulnérabilités (Tier 1, T1-04) : scanne les images Docker
+# backend et web construites en CI, ainsi que le système de fichiers du dépôt.
+# Porte de qualité (cahier des charges §6.4) : blocage si une vulnérabilité
+# CRITIQUE corrigeable est présente dans une image.
+# Correctif run PR #39 : load: true sur les builds, sinon Buildx ne charge
+# pas l'image dans le daemon Docker et Trivy ne la trouve pas
+# ("No such image: secondemand-backend:ci" / "secondemand-web:ci").
+# Les vulnérabilités HIGH sont publiées dans le rapport SARIF sans bloquer.
+#
+# Trivy v0.36.0 de l'action, binaire v0.76.2 explicite (le défaut de
+# l'action est plus ancien). Action épinglée par SHA complet, comme les
+# autres workflows du dépôt — un tag déplacé ne peut pas changer le code
+# exécuté. Voir l'avis GHSA-69fq-xp46-6x23 (mars 2026) : ne jamais
+# référencer trivy-action par un simple tag.
+#
+# pull_request_target n'est JAMAIS utilisé.
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  schedule:
+    # Chaque lundi à 06:00 UTC : de nouvelles CVE peuvent apparaître
+    # dans une image qui n'a pas changé.
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trivy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ── Image backend (Django) ────────────────────────────────────────────────
+  trivy-backend:
+    name: Trivy — image backend
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      - name: Setup Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f  # v3
+
+      - name: Build backend image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8  # v6
+        with:
+          context: ./backend
+          push: false
+          load: true
+          tags: secondemand-backend:ci
+
+      - name: Scan (rapport SARIF)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with:
+          version: v0.76.2
+          image-ref: secondemand-backend:ci
+          format: sarif
+          output: trivy-backend.sarif
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "0"
+
+      - name: Publier le rapport SARIF
+        if: always() && hashFiles('trivy-backend.sarif') != ''
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
+        with:
+          sarif_file: trivy-backend.sarif
+          category: trivy-backend
+
+      # Porte bloquante : une vulnérabilité CRITIQUE corrigeable fait
+      # échouer la PR (cahier des charges §6.4).
+      - name: Bloquer sur CRITICAL corrigeable
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with:
+          version: v0.76.2
+          image-ref: secondemand-backend:ci
+          format: table
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+  # ── Image web (React / nginx) ─────────────────────────────────────────────
+  trivy-web:
+    name: Trivy — image web
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      - name: Setup Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f  # v3
+
+      - name: Build web image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8  # v6
+        with:
+          context: ./web
+          push: false
+          load: true
+          tags: secondemand-web:ci
+
+      - name: Scan (rapport SARIF)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with:
+          version: v0.76.2
+          image-ref: secondemand-web:ci
+          format: sarif
+          output: trivy-web.sarif
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "0"
+
+      - name: Publier le rapport SARIF
+        if: always() && hashFiles('trivy-web.sarif') != ''
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
+        with:
+          sarif_file: trivy-web.sarif
+          category: trivy-web
+
+      - name: Bloquer sur CRITICAL corrigeable
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with:
+          version: v0.76.2
+          image-ref: secondemand-web:ci
+          format: table
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+  # ── Système de fichiers (dépendances, IaC) ────────────────────────────────
+  trivy-fs:
+    name: Trivy — système de fichiers
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      - name: Scan (rapport SARIF)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with:
+          version: v0.76.2
+          scan-type: fs
+          scan-ref: .
+          format: sarif
+          output: trivy-fs.sarif
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "0"
+
+      - name: Publier le rapport SARIF
+        if: always() && hashFiles('trivy-fs.sarif') != ''
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
+        with:
+          sarif_file: trivy-fs.sarif
+          category: trivy-fs
+
+      - name: Bloquer sur CRITICAL corrigeable
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with:
+          version: v0.76.2
+          scan-type: fs
+          scan-ref: .
+          format: table
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
