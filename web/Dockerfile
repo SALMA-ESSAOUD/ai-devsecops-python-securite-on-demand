@@ -17,6 +17,13 @@ RUN npm run build
 # pouvoir lancer le processus sans privilèges root.
 FROM nginx:1.27-alpine AS production
 
+# Correctif PR #39 (Trivy image web, commit 366c223) : 3 CRITIQUE
+# dans l'image Alpine 3.21.3 — CVE-2026-111497 brotli-libs 1.1.0-r2
+# (corrigée en 1.1.1-r0) et CVE-2026-31789 libcrypto3 / libssl3
+# 3.3.3-r0 (corrigées en 3.3.7-r0). On met à jour les paquets
+# système de l'image finale, sans changer la version de nginx.
+RUN apk update && apk upgrade --no-cache
+
 # Supprimer la configuration nginx par défaut.
 RUN rm /etc/nginx/conf.d/default.conf
 
@@ -36,5 +43,10 @@ RUN chown -R nginx:nginx /usr/share/nginx/html \
 USER nginx
 
 EXPOSE 8080
+
+# Santé de l'application (Checkov CKV_DOCKER_2) : la page d'accueil
+# doit répondre. wget est fourni par BusyBox dans l'image Alpine.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD wget -q -O /dev/null http://localhost:8080/ || exit 1
 
 CMD ["nginx", "-g", "daemon off;"]

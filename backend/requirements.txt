@@ -5,7 +5,11 @@ gunicorn==27.0.1
 
 # Authentification
 djangorestframework-simplejwt==5.5.1
-PyJWT==2.13.0
+# Correctif PR #39 (Trivy fs, CVE-2026-102268) : PyJWT 2.13.0 -> 2.14.0.
+# Contournement d'authentification par validation incorrecte de clé
+# publique, corrigeable en 2.14.0. C'était la seule CRITIQUE trouvée
+# par Trivy (1 CRITICAL, 4 HIGH, 5 MEDIUM, 5 LOW corrigeables).
+PyJWT==2.14.0
 django-ratelimit==4.1.0
 argon2-cffi==23.1.0
 django-otp==1.5.4
