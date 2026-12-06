@@ -30,7 +30,7 @@ groq==1.7.0
 # Tests et qualité
 pytest==9.2.0
 pytest-django==4.14.0
-ruff==0.17.5
+ruff==0.17.6
 
 # Documentation
 drf-spectacular==0.28.0
