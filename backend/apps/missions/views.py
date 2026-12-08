@@ -17,6 +17,7 @@ from typing import ClassVar
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
 from rest_framework import generics
 
+from apps.common.introuvable import Introuvable404Mixin
 from apps.common.permissions import EstClient
 from apps.common.serializers import ErreurSerializer
 from apps.common.throttles import CreationCommandeThrottle
@@ -66,7 +67,7 @@ class CommandeListCreateView(generics.ListCreateAPIView):
 @extend_schema_view(
     get=extend_schema(responses={200: CommandeSerializer, **_ERREURS_LECTURE})
 )
-class CommandeDetailView(generics.RetrieveAPIView):
+class CommandeDetailView(Introuvable404Mixin, generics.RetrieveAPIView):
     permission_classes: ClassVar[list] = [EstClient]
     serializer_class = CommandeSerializer
 

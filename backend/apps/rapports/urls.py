@@ -2,6 +2,7 @@ from django.urls import path, re_path
 
 from .views import (
     LienTelechargementView,
+    RapportAdminFichierView,
     RapportAdminView,
     RapportClientView,
     TelechargementView,
@@ -12,6 +13,11 @@ urlpatterns = [
         "admin/commandes/<uuid:commande_id>/",
         RapportAdminView.as_view(),
         name="rapport-admin",
+    ),
+    path(
+        "admin/commandes/<uuid:commande_id>/fichier/",
+        RapportAdminFichierView.as_view(),
+        name="rapport-admin-fichier",
     ),
     path(
         "commandes/<uuid:commande_id>/",
