@@ -1,0 +1,43 @@
+name: AI Code Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+# Principe du moindre privilège — seul le job ai-review a besoin de pull-requests: write
+permissions:
+  contents: read
+
+jobs:
+  ai-review:
+    name: AI Code Review (Groq)
+    runs-on: ubuntu-latest
+    continue-on-error: true  # Ne bloque JAMAIS la CI si le LLM est indisponible
+    permissions:
+      contents: read
+      pull-requests: write  # Nécessaire pour poster des commentaires
+    steps:
+      - name: Checkout code
+        # actions/checkout@v4 — épinglé par SHA (v4.2.2)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0  # Diff complet requis
+
+      - name: Set up Python 3.12
+        # actions/setup-python@v5 — épinglé par SHA (v5.3.0)
+        uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install groq==1.7.0 requests
+
+      - name: Run AI review script
+        env:
+          GROQ_API_KEY: ${{secrets.GROQ_API_KEY}}
+          GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
+          PR_NUMBER: ${{github.event.number}}
+          REPO: ${{github.repository}}
+          BASE_SHA: ${{github.event.pull_request.base.sha}}
+          HEAD_SHA: ${{github.event.pull_request.head.sha}}
+        run: python .github/scripts/ai_review.py
