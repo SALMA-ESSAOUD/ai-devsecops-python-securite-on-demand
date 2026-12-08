@@ -212,7 +212,11 @@ export async function telechargerRapport(
   if (!JETON_URL_RE.test(lien.url)) {
     throw new ErreurApi(500, "Lien de téléchargement invalide.");
   }
-  const res = await apiFetch(lien.url.replace(/^\/api/, ""));
+  await enregistrerPdf(await apiFetch(lien.url.replace(/^\/api/, "")), nomFichier);
+}
+
+/** Remet un PDF reçu de l'API au navigateur via une URL « blob: » éphémère. */
+async function enregistrerPdf(res: Response, nomFichier: string): Promise<void> {
   if (!res.ok) throw await lireErreur(res);
   const type = res.headers.get("Content-Type") ?? "";
   if (!type.startsWith("application/pdf")) {
@@ -261,6 +265,16 @@ export async function lireRapportAdmin(commandeId: string): Promise<Rapport | nu
     if (e instanceof ErreurApi && e.statut === 404) return null;
     throw e;
   }
+}
+
+export async function telechargerRapportAdmin(
+  commandeId: string,
+  nomFichier: string
+): Promise<void> {
+  await enregistrerPdf(
+    await apiFetch(`/rapports/admin/commandes/${uuid(commandeId)}/fichier/`),
+    nomFichier
+  );
 }
 
 export function deposerRapport(commandeId: string, fichier: File): Promise<Rapport> {

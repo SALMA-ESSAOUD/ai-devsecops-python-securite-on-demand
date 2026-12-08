@@ -6,6 +6,7 @@ import {
   estUuid,
   lireCommandeAdmin,
   lireRapportAdmin,
+  telechargerRapportAdmin,
   transitionCommande,
   type CommandeAdmin,
   type Rapport,
@@ -99,6 +100,19 @@ export default function AdminMission() {
       return;
     }
     setFichier(f);
+  }
+
+  async function telecharger() {
+    if (!commande || !rapport || action) return;
+    setErreur(null);
+    setAction(true);
+    try {
+      await telechargerRapportAdmin(commande.id, rapport.nom_fichier);
+    } catch (err) {
+      setErreur(err instanceof ErreurApi ? err.message : "Téléchargement impossible.");
+    } finally {
+      setAction(false);
+    }
   }
 
   async function deposer(e: FormEvent) {
@@ -198,6 +212,9 @@ export default function AdminMission() {
               <p style={styles.petit}>
                 SHA-256 : <span style={styles.code}>{rapport.empreinte_sha256}</span>
               </p>
+              <button type="button" style={styles.bouton} onClick={telecharger} disabled={action}>
+                {action ? "Téléchargement…" : "Télécharger le rapport"}
+              </button>
             </section>
           )}
         </div>

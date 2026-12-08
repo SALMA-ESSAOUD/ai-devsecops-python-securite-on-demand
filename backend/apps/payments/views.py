@@ -92,7 +92,9 @@ class StripeWebhookView(APIView):
             return Response({"status": "already_processed"}, status=status.HTTP_200_OK)
 
         if event.type == "payment_intent.succeeded":
-            commande_id = event.data.object.metadata.get("commande_id", "")
+            metadata = event.data.object.metadata
+            # Depuis stripe 13, StripeObject n'est plus un dict : pas de .get().
+            commande_id = metadata["commande_id"] if "commande_id" in metadata else ""
             payment_intent_id = event.data.object.id  # pi_... du PaymentIntent Stripe
             mark_commande_paid(commande_id, payment_intent_id=payment_intent_id)
         elif event.type == "payment_intent.payment_failed":

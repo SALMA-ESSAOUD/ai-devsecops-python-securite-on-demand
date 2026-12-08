@@ -24,6 +24,7 @@ from rest_framework.permissions import AllowAny
 from apps.audit.models import ActionType, Result
 from apps.audit.permissions import IsAdmin
 from apps.audit.utils import log_action
+from apps.common.introuvable import Introuvable404Mixin
 from apps.common.serializers import ErreurSerializer
 from apps.common.throttles import CatalogueAnonThrottle
 
@@ -53,7 +54,7 @@ class OffrePubliqueListView(generics.ListAPIView):
         auth=[], responses={200: OffrePubliqueSerializer, 404: _ERR, 429: _ERR}
     )
 )
-class OffrePubliqueDetailView(generics.RetrieveAPIView):
+class OffrePubliqueDetailView(Introuvable404Mixin, generics.RetrieveAPIView):
     serializer_class = OffrePubliqueSerializer
     authentication_classes: ClassVar[list] = []
     permission_classes: ClassVar[list] = [AllowAny]
@@ -92,7 +93,7 @@ class OffreAdminListCreateView(generics.ListCreateAPIView):
         }
     ),
 )
-class OffreAdminDetailView(generics.RetrieveUpdateAPIView):
+class OffreAdminDetailView(Introuvable404Mixin, generics.RetrieveUpdateAPIView):
     serializer_class = OffreAdminSerializer
     permission_classes: ClassVar[list] = [IsAdmin]
     queryset = Offre.objects.all()
