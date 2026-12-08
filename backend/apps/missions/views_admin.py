@@ -27,10 +27,10 @@ from drf_spectacular.utils import (
 )
 from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
-from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.common.introuvable import Introuvable404Mixin, objet_ou_404
 from apps.common.permissions import EstAdministrateur
 from apps.common.serializers import ErreurSerializer
 
@@ -83,7 +83,7 @@ class CommandeAdminListView(generics.ListAPIView):
 @extend_schema_view(
     get=extend_schema(responses={200: CommandeAdminSerializer, 404: _ERR, **_ERREURS})
 )
-class CommandeAdminDetailView(generics.RetrieveAPIView):
+class CommandeAdminDetailView(Introuvable404Mixin, generics.RetrieveAPIView):
     permission_classes: ClassVar[list] = [EstAdministrateur]
     serializer_class = CommandeAdminSerializer
 
@@ -107,7 +107,7 @@ class CommandeTransitionView(APIView):
     def post(self, request, pk):
         entree = TransitionSerializer(data=request.data)
         entree.is_valid(raise_exception=True)
-        commande = get_object_or_404(_commandes(), pk=pk)
+        commande = objet_ou_404(_commandes(), pk=pk)
         try:
             commande.changer_etat(
                 entree.validated_data["etat"], acteur=request.user, request=request

@@ -6,6 +6,8 @@ Administrateur :
        dépôt du PDF ; la commande passe à « livrée » (409 si mission non en
        cours ou rapport déjà déposé)
   GET  /api/rapports/admin/commandes/<uuid>/   métadonnées du rapport
+  GET  /api/rapports/admin/commandes/<uuid>/fichier/   PDF déchiffré
+       (contrôle d'intégrité, journal d'audit, débit limité)
 
 Client (propriétaire de la commande uniquement, 404 sinon) :
   GET  /api/rapports/commandes/<uuid>/         métadonnées du rapport
@@ -23,13 +25,13 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import NotFound, ValidationError
-from rest_framework.generics import get_object_or_404
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.audit.models import ActionType, Result
 from apps.audit.utils import log_action
+from apps.common.introuvable import objet_ou_404
 from apps.common.permissions import EstAdministrateur, EstClient
 from apps.common.serializers import ErreurSerializer
 from apps.common.throttles_rapports import (
@@ -53,7 +55,7 @@ class RapportAdminView(APIView):
 
     @extend_schema(responses={200: RapportSerializer, 401: _ERR, 403: _ERR, 404: _ERR})
     def get(self, request, commande_id):
-        rapport = get_object_or_404(Rapport.objects.all(), commande_id=commande_id)
+        rapport = objet_ou_404(Rapport.objects.all(), commande_id=commande_id)
         return Response(RapportSerializer(rapport).data)
 
     @extend_schema(
@@ -99,7 +101,7 @@ class RapportAdminView(APIView):
 def _rapport_du_client(request, commande_id) -> Rapport:
     # Filtrage par propriétaire : la commande d'un autre client donne
     # exactement la même réponse qu'une commande inexistante (API1, CA-02).
-    return get_object_or_404(
+    return objet_ou_404(
         Rapport.objects.du_client(request.user).select_related("commande"),
         commande_id=commande_id,
     )
@@ -184,39 +186,71 @@ class TelechargementView(APIView):
         ):
             raise NotFound()
 
-        try:
-            contenu = lire_rapport(rapport)
-        except RapportCorrompu:
-            logger.error("Intégrité du rapport %s compromise.", rapport.pk)
-            log_action(
-                request=request,
-                action=ActionType.RAPPORT_TELECHARGE,
-                actor=request.user,
-                target_type="rapport",
-                target_id=str(rapport.pk),
-                result=Result.ECHEC,
-                detail="contrôle d'intégrité échoué",
-            )
-            return Response(
-                {"detail": "Une erreur interne s'est produite."},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
+        return _servir_rapport(request, rapport)
 
+
+class RapportAdminFichierView(APIView):
+    """Téléchargement du rapport par l'administrateur (relecture, support).
+
+    Pas de jeton à usage unique : l'administrateur est déjà authentifié avec
+    un rôle vérifié à chaque requête ; chaque lecture est journalisée.
+    """
+
+    permission_classes: ClassVar[list] = [EstAdministrateur]
+    throttle_classes: ClassVar[list] = [TelechargementRapportThrottle]
+
+    @extend_schema(
+        responses={
+            (200, "application/pdf"): OpenApiTypes.BINARY,
+            401: _ERR,
+            403: _ERR,
+            404: _ERR,
+            429: _ERR,
+        }
+    )
+    def get(self, request, commande_id):
+        rapport = objet_ou_404(
+            Rapport.objects.select_related("commande"), commande_id=commande_id
+        )
+        return _servir_rapport(request, rapport, detail="administrateur")
+
+
+def _servir_rapport(request, rapport, detail=""):
+    """Déchiffre, vérifie l'intégrité et renvoie le PDF en pièce jointe."""
+    try:
+        contenu = lire_rapport(rapport)
+    except RapportCorrompu:
+        logger.error("Intégrité du rapport %s compromise.", rapport.pk)
         log_action(
             request=request,
             action=ActionType.RAPPORT_TELECHARGE,
             actor=request.user,
             target_type="rapport",
             target_id=str(rapport.pk),
-            result=Result.SUCCES,
+            result=Result.ECHEC,
+            detail="contrôle d'intégrité échoué",
         )
-        reponse = HttpResponse(contenu, content_type="application/pdf")
-        reponse["Content-Disposition"] = (
-            f'attachment; filename="{rapport.nom_telechargement}"'
+        return Response(
+            {"detail": "Une erreur interne s'est produite."},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
         )
-        reponse["Content-Length"] = str(len(contenu))
-        reponse["X-Content-Type-Options"] = "nosniff"
-        reponse["Cache-Control"] = "no-store, private"
-        reponse["Content-Security-Policy"] = "default-src 'none'; sandbox"
-        reponse["Referrer-Policy"] = "no-referrer"
-        return reponse
+
+    log_action(
+        request=request,
+        action=ActionType.RAPPORT_TELECHARGE,
+        actor=request.user,
+        target_type="rapport",
+        target_id=str(rapport.pk),
+        result=Result.SUCCES,
+        detail=detail,
+    )
+    reponse = HttpResponse(contenu, content_type="application/pdf")
+    reponse["Content-Disposition"] = (
+        f'attachment; filename="{rapport.nom_telechargement}"'
+    )
+    reponse["Content-Length"] = str(len(contenu))
+    reponse["X-Content-Type-Options"] = "nosniff"
+    reponse["Cache-Control"] = "no-store, private"
+    reponse["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    reponse["Referrer-Policy"] = "no-referrer"
+    return reponse
