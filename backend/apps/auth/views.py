@@ -18,11 +18,14 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenRefreshView
 
+from apps.accounts.models import Role
 from apps.audit.metrics import auth_login_total, auth_register_total
 from apps.audit.models import ActionType, Result
 from apps.audit.utils import log_action
 
+from . import verrouillage
 from .email import send_reset_email
+from .mfa import emettre_ticket_mfa, mfa_active, reponse_compte_verrouille
 from .serializers import (
     LoginSerializer,
     PasswordResetConfirmSerializer,
@@ -64,9 +67,18 @@ class RegisterView(APIView):
 
 class LoginView(APIView):
     """
-    Connexion — EF-02.
-    Rate-limit : 5 tentatives / 15 min par IP (ENF-S02).
-    Retourne access_token (15 min) et refresh_token (7 jours).
+    Connexion — EF-02, EF-03.
+
+    Protections (ENF-S02, T01) :
+      - throttle par IP : 5 requêtes / 15 min (LoginRateThrottle) ;
+      - verrouillage par compte : 5 échecs / 15 min, puis 429 même avec le
+        bon mot de passe (apps.auth.verrouillage).
+
+    Réponse :
+      - MFA activé : ``{"mfa_requis": true, "mfa_jeton": ...}`` et AUCUN jeton
+        JWT ; le client termine par POST /api/auth/mfa/connexion/ ;
+      - sinon : access (15 min) + refresh (7 jours). Un administrateur sans
+        MFA reçoit en plus ``"mfa_configuration_requise": true``.
     """
 
     authentication_classes: ClassVar[list] = []
@@ -74,23 +86,46 @@ class LoginView(APIView):
     throttle_classes: ClassVar[list] = [LoginRateThrottle]
 
     def post(self, request):
+        email = str(request.data.get("email", ""))[:254]
+        if verrouillage.est_verrouille(email):
+            return reponse_compte_verrouille(request, email)
+
         serializer = LoginSerializer(
             data=request.data, context={"request": request}
         )
         if not serializer.is_valid():
+            verrouillage.enregistrer_echec(email)
             log_action(
                 request=request,
                 action=ActionType.ECHEC_CONNEXION,
                 actor=None,
                 target_type="email",
-                target_id=str(request.data.get("email", ""))[:128],
+                target_id=email[:128],
                 result=Result.ECHEC,
             )
             auth_login_total.labels(result="echec").inc()
             return Response(
                 serializer.errors, status=status.HTTP_400_BAD_REQUEST
             )
+
         user = serializer.user
+        if mfa_active(user):
+            # Premier facteur validé : on ne délivre pas encore de JWT.
+            log_action(
+                request=request,
+                action=ActionType.CONNEXION,
+                actor=user,
+                target_type="mfa",
+                target_id=str(user.id),
+                result=Result.SUCCES,
+                detail="mot de passe valide, code TOTP attendu",
+            )
+            return Response(
+                {"mfa_requis": True, "mfa_jeton": emettre_ticket_mfa(user)},
+                status=status.HTTP_200_OK,
+            )
+
+        verrouillage.reinitialiser(email)
         log_action(
             request=request,
             action=ActionType.CONNEXION,
@@ -100,7 +135,10 @@ class LoginView(APIView):
             result=Result.SUCCES,
         )
         auth_login_total.labels(result="succes").inc()
-        return Response(serializer.validated_data, status=status.HTTP_200_OK)
+        data = dict(serializer.validated_data)
+        if user.role == Role.ADMIN:
+            data["mfa_configuration_requise"] = True
+        return Response(data, status=status.HTTP_200_OK)
 
 
 class LogoutView(APIView):
