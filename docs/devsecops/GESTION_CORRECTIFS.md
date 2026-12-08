@@ -26,6 +26,14 @@ Non couverts : les hooks pré-commit (`pre-commit autoupdate`, voir [PRE_COMMIT.
 
 pip-audit et npm audit (`sca.yml`, P2) détectent aussi les vulnérabilités à chaque PR. Dependabot apporte le correctif.
 
+**Versions majeures exclues des mises à jour automatiques** (règles `ignore` de `dependabot.yml`) ; les correctifs de sécurité restent proposés :
+
+| Dépendance | Raison | Procédure |
+|---|---|---|
+| Django | 5.2 est LTS (support jusqu'en avril 2028) ; les extensions doivent suivre (django-prometheus 2.5.0 refuse Django 6.1) | Branche dédiée quand toutes les dépendances sont compatibles |
+| PostgreSQL | Une version majeure ne lit pas les données de la précédente | Migration planifiée avec `pg_dump` ou `pg_upgrade`, sauvegarde vérifiée |
+| Node | Seules les versions LTS (paires) sont utilisées | Passage manuel à la LTS suivante |
+
 ## 3. Délais de correction
 
 Les délais sont calculés à partir de l'ouverture de l'alerte, d'après sa gravité CVSS. Ils sont alignés sur les niveaux de [INCIDENT_RESPONSE.md](../securite/INCIDENT_RESPONSE.md).

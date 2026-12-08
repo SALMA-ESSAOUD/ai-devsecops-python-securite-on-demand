@@ -37,6 +37,13 @@ updates:
         patterns: ["cryptography", "PyJWT", "argon2-cffi", "django-otp"]
       outils-dev:
         patterns: ["pytest*", "ruff"]
+    ignore:
+      # Django 5.2 est une version LTS (support jusqu'en avril 2028). Le
+      # passage à une version majeure se fait à la main, quand toutes les
+      # extensions la prennent en charge (django-prometheus 2.5.0 refuse
+      # Django 6.1). Les correctifs de sécurité 5.2.x restent proposés.
+      - dependency-name: Django
+        update-types: ["version-update:semver-major"]
 
   # ── Front-end React ────────────────────────────────────────────────────────
   - package-ecosystem: npm
@@ -96,6 +103,11 @@ updates:
       day: monday
     commit-message:
       prefix: "deps(docker)"
+    ignore:
+      # Node : uniquement les versions LTS (paires). Les versions impaires
+      # (25, 27…) ne sont maintenues que quelques mois.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
 
   # ── Images de docker-compose (PostgreSQL, nginx, Prometheus, Grafana) ──────
   - package-ecosystem: docker-compose
@@ -105,6 +117,12 @@ updates:
       day: monday
     commit-message:
       prefix: "deps(compose)"
+    ignore:
+      # Une version majeure de PostgreSQL ne lit pas les données de la
+      # précédente : migration planifiée (pg_dump / pg_upgrade), jamais
+      # par une simple PR.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
 
   # ── Actions GitHub (épinglées par SHA : Dependabot met le SHA à jour) ──────
   - package-ecosystem: github-actions
