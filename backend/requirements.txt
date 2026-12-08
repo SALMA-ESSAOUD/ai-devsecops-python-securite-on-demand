@@ -1,4 +1,4 @@
-Django==5.2.19
+Django==5.2.20
 djangorestframework==3.18.3
 psycopg2-binary==2.9.13
 gunicorn==27.0.1
@@ -16,7 +16,7 @@ django-otp==1.7.5
 qrcode==8.2
 
 # Métriques (Tier 1 T1-05 — supervision continue)
-django-prometheus==2.3.1
+django-prometheus==2.5.0
 
 # Chiffrement des rapports au repos (ENF-S08) — AES-256-GCM
 cryptography==51.0.1
@@ -33,4 +33,4 @@ pytest-django==4.14.0
 ruff==0.17.6
 
 # Documentation
-drf-spectacular==0.28.0
+drf-spectacular==0.30.0
