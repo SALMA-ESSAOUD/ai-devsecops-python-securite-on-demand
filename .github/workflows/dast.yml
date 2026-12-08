@@ -72,13 +72,17 @@ jobs:
 
       - name: Créer un compte de test et obtenir le token JWT
         run: |
-          curl -s -X POST http://localhost:8080/api/auth/inscription/ \
+          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST \
+            http://localhost:8080/api/auth/inscription/ \
             -H "Content-Type: application/json" \
-            -d '{"email":"zap@test.local","password":"ZapTest1234!"}' || true
+            -d '{"email":"zap@test.local","password":"ZapTest1234!"}')
+          [[ "$HTTP_STATUS" == "201" || "$HTTP_STATUS" == "409" ]] || \
+            { echo "Registration failed with HTTP $HTTP_STATUS"; exit 1; }
           TOKEN=$(curl -s -X POST http://localhost:8080/api/auth/connexion/ \
             -H "Content-Type: application/json" \
             -d '{"email":"zap@test.local","password":"ZapTest1234!"}' \
             | python3 -c "import sys,json; print(json.load(sys.stdin)['access'])")
+          echo "::add-mask::$TOKEN"
           echo "ZAP_TOKEN=$TOKEN" >> $GITHUB_ENV
 
       - name: ZAP Full Scan (authentifié)
