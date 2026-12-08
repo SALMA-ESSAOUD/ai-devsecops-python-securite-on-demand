@@ -42,7 +42,7 @@ repos:
 
   # ── Python : lint (même version que ci.yml) ──────────────────────────────
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.5
+    rev: v0.17.6
     hooks:
       - id: ruff-check
         # Pas de --config : ruff trouve backend/ruff.toml à partir de chaque
