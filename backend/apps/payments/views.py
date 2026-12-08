@@ -15,6 +15,8 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.audit.models import ActionType, Result
+from apps.audit.utils import log_action
 from apps.missions.models import Commande, EtatCommande
 from apps.payments import stripe_client as _stripe_client
 from apps.payments.models import Recu, record_stripe_event
@@ -78,6 +80,15 @@ class StripeWebhookView(APIView):
                 payload, sig_header, settings.STRIPE_WEBHOOK_SECRET
             )
         except stripe.error.SignatureVerificationError:
+            # Webhook forgé ou secret erroné : journalisé et compté pour
+            # l'alerte « anomalie de paiement » (supervision, P1).
+            log_action(
+                request=request,
+                action=ActionType.PAIEMENT_ECHEC,
+                target_type="webhook",
+                result=Result.ECHEC,
+                detail="signature webhook invalide",
+            )
             return Response(
                 {"detail": "Signature invalide."},
                 status=status.HTTP_400_BAD_REQUEST,
@@ -97,9 +108,25 @@ class StripeWebhookView(APIView):
             commande_id = metadata["commande_id"] if "commande_id" in metadata else ""
             payment_intent_id = event.data.object.id  # pi_... du PaymentIntent Stripe
             mark_commande_paid(commande_id, payment_intent_id=payment_intent_id)
+            log_action(
+                request=request,
+                action=ActionType.PAIEMENT_CONFIRME,
+                target_type="commande",
+                target_id=str(commande_id)[:64],
+                result=Result.SUCCES,
+                detail=f"PaymentIntent {payment_intent_id}"[:255],
+            )
         elif event.type == "payment_intent.payment_failed":
             logger.warning(
                 "PaymentIntent failed: %s", event.data.object.id
+            )
+            log_action(
+                request=request,
+                action=ActionType.PAIEMENT_ECHEC,
+                target_type="payment_intent",
+                target_id=str(event.data.object.id)[:64],
+                result=Result.ECHEC,
+                detail="paiement refusé par Stripe",
             )
 
         return Response({"status": "ok"}, status=status.HTTP_200_OK)

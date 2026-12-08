@@ -19,19 +19,51 @@ Usage :
         detail="",
     )
 """
+import ipaddress
 import logging
 
+from django.conf import settings
+
+from .metrics import payment_total, report_download_total
 from .models import ActionType, AuditLog, Result
 
 logger = logging.getLogger(__name__)
 
 
 def get_client_ip(request):
-    """Extrait l'IP réelle derrière un reverse proxy."""
-    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-    if x_forwarded_for:
-        return x_forwarded_for.split(",")[0].strip()
+    """Extrait l'IP du client derrière ``NUM_PROXIES`` reverse proxies.
+
+    La PREMIÈRE valeur de X-Forwarded-For est fournie par le client et peut
+    être falsifiée. On prend celle ajoutée par notre propre proxy : la
+    ``NUM_PROXIES``-ième en partant de la fin (même règle que DRF). Une
+    valeur qui n'est pas une adresse IP est ignorée.
+    """
+    nb_proxies = getattr(settings, "NUM_PROXIES", 1)
+    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR", "")
+    if nb_proxies and x_forwarded_for:
+        adresses = [a.strip() for a in x_forwarded_for.split(",")]
+        candidate = adresses[-min(nb_proxies, len(adresses))]
+        try:
+            return str(ipaddress.ip_address(candidate))
+        except ValueError:
+            pass
     return request.META.get("REMOTE_ADDR")
+
+
+# Métriques Prometheus alimentées par le journal : toute action journalisée
+# par n'importe quelle app est aussi comptée, sans code en double.
+# (Les connexions sont comptées directement dans les vues d'auth.)
+_METRIQUES_PAIEMENT = {
+    ActionType.PAIEMENT_CONFIRME: "confirme",
+    ActionType.PAIEMENT_ECHEC: "echec",
+}
+
+
+def _compter(action: str, result: str) -> None:
+    if action in _METRIQUES_PAIEMENT:
+        payment_total.labels(result=_METRIQUES_PAIEMENT[action]).inc()
+    elif action == ActionType.RAPPORT_TELECHARGE and result == Result.SUCCES:
+        report_download_total.inc()
 
 
 def log_action(
@@ -59,6 +91,10 @@ def log_action(
         )
     except Exception:
         logger.exception("Impossible d'écrire dans le journal d'audit.")
+    try:
+        _compter(action, result)
+    except Exception:  # une métrique ne doit jamais casser une requête
+        logger.exception("Impossible de mettre à jour les métriques.")
 
 
 __all__ = ["ActionType", "Result", "get_client_ip", "log_action"]

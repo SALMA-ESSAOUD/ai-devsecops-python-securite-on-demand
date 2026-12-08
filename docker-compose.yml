@@ -94,6 +94,7 @@ services:
       - grafana_data:/var/lib/grafana
       - ./infra/grafana/datasources:/etc/grafana/provisioning/datasources:ro
       - ./infra/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./infra/grafana/alerting:/etc/grafana/provisioning/alerting:ro
       - ./infra/grafana/dashboards:/etc/grafana/dashboards:ro
     depends_on:
       - prometheus

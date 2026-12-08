@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { apiConnexion, saveTokens } from "../api";
+import { apiConnexion, apiConnexionMfa, saveTokens } from "../api";
 
 export default function Connexion() {
   const navigate = useNavigate();
@@ -9,31 +9,117 @@ export default function Connexion() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  // Ticket renvoyé après le mot de passe quand le MFA est activé (EF-03).
+  // Gardé en mémoire uniquement, jamais dans le stockage du navigateur.
+  const [mfaJeton, setMfaJeton] = useState<string | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [chargement, setChargement] = useState(false);
+
+  type ReponseConnexion = {
+    access?: string;
+    refresh?: string;
+    mfa_requis?: boolean;
+    mfa_jeton?: string;
+    mfa_configuration_requise?: boolean;
+  };
+
+  function terminer(data: ReponseConnexion) {
+    saveTokens(data.access as string, data.refresh as string);
+    // Le MFA est obligatoire pour l'administrateur : on l'envoie le configurer.
+    navigate(data.mfa_configuration_requise ? "/mfa" : "/profil");
+  }
+
+  function erreurHttp(res: Response) {
+    if (res.status === 429) {
+      setErreur(
+        "Trop de tentatives. Veuillez patienter 15 minutes avant de réessayer."
+      );
+    } else if (res.status === 401) {
+      setMfaJeton(null);
+      setCode("");
+      setErreur("Session de connexion expirée. Reconnectez-vous.");
+    } else {
+      setErreur(mfaJeton ? "Code incorrect." : "Identifiants incorrects.");
+    }
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setErreur(null);
     setChargement(true);
     try {
-      const res = await apiConnexion(email, password);
-      if (res.ok) {
-        const data = (await res.json()) as { access: string; refresh: string };
-        saveTokens(data.access, data.refresh);
-        navigate("/profil");
-      } else if (res.status === 429) {
-        setErreur(
-          "Trop de tentatives. Veuillez patienter 15 minutes avant de réessayer."
-        );
+      const res = mfaJeton
+        ? await apiConnexionMfa(mfaJeton, code.trim())
+        : await apiConnexion(email, password);
+      if (!res.ok) {
+        erreurHttp(res);
+        return;
+      }
+      const data = (await res.json()) as ReponseConnexion;
+      if (data.mfa_requis && data.mfa_jeton) {
+        setMfaJeton(data.mfa_jeton);
+        setPassword("");
       } else {
-        setErreur("Identifiants incorrects.");
+        terminer(data);
       }
     } catch {
       setErreur("Impossible de contacter le serveur. Réessayez plus tard.");
     } finally {
       setChargement(false);
     }
+  }
+
+  if (mfaJeton) {
+    return (
+      <main style={styles.page}>
+        <div style={styles.carte}>
+          <h1 style={styles.titre}>Vérification en deux étapes</h1>
+          <p style={{ fontSize: "0.9rem" }}>
+            Saisissez le code à 6 chiffres affiché par votre application
+            d'authentification.
+          </p>
+          {erreur && <p role="alert" style={styles.erreur}>{erreur}</p>}
+          <form onSubmit={handleSubmit} noValidate>
+            <div style={styles.champ}>
+              <label htmlFor="code" style={styles.label}>Code TOTP</label>
+              <input
+                id="code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                required
+                autoFocus
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                style={styles.input}
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={chargement || code.length !== 6}
+              style={styles.bouton}
+            >
+              {chargement ? "Vérification…" : "Valider"}
+            </button>
+          </form>
+          <p style={styles.lien}>
+            <button
+              type="button"
+              onClick={() => {
+                setMfaJeton(null);
+                setCode("");
+                setErreur(null);
+              }}
+              style={{ background: "none", border: "none", color: "#2c3e50", cursor: "pointer", textDecoration: "underline" }}
+            >
+              Revenir à la connexion
+            </button>
+          </p>
+        </div>
+      </main>
+    );
   }
 
   return (
