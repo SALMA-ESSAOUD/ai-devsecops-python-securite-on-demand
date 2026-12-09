@@ -49,6 +49,15 @@ regex = '''\b(whsec_[A-Za-z0-9]{24,64})\b'''
 secretGroup = 1
 keywords = ["whsec_"]
 
+[rules.allowlist]
+description = "Valeurs générées dynamiquement dans les tests (secrets.token_hex, 'x'*48)"
+regexTarget = "line"
+regexes = [
+  '''whsec_["\s]*\+''',
+  '''whsec_["\']\s*\+\s*secrets''',
+  '''"x"\s*\*\s*\d+''',
+]
+
 # ── Exceptions revues ────────────────────────────────────────────────────────
 # Uniquement des valeurs factices documentées. Toute nouvelle exception passe
 # en revue (CODEOWNERS) : jamais d'exception pour un vrai secret, on le
