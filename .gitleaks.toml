@@ -85,3 +85,21 @@ description = "Fichier de configuration Gitleaks lui-même (contient les pattern
 paths = [
   '''(^|/)\.gitleaks\.toml$''',
 ]
+
+[[allowlists]]
+description = "Dossier de tests — les patterns qui ressemblent à des secrets sont des valeurs de test générées dynamiquement"
+paths = [
+  '''(^|/)backend/tests/''',
+]
+
+[[allowlists]]
+description = "Secrets générés dynamiquement dans les tests (jamais de vraies valeurs)"
+regexTarget = "line"
+regexes = [
+  '''whsec_["\']\s*\+''',
+  '''\+\s*secrets\.token_hex''',
+  '''\+\s*["\'"]x["\']\s*\*\s*\d+''',
+  '''whsec_test_''',
+  '''gsk_[A-Za-z0-9_-]*changeme''',
+  '''gsk_[A-Za-z0-9_-]*placeholder''',
+]
