@@ -70,3 +70,9 @@ description = "Empreintes d'intégrité des paquets npm (pas des secrets)"
 paths = [
   '''(^|/)package-lock\.json$''',
 ]
+
+[[allowlists]]
+description = "Fichier de configuration Gitleaks lui-même (contient les patterns, pas des secrets)"
+paths = [
+  '''(^|/)\.gitleaks\.toml$''',
+]
