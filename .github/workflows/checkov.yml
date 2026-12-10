@@ -4,10 +4,8 @@ name: Checkov (IaC et Dockerfiles)
 #
 # Analyse des erreurs de configuration de l'infrastructure (Tier 2,
 # durcissement de l'environnement ; Tier 1, T1-04) : scanne les
-# Dockerfiles, docker-compose.yml et les workflows GitHub Actions.
-# Le framework Terraform sera ajouté quand les fichiers Terraform
-# arriveront (étape suivante P4) : pour l'instant, infra/ ne contient
-# que nginx, Prometheus et Grafana, sans fichier .tf.
+# Dockerfiles, docker-compose.yml, les workflows GitHub Actions et
+# les fichiers Terraform de infra/terraform/ (étape 5, tâche 3.5).
 # Correctif run PR #39 (47657237325) : Checkov 3.3.22 dans cette action
 # rejette "docker_compose" comme nom de framework
 # ("'docker_compose' is not a valid item for field 'framework'"),
@@ -66,7 +64,7 @@ jobs:
         uses: bridgecrewio/checkov-action@fbad74212186c2f7e34d7c9ca11520926da12d14  # v12.3150.0
         with:
           directory: .
-          framework: dockerfile,github_actions
+          framework: dockerfile,github_actions,terraform
           output_format: cli,sarif
           output_file_path: console,results.sarif
           soft_fail: false
