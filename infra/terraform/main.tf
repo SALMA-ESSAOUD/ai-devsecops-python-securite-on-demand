@@ -14,7 +14,7 @@
 # de crédit : une VM arrêtée-désallouée ne coûte que le disque.
 #
 # Sécurité : connexion SSH par clé uniquement, pas de mot de passe.
-# Ports ouverts : 22 (SSH, à restreindre à ton IP), 80, 8080 (site),
+# Ports ouverts : 22 (SSH, à restreindre à ton IP), 8080 (site),
 # 3000 (Grafana, à restreindre à ton IP si possible).
 # Le fichier .tfvars avec les vraies valeurs ne se committe JAMAIS.
 
@@ -44,9 +44,9 @@ resource "azurerm_resource_group" "staging" {
   location = var.location
 
   tags = {
-    projet       = "SecOnDemand"
+    projet        = "SecOnDemand"
     environnement = "staging"
-    proprietaire = "P4"
+    proprietaire  = "P4"
   }
 }
 
@@ -58,7 +58,7 @@ resource "azurerm_virtual_network" "staging" {
   resource_group_name = azurerm_resource_group.staging.name
 
   tags = {
-    projet       = "SecOnDemand"
+    projet        = "SecOnDemand"
     environnement = "staging"
   }
 }
@@ -89,18 +89,6 @@ resource "azurerm_network_security_group" "staging" {
     destination_address_prefix = "*"
   }
 
-  # HTTP (80) — pour un futur TLS / redirection vers 8080.
-  security_rule {
-    name                       = "HTTP"
-    priority                   = 110
-    direction                  = "Inbound"
-    access                     = "Allow"
-    protocol                   = "Tcp"
-    source_port_range          = "*"
-    destination_port_range     = "80"
-    source_address_prefix      = "*"
-    destination_address_prefix = "*"
-  }
 
   # Site SecOnDemand (nginx, port 8080 comme en local).
   security_rule {
@@ -129,7 +117,7 @@ resource "azurerm_network_security_group" "staging" {
   }
 
   tags = {
-    projet       = "SecOnDemand"
+    projet        = "SecOnDemand"
     environnement = "staging"
   }
 }
@@ -143,12 +131,13 @@ resource "azurerm_public_ip" "staging" {
   sku                 = "Standard"
 
   tags = {
-    projet       = "SecOnDemand"
+    projet        = "SecOnDemand"
     environnement = "staging"
   }
 }
 
 resource "azurerm_network_interface" "staging" {
+  #checkov:skip=CKV_AZURE_119:IP publique volontaire : le staging doit être joignable depuis Internet pour le site (8080), SSH par clé et les tests ZAP/Burp de P2 ; NSG restrictif, pas de mot de passe. À revoir en production (bastion / load balancer).
   name                = "secondemand-staging-nic"
   location            = azurerm_resource_group.staging.location
   resource_group_name = azurerm_resource_group.staging.name
@@ -161,9 +150,16 @@ resource "azurerm_network_interface" "staging" {
   }
 
   tags = {
-    projet       = "SecOnDemand"
+    projet        = "SecOnDemand"
     environnement = "staging"
   }
+}
+
+# NSG aussi au niveau du sous-réseau (CKV2_AZURE_31), pas seulement
+# sur l'interface réseau : défense en profondeur.
+resource "azurerm_subnet_network_security_group_association" "staging" {
+  subnet_id                 = azurerm_subnet.staging.id
+  network_security_group_id = azurerm_network_security_group.staging.id
 }
 
 resource "azurerm_network_interface_security_group_association" "staging" {
@@ -193,6 +189,10 @@ resource "azurerm_linux_virtual_machine" "staging" {
   # Pas de mot de passe : SSH par clé uniquement.
   disable_password_authentication = true
 
+  # Aucune extension VM (CKV_AZURE_50) : rien à installer via Azure,
+  # cloud-init suffit au premier démarrage.
+  allow_extension_operations = false
+
   os_disk {
     caching              = "ReadWrite"
     storage_account_type = "StandardSSD_LRS"
@@ -209,8 +209,8 @@ resource "azurerm_linux_virtual_machine" "staging" {
   custom_data = base64encode(file("${path.module}/cloud-init.yaml"))
 
   tags = {
-    projet       = "SecOnDemand"
+    projet        = "SecOnDemand"
     environnement = "staging"
-    proprietaire = "P4"
+    proprietaire  = "P4"
   }
 }
