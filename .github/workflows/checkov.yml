@@ -4,10 +4,8 @@ name: Checkov (IaC et Dockerfiles)
 #
 # Analyse des erreurs de configuration de l'infrastructure (Tier 2,
 # durcissement de l'environnement ; Tier 1, T1-04) : scanne les
-# Dockerfiles, docker-compose.yml et les workflows GitHub Actions.
-# Le framework Terraform sera ajouté quand les fichiers Terraform
-# arriveront (étape suivante P4) : pour l'instant, infra/ ne contient
-# que nginx, Prometheus et Grafana, sans fichier .tf.
+# Dockerfiles, docker-compose.yml, les workflows GitHub Actions et
+# les fichiers Terraform de infra/terraform/ (étape 5, tâche 3.5).
 # Correctif run PR #39 (47657237325) : Checkov 3.3.22 dans cette action
 # rejette "docker_compose" comme nom de framework
 # ("'docker_compose' is not a valid item for field 'framework'"),
@@ -16,12 +14,19 @@ name: Checkov (IaC et Dockerfiles)
 #
 # Porte de qualité (cahier des charges §6.4) : blocage si un écart
 # critique Checkov est détecté (soft_fail: false).
-# Exception documentée : CKV_DOCKER_7 (image de base par digest).
+# Exceptions documentées : CKV_DOCKER_7 (image de base par digest)
+# et CKV_GHA_7 (inputs workflow_dispatch) — voir ci-dessous.
 # Les images de base sont épinglées par tag exact (python:3.14-slim,
 # node:24-alpine, nginx:1.27-alpine) et suivies par Dependabot, qui
 # ouvre des PR de mise à jour ; un épinglage par digest casserait
 # ce suivi. Les tags sont donc le compromis retenu, revu à chaque
 # PR Dependabot.
+# CKV_GHA_7 : dast.yml (P2, Imane) déclare un input workflow_dispatch
+# target_url pour pointer ZAP sur le staging quand il sera en ligne
+# (tâche 3.5). Seuls les membres avec accès en écriture peuvent
+# lancer un workflow_dispatch, et l'input part en paramètre de
+# l'action ZAP, jamais interpolé dans un shell. Exception assumée,
+# à revoir si l'input change d'usage.
 #
 # pull_request_target n'est JAMAIS utilisé.
 
@@ -66,11 +71,11 @@ jobs:
         uses: bridgecrewio/checkov-action@fbad74212186c2f7e34d7c9ca11520926da12d14  # v12.3150.0
         with:
           directory: .
-          framework: dockerfile,github_actions
+          framework: dockerfile,github_actions,terraform
           output_format: cli,sarif
           output_file_path: console,results.sarif
           soft_fail: false
-          skip_check: CKV_DOCKER_7
+          skip_check: CKV_DOCKER_7,CKV_GHA_7
 
       - name: Publier le rapport SARIF
         if: always() && hashFiles('results.sarif') != ''

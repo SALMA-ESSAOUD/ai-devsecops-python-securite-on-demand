@@ -1,0 +1,19 @@
+# Exemple de valeurs Terraform — staging SecOnDemand (P4).
+# Copier ce fichier en terraform.tfvars et remplir les 3 valeurs.
+# terraform.tfvars ne se committe JAMAIS (il contient ta clé SSH).
+#
+#   cp terraform.tfvars.example terraform.tfvars
+
+# Clé publique SSH : colle ici le contenu de ~/.ssh/id_ed25519.pub
+# (la ligne entière, qui commence par "ssh-ed25519 ...").
+ssh_public_key = "ssh-ed25519 AAAA... ton-email@exemple"
+
+# Ton IP publique, pour restreindre SSH et Grafana à toi seule.
+# La trouver avec : curl -s https://ifconfig.me
+# Format : "196.200.100.50/32" (ton IP, /32 à la fin).
+ssh_source_address     = "0.0.0.0/0"
+grafana_source_address = "0.0.0.0/0"
+
+# Région et taille : les valeurs par défaut suffisent.
+# location = "francecentral"
+# vm_size  = "Standard_B2s"

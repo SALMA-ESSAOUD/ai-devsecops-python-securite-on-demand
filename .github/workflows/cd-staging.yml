@@ -1,0 +1,95 @@
+name: CD — Déploiement staging
+
+# Propriétaire : P4 — Salma Essaoud.
+#
+# Tâche 3.5 (staging) + T1-10 (déploiement continu, cahier §6.4) :
+# chaque push sur main redéploie le staging, automatiquement, sans
+# intervention manuelle sur le serveur (CA-08).
+# La production, elle, ne se fera qu'après les portes de qualité et
+# une approbation manuelle — ce workflow ne déploie QUE le staging.
+#
+# Comment ça marche : le workflow se connecte en SSH à la VM staging
+# créée par Terraform (infra/terraform/), fait un git pull, puis
+# `docker compose up -d --build`, et vérifie que le site répond.
+# La VM doit donc déjà exister (terraform apply fait une fois, par
+# Salma, quand son compte Azure sera validé).
+# Pas d'action tierce pour le SSH : juste le client SSH du runner.
+#
+# Secrets GitHub à créer (Settings > Secrets and variables > Actions) :
+#   STAGING_HOST     — IP publique de la VM (sortie Terraform staging_public_ip)
+#   STAGING_USER     — azureuser
+#   STAGING_SSH_KEY  — clé privée SSH (contenu de ~/.ssh/id_ed25519, ne jamais la mettre dans Git)
+#
+# pull_request_target n'est JAMAIS utilisé.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "backend/**"
+      - "web/**"
+      - "docker-compose.yml"
+      - "infra/**"
+      - ".github/workflows/cd-staging.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cd-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy-staging:
+    name: Déployer le staging
+    runs-on: ubuntu-latest
+    environment: staging
+
+    steps:
+      - name: Vérifier que les secrets sont configurés
+        run: |
+          test -n "${{ secrets.STAGING_HOST }}" || { echo "Secret STAGING_HOST manquant."; exit 1; }
+          test -n "${{ secrets.STAGING_SSH_KEY }}" || { echo "Secret STAGING_SSH_KEY manquant."; exit 1; }
+
+      - name: Déployer sur la VM staging (SSH)
+        env:
+          STAGING_HOST: ${{ secrets.STAGING_HOST }}
+          STAGING_USER: ${{ secrets.STAGING_USER }}
+          STAGING_SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+        run: |
+          set -e
+          mkdir -p ~/.ssh
+          printf '%s' "$STAGING_SSH_KEY" > ~/.ssh/staging_key
+          chmod 600 ~/.ssh/staging_key
+          ssh -o StrictHostKeyChecking=accept-new -i ~/.ssh/staging_key "$STAGING_USER@$STAGING_HOST" bash -s << 'EOF'
+          set -e
+          cd /opt/secondemand
+          # Premier déploiement : cloner le dépôt si le dossier est vide.
+          if [ ! -d .git ]; then
+            git clone https://github.com/SALMA-ESSAOUD/ai-devsecops-python-securite-on-demand.git .
+          fi
+          git pull origin main
+          # Le .env de staging est déjà sur la VM (créé une fois à la main,
+          # jamais committé). On ne l'écrase pas.
+          docker compose up -d --build
+          # Attendre que le site réponde (nginx -> backend /api/health/).
+          for i in $(seq 1 24); do
+            if curl -fsS http://localhost:8080/api/health/ > /dev/null 2>&1; then
+              echo "Staging OK : /api/health/ répond."
+              exit 0
+            fi
+            echo "Attente du backend... ($i/24)"
+            sleep 5
+          done
+          echo "ERREUR : le staging ne répond pas après 2 minutes."
+          docker compose ps
+          docker compose logs --tail 50 backend
+          exit 1
+          EOF
+
+      - name: Résumé du déploiement
+        run: |
+          echo "Staging déployé : http://${{ secrets.STAGING_HOST }}:8080"
+          echo "Grafana : http://${{ secrets.STAGING_HOST }}:3000"
