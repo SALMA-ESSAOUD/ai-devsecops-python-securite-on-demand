@@ -15,6 +15,11 @@ name: CD — Déploiement staging
 # Salma, quand son compte Azure sera validé).
 # Pas d'action tierce pour le SSH : juste le client SSH du runner.
 #
+# Tant que la VM n'existe pas (compte Azure en attente de validation),
+# les secrets ci-dessous sont absents : le workflow le signale en
+# avertissement et saute le déploiement, sans faire échouer main.
+# Dès que les secrets sont créés, le déploiement repart tout seul.
+#
 # Secrets GitHub à créer (Settings > Secrets and variables > Actions) :
 #   STAGING_HOST     — IP publique de la VM (sortie Terraform staging_public_ip)
 #   STAGING_USER     — azureuser
@@ -49,11 +54,21 @@ jobs:
 
     steps:
       - name: Vérifier que les secrets sont configurés
+        id: secrets
+        env:
+          STAGING_HOST: ${{ secrets.STAGING_HOST }}
+          STAGING_SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
         run: |
-          test -n "${{ secrets.STAGING_HOST }}" || { echo "Secret STAGING_HOST manquant."; exit 1; }
-          test -n "${{ secrets.STAGING_SSH_KEY }}" || { echo "Secret STAGING_SSH_KEY manquant."; exit 1; }
+          if [ -n "$STAGING_HOST" ] && [ -n "$STAGING_SSH_KEY" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "Secrets staging présents : déploiement."
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Staging pas encore configuré (secrets STAGING_HOST / STAGING_SSH_KEY absents, VM Azure en attente). Déploiement sauté, ce n'est pas un échec."
+          fi
 
       - name: Déployer sur la VM staging (SSH)
+        if: steps.secrets.outputs.configured == 'true'
         env:
           STAGING_HOST: ${{ secrets.STAGING_HOST }}
           STAGING_USER: ${{ secrets.STAGING_USER }}
@@ -90,6 +105,15 @@ jobs:
           EOF
 
       - name: Résumé du déploiement
+        if: steps.secrets.outputs.configured == 'true'
+        env:
+          STAGING_HOST: ${{ secrets.STAGING_HOST }}
         run: |
-          echo "Staging déployé : http://${{ secrets.STAGING_HOST }}:8080"
-          echo "Grafana : http://${{ secrets.STAGING_HOST }}:3000"
+          echo "Staging déployé : http://$STAGING_HOST:8080"
+          echo "Grafana : http://$STAGING_HOST:3000"
+
+      - name: Résumé (staging non configuré)
+        if: steps.secrets.outputs.configured != 'true'
+        run: |
+          echo "Staging non déployé : la VM Azure n'existe pas encore."
+          echo "Créer les secrets STAGING_HOST, STAGING_USER et STAGING_SSH_KEY après le terraform apply, le déploiement repartira tout seul."
