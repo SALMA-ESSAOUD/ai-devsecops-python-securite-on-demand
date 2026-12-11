@@ -1,0 +1,108 @@
+name: CD — Déploiement production
+
+# Propriétaire : P4 — Salma Essaoud.
+#
+# T1-10 (déploiement continu, cahier §6.4) : le staging se déploie
+# automatiquement à chaque push sur main (cd-staging.yml), mais la
+# production ne part JAMAIS toute seule. Deux verrous :
+#   1. déclenchement manuel uniquement (workflow_dispatch, sans
+#      input) ;
+#   2. environnement GitHub "production" avec approbation manuelle
+#      obligatoire (Settings > Environments > production >
+#      Required reviewers) : le job attend qu'une personne de
+#      l'équipe approuve avant de toucher au serveur.
+#
+# Même mécanique que le staging : SSH vers la VM, git pull,
+# docker compose up -d --build, vérification /api/health/.
+# Tant que la VM production n'existe pas (secrets absents), le
+# workflow signale un avertissement et saute le déploiement, sans
+# échouer.
+#
+# Secrets GitHub à créer le moment venu
+# (Settings > Secrets and variables > Actions) :
+#   PROD_HOST     — IP publique de la VM production
+#   PROD_USER     — azureuser
+#   PROD_SSH_KEY  — clé privée SSH (jamais dans Git)
+#
+# pull_request_target n'est JAMAIS utilisé.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cd-production
+  cancel-in-progress: false
+
+jobs:
+  deploy-production:
+    name: Déployer la production
+    runs-on: ubuntu-latest
+    # L'approbation manuelle se configure sur cet environnement.
+    environment: production
+
+    steps:
+      - name: Vérifier que les secrets sont configurés
+        id: secrets
+        env:
+          PROD_HOST: ${{ secrets.PROD_HOST }}
+          PROD_SSH_KEY: ${{ secrets.PROD_SSH_KEY }}
+        run: |
+          if [ -n "$PROD_HOST" ] && [ -n "$PROD_SSH_KEY" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "Secrets production présents : déploiement."
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Production pas encore configurée (secrets PROD_HOST / PROD_SSH_KEY absents, VM en attente). Déploiement sauté, ce n'est pas un échec."
+          fi
+
+      - name: Déployer sur la VM production (SSH)
+        if: steps.secrets.outputs.configured == 'true'
+        env:
+          PROD_HOST: ${{ secrets.PROD_HOST }}
+          PROD_USER: ${{ secrets.PROD_USER }}
+          PROD_SSH_KEY: ${{ secrets.PROD_SSH_KEY }}
+        run: |
+          set -e
+          mkdir -p ~/.ssh
+          printf '%s' "$PROD_SSH_KEY" > ~/.ssh/prod_key
+          chmod 600 ~/.ssh/prod_key
+          ssh -o StrictHostKeyChecking=accept-new -i ~/.ssh/prod_key "$PROD_USER@$PROD_HOST" bash -s << 'EOF'
+          set -e
+          cd /opt/secondemand
+          if [ ! -d .git ]; then
+            git clone https://github.com/SALMA-ESSAOUD/ai-devsecops-python-securite-on-demand.git .
+          fi
+          git pull origin main
+          # Le .env de production est déjà sur la VM (créé une fois à
+          # la main, jamais committé). On ne l'écrase pas.
+          docker compose up -d --build
+          for i in $(seq 1 24); do
+            if curl -fsS http://localhost:8080/api/health/ > /dev/null 2>&1; then
+              echo "Production OK : /api/health/ répond."
+              exit 0
+            fi
+            echo "Attente du backend... ($i/24)"
+            sleep 5
+          done
+          echo "ERREUR : la production ne répond pas après 2 minutes."
+          docker compose ps
+          docker compose logs --tail 50 backend
+          exit 1
+          EOF
+
+      - name: Résumé du déploiement
+        if: steps.secrets.outputs.configured == 'true'
+        env:
+          PROD_HOST: ${{ secrets.PROD_HOST }}
+        run: |
+          echo "Production déployée : http://$PROD_HOST:8080"
+          echo "Grafana : http://$PROD_HOST:3000"
+
+      - name: Résumé (production non configurée)
+        if: steps.secrets.outputs.configured != 'true'
+        run: |
+          echo "Production non déployée : la VM n'existe pas encore."
+          echo "Créer les secrets PROD_HOST, PROD_USER et PROD_SSH_KEY quand la VM sera prête."
