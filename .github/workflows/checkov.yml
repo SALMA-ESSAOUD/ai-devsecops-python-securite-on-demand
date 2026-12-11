@@ -14,12 +14,19 @@ name: Checkov (IaC et Dockerfiles)
 #
 # Porte de qualité (cahier des charges §6.4) : blocage si un écart
 # critique Checkov est détecté (soft_fail: false).
-# Exception documentée : CKV_DOCKER_7 (image de base par digest).
+# Exceptions documentées : CKV_DOCKER_7 (image de base par digest)
+# et CKV_GHA_7 (inputs workflow_dispatch) — voir ci-dessous.
 # Les images de base sont épinglées par tag exact (python:3.14-slim,
 # node:24-alpine, nginx:1.27-alpine) et suivies par Dependabot, qui
 # ouvre des PR de mise à jour ; un épinglage par digest casserait
 # ce suivi. Les tags sont donc le compromis retenu, revu à chaque
 # PR Dependabot.
+# CKV_GHA_7 : dast.yml (P2, Imane) déclare un input workflow_dispatch
+# target_url pour pointer ZAP sur le staging quand il sera en ligne
+# (tâche 3.5). Seuls les membres avec accès en écriture peuvent
+# lancer un workflow_dispatch, et l'input part en paramètre de
+# l'action ZAP, jamais interpolé dans un shell. Exception assumée,
+# à revoir si l'input change d'usage.
 #
 # pull_request_target n'est JAMAIS utilisé.
 
@@ -68,7 +75,7 @@ jobs:
           output_format: cli,sarif
           output_file_path: console,results.sarif
           soft_fail: false
-          skip_check: CKV_DOCKER_7
+          skip_check: CKV_DOCKER_7,CKV_GHA_7
 
       - name: Publier le rapport SARIF
         if: always() && hashFiles('results.sarif') != ''
