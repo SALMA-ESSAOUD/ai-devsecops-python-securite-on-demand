@@ -3,13 +3,14 @@ name: DAST — ZAP
 # Propriétaire : P2 (dast.yml).
 # ZAP ne bloque JAMAIS la CI principale (continue-on-error: true sur tous les jobs).
 # pull_request_target n'est JAMAIS utilisé.
+# Ce workflow scanne une URL externe (staging AWS) — il ne démarre PAS l'appli localement.
 on:
   workflow_dispatch:
     inputs:
       target_url:
-        description: "URL cible (défaut: http://localhost:8080)"
-        required: false
-        default: "http://localhost:8080"
+        description: "URL cible (ex: http://56.228.156.249:8080)"
+        required: true
+        default: "http://56.228.156.249:8080"
   schedule:
     - cron: "0 3 * * 1"
   push:
@@ -34,18 +35,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
-      - name: Démarrer l'application (Docker Compose)
-        run: docker compose up -d --build
-
-      - name: Attendre que le backend soit prêt
+      - name: Vérifier que la cible est accessible
         run: |
-          curl --retry 10 --retry-delay 5 --retry-connrefused \
-               http://localhost:8080/api/health/
+          TARGET="${{ github.event.inputs.target_url || 'http://56.228.156.249:8080' }}"
+          echo "Cible : $TARGET"
+          curl --retry 3 --retry-delay 5 --max-time 30 "$TARGET/api/health/" \
+            && echo "Cible accessible" \
+            || { echo "Cible inaccessible — vérifier que la VM AWS est allumée"; exit 1; }
 
       - name: ZAP Baseline Scan
         uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25  # v0.15.0
         with:
-          target: ${{ github.event.inputs.target_url || 'http://localhost:8080' }}
+          target: ${{ github.event.inputs.target_url || 'http://56.228.156.249:8080' }}
           rules_file_name: .github/zap/rules.tsv
           cmd_options: '-a'
           fail_action: false
@@ -62,23 +63,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
-      - name: Démarrer l'application (Docker Compose)
-        run: docker compose up -d --build
-
-      - name: Attendre que le backend soit prêt
-        run: |
-          curl --retry 10 --retry-delay 5 --retry-connrefused \
-               http://localhost:8080/api/health/
-
       - name: Créer un compte de test et obtenir le token JWT
         run: |
+          TARGET="${{ github.event.inputs.target_url || 'http://56.228.156.249:8080' }}"
           HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST \
-            http://localhost:8080/api/auth/inscription/ \
+            "$TARGET/api/auth/inscription/" \
             -H "Content-Type: application/json" \
             -d '{"email":"zap@test.local","password":"ZapTest1234!"}')
           [[ "$HTTP_STATUS" == "201" || "$HTTP_STATUS" == "409" ]] || \
-            { echo "Registration failed with HTTP $HTTP_STATUS"; exit 1; }
-          TOKEN=$(curl -s -X POST http://localhost:8080/api/auth/connexion/ \
+            { echo "Inscription échouée HTTP $HTTP_STATUS — vérifier que la VM est allumée"; exit 1; }
+          TOKEN=$(curl -s -X POST "$TARGET/api/auth/connexion/" \
             -H "Content-Type: application/json" \
             -d '{"email":"zap@test.local","password":"ZapTest1234!"}' \
             | python3 -c "import sys,json; print(json.load(sys.stdin)['access'])")
@@ -90,7 +84,7 @@ jobs:
         env:
           ZAP_AUTH_TOKEN: ${{ env.ZAP_TOKEN }}
         with:
-          target: http://localhost:8080/api/
+          target: ${{ github.event.inputs.target_url || 'http://56.228.156.249:8080' }}/api/
           cmd_options: >-
             -z "-config replacer.full_list(0).description=auth
             -config replacer.full_list(0).enabled=true
