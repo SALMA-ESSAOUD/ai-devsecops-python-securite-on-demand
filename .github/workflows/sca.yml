@@ -2,15 +2,32 @@ name: SCA / SBOM
 
 # Déclenché sur push vers main et sur toute pull_request.
 # Propriétaire : P2 (sca.yml). Ne pas confondre avec ci.yml (propriétaire P4).
+#
+# Porte de qualité : une dépendance Python avec une vulnérabilité connue,
+# ou une dépendance npm de gravité haute ou critique, fait échouer la PR.
+# Les rapports sont toujours publiés (artefacts), même en cas d'échec.
+# Exception acceptée pour pip-audit : ajouter « --ignore-vuln <ID> » à
+# PIP_AUDIT_IGNORE ci-dessous, avec la raison et une date de revue en
+# commentaire (procédure : docs/devsecops/GESTION_CORRECTIFS.md).
+#
+# pull_request_target n'est JAMAIS utilisé.
 on:
   push:
     branches:
       - main
   pull_request:
+  schedule:
+    # Chaque lundi à 06:00 UTC : de nouvelles CVE peuvent toucher des
+    # dépendances qui n'ont pas changé.
+    - cron: "0 6 * * 1"
 
 # Principe du moindre privilège.
 permissions:
   contents: read
+
+concurrency:
+  group: sca-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
 
@@ -18,10 +35,16 @@ jobs:
   sca:
     name: SCA Python (pip-audit)
     runs-on: ubuntu-latest
+    env:
+      # Exceptions acceptées (vide = aucune). Exemple :
+      #   --ignore-vuln GHSA-xxxx-xxxx-xxxx  # raison, revue le AAAA-MM-JJ
+      PIP_AUDIT_IGNORE: ""
 
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
@@ -31,41 +54,71 @@ jobs:
           cache-dependency-path: backend/requirements.txt
 
       - name: Installer pip-audit
-        run: pip install pip-audit
+        run: pip install pip-audit==2.10.1
 
-      - name: Lancer pip-audit
-        continue-on-error: true
-        run: pip-audit -r backend/requirements.txt --format json -o pip-audit-report.json
+      # Rapport complet pour la revue (ne bloque pas).
+      - name: Rapport pip-audit (JSON)
+        run: >-
+          pip-audit -r backend/requirements.txt $PIP_AUDIT_IGNORE
+          --format json -o pip-audit-report.json || true
 
       - name: Upload rapport pip-audit
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: pip-audit-report
           path: pip-audit-report.json
 
-  # ── Audit des dépendances npm ───────────────────────────────────────────────
+      # Porte bloquante : toute vulnérabilité connue non acceptée fait
+      # échouer la PR. La sortie liste le paquet, la CVE et la version
+      # corrigée.
+      - name: Bloquer sur vulnérabilité connue
+        run: pip-audit -r backend/requirements.txt $PIP_AUDIT_IGNORE --desc on
+
+  # ── Audit des dépendances npm (application web et outillage ESLint) ────────
   npm-audit:
-    name: Audit npm (web)
+    name: Audit npm (${{ matrix.dossier }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dossier: [web, web/lint]
+    defaults:
+      run:
+        working-directory: ${{ matrix.dossier }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
-          node-version: "20"
+          node-version: "22"
 
-      - name: Lancer npm audit
-        working-directory: web
-        run: npm audit --audit-level=high --json > npm-audit-report.json || true
+      # --package-lock-only : audite le package-lock sans rien installer
+      # (aucun script d'installation exécuté).
+      - name: Rapport npm audit (JSON)
+        run: npm audit --package-lock-only --json > npm-audit-report.json || true
+
+      - name: Nom de l'artefact
+        id: nom
+        env:
+          DOSSIER: ${{ matrix.dossier }}
+        run: echo "artefact=npm-audit-report-${DOSSIER//\//-}" >> "$GITHUB_OUTPUT"
 
       - name: Upload rapport npm-audit
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          name: npm-audit-report
-          path: web/npm-audit-report.json
+          name: ${{ steps.nom.outputs.artefact }}
+          path: ${{ matrix.dossier }}/npm-audit-report.json
+
+      # Porte bloquante : gravité haute ou critique.
+      - name: Bloquer sur gravité haute ou critique
+        run: npm audit --package-lock-only --audit-level=high
 
   # ── Génération SBOM (Syft / SPDX) ──────────────────────────────────────────
   sbom:
@@ -75,6 +128,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Générer le SBOM
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56  # v0.24.4
