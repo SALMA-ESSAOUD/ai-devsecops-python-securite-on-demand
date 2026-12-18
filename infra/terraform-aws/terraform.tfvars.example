@@ -1,0 +1,8 @@
+# Copier ce fichier en terraform.tfvars (jamais commité) et remplir.
+# ssh_public_key : contenu de ~/.ssh/id_ed25519.pub
+# ssh_source_address / grafana_source_address : ton IP publique suivie de /32
+# (la voir sur https://ifconfig.me)
+
+ssh_public_key         = "ssh-ed25519 AAAA... ta-cle-publique"
+ssh_source_address     = "0.0.0.0/0"
+grafana_source_address = "0.0.0.0/0"

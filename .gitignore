@@ -40,3 +40,5 @@ Thumbs.db
 *.sarif
 web/eslint.json
 semgrep-local.json
+infra/terraform-aws/terraform.tfvars
+infra/terraform-aws/terraform.tfstate*
