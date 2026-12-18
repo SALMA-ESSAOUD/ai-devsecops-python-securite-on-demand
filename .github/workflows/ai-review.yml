@@ -19,13 +19,13 @@ jobs:
     steps:
       - name: Checkout code
         # actions/checkout@v4 — épinglé par SHA (v4.2.2)
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0  # Diff complet requis
 
       - name: Set up Python 3.12
         # actions/setup-python@v5 — épinglé par SHA (v5.3.0)
-        uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.12'
 
