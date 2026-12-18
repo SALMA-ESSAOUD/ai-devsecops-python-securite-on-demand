@@ -69,19 +69,23 @@ def _signer(payload: bytes, secret: str) -> str:
     return f"t={horodatage},v1={v1}"
 
 
-def _evenement_paiement(commande_id: str) -> bytes:
+def _evenement_paiement(
+    commande_id: str, montant: int | None = None, devise: str = "eur"
+) -> bytes:
+    objet = {
+        "id": f"pi_{secrets.token_hex(8)}",
+        "object": "payment_intent",
+        "metadata": {"commande_id": commande_id},
+    }
+    if montant is not None:
+        objet["amount_received"] = montant
+        objet["currency"] = devise
     return json.dumps(
         {
             "id": f"evt_{secrets.token_hex(8)}",
             "object": "event",
             "type": "payment_intent.succeeded",
-            "data": {
-                "object": {
-                    "id": f"pi_{secrets.token_hex(8)}",
-                    "object": "payment_intent",
-                    "metadata": {"commande_id": commande_id},
-                }
-            },
+            "data": {"object": objet},
         }
     ).encode()
 
@@ -152,7 +156,7 @@ def test_parcours_commander_payer_livrer_telecharger(settings, client_a, admin, 
     assert cree.call_args.kwargs["amount"] == offre.prix_centimes
 
     # Webhook falsifié : refusé, la commande reste impayée.
-    payload = _evenement_paiement(commande_id)
+    payload = _evenement_paiement(commande_id, offre.prix_centimes, offre.devise)
     assert _webhook(payload, _signer(payload, "whsec_" + "x" * 48)).status_code == 400
     assert Commande.objects.get(pk=commande_id).etat == E.EN_ATTENTE_PAIEMENT
 
@@ -304,3 +308,20 @@ def test_telechargement_admin_fichier_altere(settings, admin, commande_livree):
         action=ActionType.RAPPORT_TELECHARGE, result=Result.ECHEC,
         detail="contrôle d'intégrité échoué",
     ).exists()
+
+
+def test_webhook_signe_avec_montant_falsifie_refuse(settings, client_a, offre):
+    """Un événement signé dont le montant ne correspond pas laisse la
+    commande impayée (défense en profondeur, revue de sécurité P2)."""
+    rep = _api(client_a).post(
+        "/api/commandes/",
+        {"offre": str(offre.pk), "perimetre_type": "domaine",
+         "perimetre_valeur": "cible-fictive.com"},
+        format="json",
+    )
+    commande_id = rep.data["id"]
+    payload = _evenement_paiement(commande_id, 1, offre.devise)
+    rep = _webhook(payload, _signer(payload, settings.STRIPE_WEBHOOK_SECRET))
+    assert rep.status_code == 200
+    assert Commande.objects.get(pk=commande_id).etat == E.EN_ATTENTE_PAIEMENT
+    assert not Recu.objects.filter(commande_id=commande_id).exists()

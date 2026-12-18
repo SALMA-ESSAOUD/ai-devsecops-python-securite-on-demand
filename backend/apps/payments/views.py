@@ -50,9 +50,11 @@ class CreatePaymentIntentView(APIView):
                 metadata={"commande_id": str(commande.id)},
             )
         except stripe.error.StripeError as exc:
+            # Le détail Stripe (code, identifiants, message) reste dans les
+            # journaux serveur : le client reçoit un message générique (ENF-S05).
             logger.warning("Stripe error PaymentIntent creation: %s", exc)
             return Response(
-                {"detail": str(exc)},
+                {"detail": "Le service de paiement est momentanément indisponible."},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
@@ -95,8 +97,13 @@ class StripeWebhookView(APIView):
             metadata = event.data.object.metadata
             # Depuis stripe 13, StripeObject n'est plus un dict : pas de .get().
             commande_id = metadata["commande_id"] if "commande_id" in metadata else ""
-            payment_intent_id = event.data.object.id  # pi_... du PaymentIntent Stripe
-            mark_commande_paid(commande_id, payment_intent_id=payment_intent_id)
+            payment_intent = event.data.object
+            mark_commande_paid(
+                commande_id,
+                payment_intent_id=payment_intent.id,  # pi_... du PaymentIntent
+                montant_recu=getattr(payment_intent, "amount_received", None),
+                devise_recue=getattr(payment_intent, "currency", None),
+            )
         elif event.type == "payment_intent.payment_failed":
             logger.warning(
                 "PaymentIntent failed: %s", event.data.object.id
