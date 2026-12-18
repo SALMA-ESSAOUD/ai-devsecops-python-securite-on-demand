@@ -101,12 +101,15 @@ jobs:
             "$TARGET/api/auth/inscription/" \
             -H "Content-Type: application/json" \
             -d '{"email":"zap@test.local","password":"ZapTest1234!"}')
-          [[ "$HTTP_STATUS" == "201" || "$HTTP_STATUS" == "409" ]] || \
+          # 201 : compte créé ; 400 : compte déjà existant (exécutions précédentes,
+          # l'API renvoie 400 pour un email déjà utilisé, pas 409).
+          [[ "$HTTP_STATUS" == "201" || "$HTTP_STATUS" == "400" ]] || \
             { echo "Inscription échouée HTTP $HTTP_STATUS — vérifier que la VM est allumée"; exit 1; }
           TOKEN=$(curl -s -X POST "$TARGET/api/auth/connexion/" \
             -H "Content-Type: application/json" \
             -d '{"email":"zap@test.local","password":"ZapTest1234!"}' \
-            | python3 -c "import sys,json; print(json.load(sys.stdin)['access'])")
+            | python3 -c "import sys,json; print(json.load(sys.stdin).get('access',''))")
+          [[ -n "$TOKEN" ]] || { echo "Connexion du compte ZAP échouée"; exit 1; }
           echo "::add-mask::$TOKEN"
           echo "ZAP_TOKEN=$TOKEN" >> "$GITHUB_ENV"
 
