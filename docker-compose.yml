@@ -82,8 +82,15 @@ services:
       # Port configurable : avec Hyperswitch lancé en local (API sur 8080),
       # définir APP_PORT=8088 dans .env.
       - "${APP_PORT:-8080}:80"
+    environment:
+      # Adresses du SDK et de l'API Hyperswitch vues par le navigateur,
+      # injectées dans la CSP (infra/nginx/nginx.conf.template). Seules les
+      # variables HYPERSWITCH_* sont remplacées : $host, $remote_addr… restent.
+      HYPERSWITCH_SDK_URL: ${VITE_HYPERSWITCH_SDK_URL:-http://localhost:9050}
+      HYPERSWITCH_API_URL: ${VITE_HYPERSWITCH_API_URL:-http://localhost:8080}
+      NGINX_ENVSUBST_FILTER: ^HYPERSWITCH_
     volumes:
-      - ./infra/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./infra/nginx/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
     depends_on:
       - backend
       - web

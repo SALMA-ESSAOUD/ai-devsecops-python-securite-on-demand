@@ -95,6 +95,8 @@ docker compose exec pg psql -U db_user -d hyperswitch_db -c "UPDATE business_pro
 docker compose exec redis-standalone redis-cli FLUSHALL
 ```
 
+> **Attention** : `FLUSHALL` vide tout le cache de Hyperswitch, y compris les paiements gardés par le connecteur de test. Le faire **avant** les premiers paiements ; après, les remboursements de ces paiements échouent (« Payment does not exist in our records », `DC_01`).
+
 Après cette étape, le bouton *Update* de *Payment Settings* est refusé : modifier le profil par l'API (commandes ci-dessus).
 
 ## 5. Lancer SecOnDemand avec Hyperswitch
@@ -105,7 +107,42 @@ docker compose -f docker-compose.yml -f docker-compose.hyperswitch.yml up -d --b
 
 Sans `docker-compose.hyperswitch.yml`, l'application démarre normalement mais sans paiement (« non configuré »).
 
-## 6. Vérifications
+## 6. Staging (VM)
+
+Sur la VM, le site est sur le port 8080 et Hyperswitch tourne à côté, sur la même machine.
+
+1. **Taille de la VM** : Hyperswitch demande 8 Go de RAM au moins. La VM `Standard_B2s` (4 Go) ne suffit pas : passer `vm_size` à `Standard_B2ms` (8 Go) ou plus dans le `.tfvars`.
+2. **Ports** (`infra/terraform/main.tf`) : 9050 (SDK) et 8090 (API Hyperswitch) ouverts, 9000 (Control Center) réservé à l'IP d'administration.
+3. **Installer Hyperswitch** (section 2), puis, dans le dossier `hyperswitch`, un fichier `docker-compose.override.yml` qui déplace l'API sur 8090, fige le SDK et donne aux navigateurs l'adresse publique (`<IP_VM>` = IP de la VM) :
+
+   ```yaml
+   services:
+     hyperswitch-server:
+       ports: !override
+         - "8090:8080"
+     hyperswitch-web:
+       image: docker.juspay.io/juspaydotin/hyperswitch-web:v0.135.0
+       pull_policy: missing
+       environment:
+         - ENV_BACKEND_URL=http://<IP_VM>:8090
+   ```
+
+   Dans `config/dashboard.toml`, remplacer `http://localhost:8080` par `http://<IP_VM>:8090` et `http://localhost:9050` par `http://<IP_VM>:9050`, pour que le Control Center fonctionne depuis un autre poste.
+4. **Clés propres au staging** : créer un compte, un marchand, un connecteur et des clés dans le Control Center de la VM (section 3). Ne jamais réutiliser les clés d'un poste de développement. Les écrire directement dans le `.env` de la VM, sans les faire passer par un chat ou un e-mail.
+5. **`.env` de la VM** :
+
+   ```env
+   HYPERSWITCH_BASE_URL=http://hyperswitch-server:8080
+   VITE_HYPERSWITCH_SDK_URL=http://<IP_VM>:9050
+   VITE_HYPERSWITCH_API_URL=http://<IP_VM>:8090
+   APP_PORT=8080
+   ```
+
+   `HYPERSWITCH_BASE_URL` garde le port interne 8080 : le backend parle à Hyperswitch par le réseau Docker. La CSP de nginx reprend automatiquement les deux adresses `VITE_HYPERSWITCH_*`.
+6. **Profil et webhook** : section 4, adresse du webhook inchangée (`http://secondemand-backend:8000/api/payments/webhook/`, par le réseau Docker).
+7. **Lancer** avec le fichier `docker-compose.hyperswitch.yml` (section 5). Le déploiement `cd-staging.yml` doit utiliser la même commande pour garder le paiement.
+
+## 7. Vérifications
 
 ### Parcours de paiement (TP2 parties 2 et 3)
 
@@ -131,17 +168,26 @@ Même signé avec la vraie clé, un faux webhook est ignoré (`{"status": "ignor
 
 ### Script injecté et CSP (TP2 partie 4)
 
-La CSP de `infra/nginx/nginx.conf` n'autorise les scripts et les iframes que depuis notre site et le SDK local. Dans la console du navigateur (F12), un script chargé depuis un autre domaine est bloqué (`violates the following Content Security Policy directive: "script-src …"`). Si le SDK lui-même est bloqué, ajouter la source indiquée par la console à la directive concernée (Q27).
+La CSP de `infra/nginx/nginx.conf.template` n'autorise les scripts et les iframes que depuis notre site et le SDK local. Dans la console du navigateur (F12), un script chargé depuis un autre domaine est bloqué (`violates the following Content Security Policy directive: "script-src …"`). Si le SDK lui-même est bloqué, ajouter la source indiquée par la console à la directive concernée (Q27).
 
 ### Remboursement (TP2 Q13)
 
 Page admin de la mission → section *Remboursement* → motif → *Rembourser la commande*. Le remboursement apparaît dans **Operations → Refunds** du Control Center. Un second remboursement de la même commande est refusé (409) et tracé dans le journal d'audit.
 
+
+Limite de l'installation locale : le SDK v0.135 n'enregistre pas le type de carte du paiement, et Hyperswitch refuse alors le remboursement (« Missing required param: payment_method_type »). Pour la démonstration, le compléter sur le paiement de test (dossier `hyperswitch`) :
+
+```bash
+docker compose exec pg psql -U db_user -d hyperswitch_db -c "UPDATE payment_attempt
+  SET payment_method_type = 'credit'
+  WHERE payment_id = '<pay_…>' AND status = 'charged' AND payment_method_type IS NULL;"
+```
+
 ### Routage entre processeurs (TP2 partie 7)
 
 Le routage se configure uniquement dans le Control Center (**Connectors → Payment Processors** pour ajouter `stripe_test`, **Workflow → Routing** pour les règles) : l'application n'a rien à changer. Le processeur utilisé apparaît dans **Operations → Payments**.
 
-## 7. Contrôles de sécurité couverts
+## 8. Contrôles de sécurité couverts
 
 | Risque (TP2 partie 9) | Protection dans SecOnDemand | Menace |
 |---|---|---|

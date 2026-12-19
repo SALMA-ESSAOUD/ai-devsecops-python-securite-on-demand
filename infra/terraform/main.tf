@@ -15,7 +15,8 @@
 #
 # Sécurité : connexion SSH par clé uniquement, pas de mot de passe.
 # Ports ouverts : 22 (SSH, à restreindre à ton IP), 8080 (site),
-# 3000 (Grafana, à restreindre à ton IP si possible).
+# 3000 (Grafana, à restreindre à ton IP si possible), et pour le paiement
+# Hyperswitch : 9050 (SDK), 8090 (API), 9000 (Control Center, restreint).
 # Le fichier .tfvars avec les vraies valeurs ne se committe JAMAIS.
 
 terraform {
@@ -113,6 +114,47 @@ resource "azurerm_network_security_group" "staging" {
     source_port_range          = "*"
     destination_port_range     = "3000"
     source_address_prefix      = var.grafana_source_address
+    destination_address_prefix = "*"
+  }
+
+  # Paiement Hyperswitch (TP2) : le navigateur du client charge le SDK (9050)
+  # et appelle l'API Hyperswitch (8090 sur la VM, car 8080 est pris par le
+  # site). Les clés secrètes restent côté serveur ; seule la clé publishable
+  # circule dans le navigateur. Voir docs/securite/PAIEMENT_HYPERSWITCH.md.
+  security_rule {
+    name                       = "Hyperswitch-SDK-9050"
+    priority                   = 140
+    direction                  = "Inbound"
+    access                     = "Allow"
+    protocol                   = "Tcp"
+    source_port_range          = "*"
+    destination_port_range     = "9050"
+    source_address_prefix      = "*"
+    destination_address_prefix = "*"
+  }
+
+  security_rule {
+    name                       = "Hyperswitch-API-8090"
+    priority                   = 150
+    direction                  = "Inbound"
+    access                     = "Allow"
+    protocol                   = "Tcp"
+    source_port_range          = "*"
+    destination_port_range     = "8090"
+    source_address_prefix      = "*"
+    destination_address_prefix = "*"
+  }
+
+  # Control Center Hyperswitch (administration) : même restriction que SSH.
+  security_rule {
+    name                       = "Hyperswitch-ControlCenter-9000"
+    priority                   = 160
+    direction                  = "Inbound"
+    access                     = "Allow"
+    protocol                   = "Tcp"
+    source_port_range          = "*"
+    destination_port_range     = "9000"
+    source_address_prefix      = var.ssh_source_address
     destination_address_prefix = "*"
   }
 
