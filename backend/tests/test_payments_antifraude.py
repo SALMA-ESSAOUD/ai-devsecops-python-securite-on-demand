@@ -8,6 +8,7 @@ import hashlib
 import hmac
 import json
 import secrets
+import uuid
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -175,10 +176,8 @@ def test_echecs_anciens_ne_bloquent_plus(client_user):
 
 def test_echec_sans_commande_connue_non_attribue(client_user):
     """Un avis d'échec qui cite une commande inconnue n'est imputé à personne."""
-    commande = _commande(client_user)
-    commande_id = commande.id
-    commande.delete()
-    fantome = Commande(id=commande_id)
+    _commande(client_user)
+    fantome = Commande(id=uuid.uuid4())
     assert _webhook_echec(fantome).status_code == 200
     assert AuditLog.objects.get(action=ActionType.PAIEMENT_ECHEC).actor is None
 
