@@ -1,6 +1,6 @@
 # Politique de sécurité — SecOnDemand
 
-Projet académique (FST Marrakech, cycle ingénieur SIT 3). Aucune donnée bancaire réelle n'est traitée : les paiements utilisent le mode test de Stripe.
+Projet académique (FST Marrakech, cycle ingénieur SIT 3). Aucune donnée bancaire réelle n'est traitée : les paiements passent par une installation locale de Hyperswitch en mode test, avec des processeurs fictifs.
 
 ## Signaler une vulnérabilité
 

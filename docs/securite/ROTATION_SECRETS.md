@@ -10,8 +10,8 @@ Aucun secret n'est stocké dans le dépôt : chaque valeur est injectée par l'e
 |---|---|---|---|---|---|
 | Clé Django | `DJANGO_SECRET_KEY` | Signature des sessions, des jetons de réinitialisation et des JWT (HS256) | P1 | 6 mois | Toutes les sessions et tous les JWT sont invalidés : reconnexion obligatoire |
 | Clés maîtres des rapports | `RAPPORTS_CLES`, `RAPPORTS_CLE_ACTIVE` | Chiffrement AES-256-GCM des clés des rapports | P3 | 12 mois | Aucune interruption (clés versionnées, section 3) |
-| Clé secrète Stripe | `STRIPE_SECRET_KEY` | Création des paiements (mode test) | P2 | 12 mois | Paiements indisponibles le temps du redéploiement |
-| Secret des webhooks Stripe | `STRIPE_WEBHOOK_SECRET` | Vérification de la signature des webhooks | P2 | 12 mois | Webhooks refusés si l'ancien secret est retiré trop tôt |
+| Clé API Hyperswitch | `HYPERSWITCH_API_KEY` | Création, lecture et remboursement des paiements (mode test) | P2 | 12 mois | Paiements indisponibles le temps du redéploiement |
+| Clé de signature des webhooks Hyperswitch | `HYPERSWITCH_WEBHOOK_KEY` (Payment Response Hash Key) | Vérification HMAC-SHA512 des webhooks | P2 | 12 mois | Webhooks refusés (puis renvoyés par Hyperswitch) entre le changement dans Hyperswitch et le redéploiement |
 | Clé Groq | `GROQ_API_KEY` | Appels du chatbot | P4 | 6 mois | Chatbot indisponible le temps du redéploiement |
 | Base de données | `POSTGRES_PASSWORD` | Connexion du backend à PostgreSQL | P4 | 12 mois | Redémarrage du backend |
 | Grafana | `GRAFANA_ADMIN_PASSWORD` | Compte administrateur de Grafana | P4 | 6 mois | Aucun |
@@ -56,9 +56,11 @@ Garanties couvertes par `backend/tests/test_rotation_cles.py` : fichier inchang�
 
 Un secret poussé sur GitHub est **compromis**, même supprimé aussitôt : il reste dans l'historique, les forks et les caches. Supprimer le commit ne suffit pas, la seule réponse est la révocation.
 
-1. **Révoquer d'abord** (dans les 15 minutes, incident P1 de [INCIDENT_RESPONSE.md](INCIDENT_RESPONSE.md)) : générer un nouveau secret, le déployer, puis désactiver l'ancien chez le fournisseur (Stripe, Groq) ou dans la configuration.
-2. **Mesurer l'impact** : journaux d'audit, tableau de bord Stripe (mode test), consommation Groq, connexions à la base sur la période d'exposition.
+1. **Révoquer d'abord** (dans les 15 minutes, incident P1 de [INCIDENT_RESPONSE.md](INCIDENT_RESPONSE.md)) : générer un nouveau secret, le déployer, puis désactiver l'ancien chez le fournisseur (Hyperswitch, Groq) ou dans la configuration.
+2. **Mesurer l'impact** : journaux d'audit, Control Center de Hyperswitch (Operations → Payments, Refunds, Developers → Webhooks), consommation Groq, connexions à la base sur la période d'exposition.
 3. **Cas particuliers** :
+   - `HYPERSWITCH_API_KEY` : créer une nouvelle clé (Developers → API Keys), la déployer, puis supprimer l'ancienne ; vérifier dans Operations → Refunds qu'aucun remboursement inconnu n'a été fait.
+   - `HYPERSWITCH_WEBHOOK_KEY` : la changer dans le profil (`payment_response_hash_key`) puis redéployer ; les webhooks refusés entre-temps sont renvoyés par Hyperswitch. Même avec cette clé, un faux webhook ne suffit pas à livrer une commande (relecture du paiement par l'API).
    - `DJANGO_SECRET_KEY` : la rotation invalide tous les JWT et liens de réinitialisation en cours, ce qui est l'effet recherché après une fuite.
    - Clé maître de rapports : ajouter une nouvelle version, lancer la rotation (section 3), puis retirer la version compromise. Les fichiers chiffrés ne sont lisibles qu'avec la clé maître **et** l'accès à la base.
 4. **Nettoyer l'historique** seulement après la révocation, si l'équipe le décide (réécriture d'historique concertée, avec `git filter-repo`).

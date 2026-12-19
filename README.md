@@ -38,10 +38,10 @@ Le projet a deux objectifs indissociables :
 
 | Objectif | Description |
 |---|---|
-| **Application** | Développer une plateforme fonctionnelle avec panier, commande et paiement simulé via Stripe (mode test) |
+| **Application** | Développer une plateforme fonctionnelle avec panier, commande et paiement simulé via l'orchestrateur open source Hyperswitch (installation locale, processeurs fictifs) |
 | **Pipeline DevSecOps** | Concevoir et démontrer une pipeline CI/CD augmentée par l'IA qui met en œuvre les 11 pratiques Tier 1 (Prates & Pereira, 2025) et couvre les référentiels OWASP Top 10 : 2025, API Security Top 10, Mobile Top 10 et Top 10 for LLM Applications |
 
-> ⚠️ Aucune donnée bancaire réelle n'est traitée. Tous les paiements sont simulés avec les cartes de test Stripe.
+> ⚠️ Aucune donnée bancaire réelle n'est traitée. Tous les paiements sont simulés avec les cartes de test des processeurs fictifs de Hyperswitch ([procédure](docs/securite/PAIEMENT_HYPERSWITCH.md)).
 
 ---
 
@@ -65,7 +65,7 @@ graph TB
     end
 
     subgraph "Services tiers"
-        ST[💳 Stripe<br/>Mode test]
+        ST[💳 Hyperswitch<br/>Orchestrateur · mode test]
     end
 
     U1 -->|HTTPS| NX
@@ -73,8 +73,9 @@ graph TB
     NX -->|/api/*| BE
     NX -->|/* | FE
     BE <-->|TLS interne| DB
-    BE -->|HTTPS + clé secrète| ST
-    ST -->|Webhook signé| BE
+    BE -->|API + clé secrète| ST
+    U1 -->|Carte dans l'iframe du SDK| ST
+    ST -->|Webhook signé HMAC-SHA512| BE
 ```
 
 ### Modules métier
