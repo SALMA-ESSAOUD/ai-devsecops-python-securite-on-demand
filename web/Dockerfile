@@ -50,10 +50,11 @@ EXPOSE 8080
 
 # Santé de l'application (Checkov CKV_DOCKER_2) : la page d'accueil
 # doit répondre. wget est fourni par BusyBox dans l'image Alpine.
-# nginx écoute sur 8080 dans ce conteneur (web/nginx.conf, non root) :
-# le test vise donc 8080. Avec le port 80, le conteneur restait
+# nginx écoute sur 8080 en IPv4 dans ce conteneur (web/nginx.conf, non
+# root). "localhost" se résout d'abord en ::1 (IPv6), où rien n'écoute :
+# le test vise donc 127.0.0.1:8080. Avec localhost:80, le conteneur restait
 # "unhealthy" dans docker ps alors que le site répondait.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD wget -q -O /dev/null http://localhost:8080/ || exit 1
+    CMD wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1
 
 CMD ["nginx", "-g", "daemon off;"]
