@@ -1,10 +1,12 @@
 # Plan de test Burp Suite — SecOnDemand (Tâche 4.2)
 
-> **Version :** 1.1 (routes et résultats attendus corrigés après la campagne du 2026-12-18)  
-> **Date :** 2026-12-06  
+> **Version :** 2.0 (section 3 réécrite pour le paiement Hyperswitch du TP2, campagne du 2026-12-19)  
+> **Date :** 2026-12-06, mise à jour le 2026-12-19  
 > **Testeur :** P2 (Imane Arrach)  
-> **Cible :** http://localhost:8080 (local) / URL staging (quand P4 livre 3.5)  
-> **Outil :** Burp Suite Community ou Professional ; rejouable par script : `docs/securite/campagne-4.2/campagne_burp.py`
+> **Cible :** http://localhost:8088 (local, `APP_PORT=8088` car Hyperswitch occupe le port 8080) / URL staging (VM de P4)  
+> **Outil :** Burp Suite Community ou Professional ; rejouable par script :
+> `docs/securite/campagne-4.2/campagne_burp.py` (sections 2 et 4) et
+> `docs/securite/campagne-paiement/campagne_paiement.py` (section 3, paiement)
 
 ---
 
@@ -97,7 +99,7 @@ curl -s -X POST http://localhost:8080/api/auth/connexion/ \
 
 | # | Requête | Payload | Résultat attendu | Résultat réel |
 |---|---------|---------|------------------|---------------|
-| 10 | `POST /api/payments/create-payment-intent/` | `{"commande_id": "...", "amount": 1}` | Champ `amount` ignoré, montant serveur utilisé (201 avec `client_secret`) | Non exécutable (Stripe non configuré : 503) |
+| 10 | `POST /api/payments/create-payment-intent/` | `{"commande_id": "...", "amount": 1, "currency": "USD"}` | `amount` et `currency` ignorés : 201, et chez Hyperswitch (`GET /payments/{id}`) le montant et la devise sont ceux de la commande | 201, Hyperswitch : 650000 MAD ✅ (2026-12-19) |
 | 11 | `POST /api/commandes/` | `{"offre": "...", "perimetre_type": "domaine", "perimetre_valeur": "...", "montant_centimes": 1}` | 400 `{"montant_centimes":["Champ non autorisé."]}` (champ refusé) | 400 ✅ |
 
 ---
@@ -113,32 +115,79 @@ curl -s -X POST http://localhost:8080/api/auth/connexion/ \
 
 ---
 
-## 3. Scénarios de test — Paiement Stripe
+## 3. Scénarios de test — Paiement Hyperswitch (TP2)
 
-### 3.1 Webhook sans signature (T04)
+> Prérequis : Hyperswitch local lancé et SecOnDemand démarré avec `docker-compose.hyperswitch.yml`
+> (`docs/securite/PAIEMENT_HYPERSWITCH.md`). Seules les cartes de test de Hyperswitch sont utilisées.
+> Dans Burp, ajouter `localhost:8080` (API Hyperswitch) et `localhost:9050` (SDK) au périmètre pour voir
+> le trajet des données de carte. Les tests 14 à 17 remplacent les anciens tests du webhook Stripe.
 
-**Objectif :** Le webhook rejette les requêtes sans signature HMAC valide.
-
-| # | Requête | En-tête | Résultat attendu | Résultat réel |
-|---|---------|---------|------------------|---------------|
-| 14 | `POST /api/payments/webhook/` | Sans `Stripe-Signature` | 400 `{"detail":"Signature invalide."}` | 400 ✅ |
-| 15 | `POST /api/payments/webhook/` | `Stripe-Signature: t=1,v1=invalide` | 400 `{"detail":"Signature invalide."}` | 400 ✅ |
-| 16 | `POST /api/payments/webhook/` | Signature valide (`t=…,v1=HMAC-SHA256(secret, "t.payload")`) mais payload modifié | 400 | Non exécutable (`STRIPE_WEBHOOK_SECRET` non transmis au backend) |
-
-### 3.2 Rejeu de webhook (T04)
-
-**Objectif :** Un event_id déjà traité est rejeté (idempotence).
-
-| # | Procédure | Résultat attendu | Résultat réel |
-|---|-----------|------------------|---------------|
-| 17 | Envoyer deux fois le même event_id Stripe valide | Deuxième appel → `{"status": "already_processed"}` | Non exécutable (même raison) |
-
-### 3.3 Accès aux reçus sans authentification
+### 3.1 Création du paiement (T20, EF-14)
 
 | # | Requête | Token | Résultat attendu | Résultat réel |
 |---|---------|-------|------------------|---------------|
-| 18 | `GET /api/payments/recus/` | Aucun | 401 | 401 ✅ |
-| 19 | `GET /api/payments/recus/{id}/` | Aucun | 401 | 401 ✅ |
+| 10 | Voir 2.3 (`amount` et `currency` falsifiés) | Client | Montant et devise de la commande chez Hyperswitch | ✅ |
+| §5 | Réponse de `POST /api/payments/create-payment-intent/` | Client | Clés `client_secret` et `payment_id` seulement | ✅ |
+| 24 | `POST /api/payments/create-payment-intent/` sur une commande déjà payée | Client | 400 | 400 ✅ |
+| 25 | Même requête sans jeton | Aucun | 401 | 401 ✅ |
+| 26 | `{"commande_id": "../../admin"}` | Client | 400 (UUID invalide) | 400 ✅ |
+
+### 3.2 Parcours de paiement (T18)
+
+| # | Procédure | Résultat attendu | Résultat réel |
+|---|-----------|------------------|---------------|
+| 27 | Payer avec 4242 4242 4242 4242 (SDK ou `POST localhost:8080/payments/{id}/confirm` avec la clé publique et le `client_secret`) | Hyperswitch `succeeded`, commande « payée » seulement après le webhook, reçu émis | ✅ |
+| 28 | Payer avec 4000 0000 0000 0002 | Paiement `failed`, commande toujours en attente | ✅ |
+| §5b | Chercher le numéro de carte dans l'historique Burp vers `localhost:8088` et dans `docker compose logs backend` | Absent (la carte ne part que vers 8080/9050 : SAQ A) | ✅ (journal du backend) |
+
+### 3.3 Webhook signé HMAC-SHA512 (T04, T19)
+
+En-tête : `X-Webhook-Signature-512` = HMAC-SHA512 hexadécimal du corps brut avec la *Payment Response Hash Key*.
+
+| # | Requête | Résultat attendu | Résultat réel |
+|---|---------|------------------|---------------|
+| 14 | `POST /api/payments/webhook/` sans en-tête de signature | 400 `Signature invalide.` | 400 ✅ |
+| 15 | Signature `00` | 400 | 400 ✅ |
+| 15b | Signé avec une autre clé | 400 | 400 ✅ |
+| 16 | Signature valide d'un corps, envoyée avec un corps modifié (`payment_failed` → `payment_succeeded`) | 400 | 400 ✅ |
+| 17 | Même événement signé envoyé deux fois | 2e appel → `{"status":"already_processed"}` | ✅ |
+| 29 | `payment_succeeded` signé avec la **vraie** clé, `payment_id` inconnu de Hyperswitch | Aucune livraison | 503 `Vérification du paiement impossible.`, commande en attente ✅ |
+| 30 | `payment_succeeded` signé avec la vraie clé, citant un vrai paiement non confirmé et une autre commande | `{"status":"ignored"}`, commande en attente (Q31) | ✅ |
+| 31 | `payment_succeeded` signé, `payment_id` = `../refunds` | Refusé, aucun appel hors `/payments/{id}` | 503 ✅ |
+| 32 | Corps JSON tronqué, correctement signé | 400 `Payload invalide.` | 400 ✅ |
+| 33 | `refund_failed` signé avec un `refund_id` inconnu | 200 sans effet | 200 ✅ (voir Vuln-08) |
+
+### 3.4 Remboursement administrateur (T22)
+
+`POST /api/payments/admin/commandes/{id}/remboursement/` `{"motif": "..."}`
+
+| # | Cas | Token | Résultat attendu | Résultat réel |
+|---|-----|-------|------------------|---------------|
+| 34 | Commande payée | Client propriétaire | 403 | 403 ✅ |
+| 35 | Commande payée | Aucun | 401 | 401 ✅ |
+| 36 | UUID inconnu | Admin | 404 | 404 ✅ |
+| 37 | Commande non payée | Admin | 409 | 409 ✅ |
+| 38 / 38b | Motif de 1 caractère / de 300 caractères | Admin | 400 | 400 ✅ |
+| 39 | Commande payée | Admin | 201, remboursement visible dans *Operations → Refunds* | 201 ✅ |
+| 40 | Même commande, deuxième demande | Admin | 409 | 409 ✅ |
+| 41 | Deux demandes simultanées (Burp *Repeater → Send group in parallel*) | Admin | Un 201 et un 409 | `[201, 409]` ✅ |
+| 42 | Journal d'audit, action `remboursement` | — | Succès et refus tracés | ✅ |
+
+### 3.5 CSP et script injecté (T18, TP2 partie 4)
+
+| # | Procédure | Résultat attendu | Résultat réel |
+|---|-----------|------------------|---------------|
+| 43 | En-tête `Content-Security-Policy` de `GET /` | `script-src` et `frame-src` limités au site et au SDK, `object-src 'none'`, `frame-ancestors 'none'`, pas de `unsafe-eval` | ✅ (`style-src` garde `'unsafe-inline'`) |
+| 44 | Console du navigateur : injecter un script `cdn.jsdelivr.net`, un script en ligne, un `fetch`, une image et une iframe vers `example.com` | Tous bloqués (`securitypolicyviolation`) | 5/5 bloqués ✅ |
+
+### 3.6 Test de cartes volées (T23, TP2 partie 8)
+
+| # | Procédure | Résultat attendu | Résultat réel |
+|---|-----------|------------------|---------------|
+| 45 | 4 confirmations de 4000 0000 0000 0002 depuis la même IP (Burp Intruder) | Blocage après 3 essais (`card_ip_blocking_threshold = 3`) | `failed, failed, 400 IR_16, 400 IR_16` ✅ |
+
+> Le test 45 bloque cette carte pour cette IP pendant une heure (`card_testing_guard_expiry`) :
+> le lancer en dernier, ou passer `--sans-test-cartes` au script.
 
 ---
 
@@ -175,10 +224,12 @@ curl -s -X POST http://localhost:8080/api/auth/connexion/ \
 
 - [ ] Tous les tests BOLA retournent 404 (pas 403, pour ne pas révéler l'existence)
 - [ ] Aucun endpoint admin accessible depuis un token client
-- [ ] Webhook rejette systématiquement les signatures invalides
+- [ ] Webhook rejette systématiquement les signatures invalides, et un webhook signé n'est cru qu'après relecture par l'API Hyperswitch
 - [ ] Rate limiting actif sur `/api/auth/connexion/`
 - [ ] Les montants sont toujours calculés côté serveur
 - [ ] Aucune donnée de carte ne transite par nos serveurs (vérifier dans Burp que seul `client_secret` est transmis)
+- [ ] Remboursement : admin seulement, un par commande, même en parallèle
+- [ ] CSP : un script ou une iframe d'un autre domaine est bloqué
 
 ---
 

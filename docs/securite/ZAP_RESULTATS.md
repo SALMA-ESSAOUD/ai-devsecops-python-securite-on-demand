@@ -1,23 +1,58 @@
 # Résultats DAST — SecOnDemand ZAP
 
-## Scan baseline (date)
+Propriétaire : P2 (Imane Arrach), avec `dast.yml`.
 
-<!-- Remplir après exécution du job zap-baseline -->
-- Date :
-- Résultat :
-- Rapport artifact : zap-baseline-report
+## Scans locaux du 2026-12-19 (après le paiement Hyperswitch)
 
-## Scan authentifié (date)
+- **Cible :** stack locale `http://localhost:8088` (`docker compose` + `docker-compose.hyperswitch.yml`), commit `16fb0d2` (`main`, PR 86 à 90 fusionnées)
+- **Outil :** ZAP 2.17.1 (`ghcr.io/zaproxy/zaproxy:stable`), règles `.github/zap/rules.tsv`, alpha incluses (`-a`), comme `dast.yml`
+- **Rejouer :** `bash docs/securite/zap-local/zap_local.sh` (baseline, puis scan d'API actif authentifié par JWT à partir de `/api/schema/`)
+- **Alertes brutes :** `docs/securite/zap-local/alertes-2026-12-19.json` (les rapports HTML complets restent en local : 800 Ko)
 
-<!-- Remplir après exécution du job zap-authenticated -->
-- Date :
-- Résultat :
-- Rapport artifact : zap-authenticated-report
+| Scan | Périmètre | FAIL | WARN | PASS |
+|---|---|:-:|:-:|:-:|
+| Baseline (passif, spider 3 min) | Site (SPA) et requêtes découvertes | 0 | 8 | 62 |
+| API actif authentifié (15 min max) | 87 URL du schéma OpenAPI, jeton d'un client neuf | 0 | 7 | 118 |
 
-## Findings critiques
+Aucune injection SQL, commande, XSS, traversée de chemin, SSTI ou XXE confirmée ; aucune trace d'erreur exposée
+(règle 90022 en PASS). Sur les routes du paiement (`/api/payments/…`), seules les alertes génériques ci-dessous apparaissent.
 
-<!-- Lister les alertes de risque HIGH et MEDIUM -->
+## Findings HIGH et MEDIUM
+
+| # | Alerte ZAP | Risque ZAP | Où | Analyse | Verdict |
+|---|---|---|---|---|---|
+| Z-1 | SQL Injection [40018] | High (confiance Medium) | `POST /api/commandes/`, paramètres `offre` et `perimetre_valeur` | Rejoué à la main : `John Doe' AND '1'='1' --` et `'1'='2'` donnent la même réponse 400 (« n'est pas un UUID valide » / « Nom de domaine invalide »). Les réponses diffèrent seulement parce qu'elles recopient la valeur envoyée. Validation par le serializer et ORM Django paramétré. | **Faux positif** |
+| Z-2 | CSP: style-src unsafe-inline [10055] | Medium | Pages du site | Déjà relevé au test Burp 43 : `'unsafe-inline'` est demandé par le SDK Hyperswitch. Les scripts restent limités au site et au SDK (`script-src`), et un script injecté est bloqué (test 44). | Accepté (risque résiduel documenté) |
+| Z-3 | Content Security Policy Header Not Set [10038] | Medium | Réponses JSON de `/api/…` | La CSP n'est posée que sur `location /` (pages). Une réponse JSON n'exécute pas de script, mais une CSP minimale sur `/api/` est une défense en profondeur peu coûteuse. | À corriger (Faible) |
+
+## Findings LOW
+
+| # | Alerte ZAP | Où | Recommandation | Propriétaire |
+|---|---|---|---|---|
+| Z-4 | Erreur serveur 500 [100000], 69 cas | Toute route en `POST` **sans barre finale** (ex. `POST /api/payments/webhook`) | Django lève `RuntimeError` (`APPEND_SLASH` ne peut pas rediriger un POST) : 500 sans trace exposée, mais bruit dans la supervision et alertes 5xx faciles à déclencher. Renvoyer 404 (`APPEND_SLASH = False` en production, ou réécriture nginx). | P4 (settings) |
+| Z-5 | Server Leaks Version Information [10036] | Toutes les réponses (`Server: nginx/1.31.10`) | `server_tokens off;` dans `infra/nginx/nginx.conf.template` | P4 |
+| Z-6 | Permissions Policy Header Not Set [10063] | Site et API | `add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(self)" always;` (vérifier le SDK) | P4 |
+| Z-7 | Cross-Origin-Embedder/Opener/Resource-Policy [90004] | Site et API | `Cross-Origin-Opener-Policy: same-origin` sans risque ; COEP à tester avec l'iframe du SDK avant de l'activer | P4 |
+| Z-8 | Unexpected Content-Type [100001] | Chemins inexistants (`/.env`, `/.htaccess`…) servis par la SPA en `text/html` | Comportement normal d'une SPA (repli sur `index.html`) | — (accepté) |
+
+Informationnelles (sans action) : Authentication Request Identified, Modern Web Application, Non-Storable / Storable
+Content, Sec-Fetch-* manquants (en-têtes envoyés par le navigateur, pas par le serveur), Base64 Disclosure sur
+`/api/auth/mfa/activer/` (secret TOTP renvoyé volontairement pour l'enrôlement, après authentification), User Agent Fuzzer.
 
 ## Actions correctives
 
-<!-- Pour chaque finding critique, décrire l'action corrective et son statut -->
+| # | Action | Responsable | Statut |
+|---|---|---|---|
+| Z-1 | Aucune (faux positif) ; à marquer `IGNORE` pour `/api/commandes/` si l'alerte revient en CI | P2 | Analysé |
+| Z-2 | Garder `'unsafe-inline'` dans `style-src` tant que le SDK l'exige ; revoir à chaque mise à jour du SDK | P2 | Accepté |
+| Z-3, Z-5, Z-6, Z-7 | En-têtes nginx (CSP minimale sur `/api/`, `server_tokens off`, `Permissions-Policy`, `COOP`) : PR à faire relire par P4 | P4 (proposé par P2) | Ouvert |
+| Z-4 | 404 au lieu de 500 pour un POST sans barre finale | P4 | Ouvert |
+
+## Scan sur le staging (job `dast.yml`)
+
+Le scan baseline et le scan authentifié de `dast.yml` visent la VM de staging de P4 (Salma Essaoud). Le scan
+authentifié est actif (milliers de requêtes, comptes créés) : à lancer seulement après accord de P4, VM allumée.
+
+- Date :
+- Résultat :
+- Rapports (artifacts) : `zap-baseline-report`, `zap-authenticated-report`
