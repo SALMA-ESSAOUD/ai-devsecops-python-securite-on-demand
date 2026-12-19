@@ -41,11 +41,15 @@ server {
         add_header X-Frame-Options "DENY" always;
         add_header Referrer-Policy "strict-origin-when-cross-origin" always;
         # CSP de la page de paiement (TP2, partie 4) : seul le SDK Hyperswitch
-        # local (9050) peut charger des scripts et des iframes ; les appels
-        # réseau ne vont qu'à notre API et à l'API Hyperswitch (8080). Un
-        # script injecté depuis un autre domaine est bloqué, et il ne peut pas
-        # envoyer ce qu'il a lu (connect-src, img-src).
-        add_header Content-Security-Policy "default-src 'self'; script-src 'self' http://localhost:9050; frame-src http://localhost:9050; connect-src 'self' http://localhost:8080 http://localhost:9050; img-src 'self' data: http://localhost:9050; style-src 'self' 'unsafe-inline' http://localhost:9050; font-src 'self' data: http://localhost:9050; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+        # peut charger des scripts et des iframes ; les appels réseau ne vont
+        # qu'à notre API et à l'API Hyperswitch. Un script injecté depuis un
+        # autre domaine est bloqué, et il ne peut pas envoyer ce qu'il a lu
+        # (connect-src, img-src).
+        # Les deux adresses viennent des variables HYPERSWITCH_SDK_URL et
+        # HYPERSWITCH_API_URL (docker-compose.yml), remplacées au démarrage
+        # par l'image nginx (/etc/nginx/templates) : localhost en local, IP
+        # de la VM en staging.
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self' ${HYPERSWITCH_SDK_URL}; frame-src ${HYPERSWITCH_SDK_URL}; connect-src 'self' ${HYPERSWITCH_API_URL} ${HYPERSWITCH_SDK_URL}; img-src 'self' data: ${HYPERSWITCH_SDK_URL}; style-src 'self' 'unsafe-inline' ${HYPERSWITCH_SDK_URL}; font-src 'self' data: ${HYPERSWITCH_SDK_URL}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
 
         proxy_pass         $amont_web;
         proxy_set_header   Host              $host;

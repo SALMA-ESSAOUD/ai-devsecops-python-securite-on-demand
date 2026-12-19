@@ -88,7 +88,14 @@ jobs:
           git pull origin main
           # Le .env de staging est déjà sur la VM (créé une fois à la main,
           # jamais committé). On ne l'écrase pas.
-          docker compose up -d --build
+          # Paiement : si Hyperswitch tourne sur la VM (réseau Docker
+          # hyperswitch_router_net), le backend le rejoint (TP2, voir
+          # docs/securite/PAIEMENT_HYPERSWITCH.md, section 6).
+          if docker network inspect hyperswitch_router_net > /dev/null 2>&1; then
+            docker compose -f docker-compose.yml -f docker-compose.hyperswitch.yml up -d --build
+          else
+            docker compose up -d --build
+          fi
           # Attendre que le site réponde (nginx -> backend /api/health/).
           for i in $(seq 1 24); do
             if curl -fsS http://localhost:8080/api/health/ > /dev/null 2>&1; then
