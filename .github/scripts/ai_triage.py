@@ -155,7 +155,13 @@ def appeler_groq(cle: str, message: str, timeout: int = 60) -> str:
     requete = urllib.request.Request(  # nosec B310 (URL fixe en https)
         GROQ_API_URL,
         data=corps,
-        headers={"Authorization": f"Bearer {cle}", "Content-Type": "application/json"},
+        headers={
+            "Authorization": f"Bearer {cle}",
+            "Content-Type": "application/json",
+            # L'agent par défaut « Python-urllib » est refusé par le pare-feu
+            # de l'API (HTTP 403) : on s'identifie explicitement.
+            "User-Agent": "secondemand-ai-triage/1.0",
+        },
         method="POST",
     )
     with urllib.request.urlopen(requete, timeout=timeout) as reponse:  # nosec B310
@@ -188,6 +194,12 @@ def tableau_compteurs(alertes: list[dict]) -> str:
     )
 
 
+def _raison(exc: Exception) -> str:
+    """Nom de l'erreur et code HTTP éventuel, jamais le corps de la réponse."""
+    code = getattr(exc, "code", None)
+    return f"{type(exc).__name__} {code}" if code else type(exc).__name__
+
+
 def synthese(outil: str, alertes: list[dict], cle: str, appel=appeler_groq) -> str:
     titre = f"## Tri des alertes {outil} par IA"
     if not alertes:
@@ -217,7 +229,7 @@ def synthese(outil: str, alertes: list[dict], cle: str, appel=appeler_groq) -> s
             OSError,
         ) as exc:
             avis = (
-                f"_Tri par IA indisponible ({type(exc).__name__}) : "
+                f"_Tri par IA indisponible ({_raison(exc)}) : "
                 "se référer au rapport complet._"
             )
         if not avis:
