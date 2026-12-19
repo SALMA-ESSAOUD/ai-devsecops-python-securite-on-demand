@@ -18,6 +18,7 @@ from rest_framework.generics import ListAPIView, RetrieveAPIView
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
 from apps.audit.models import ActionType, Result
@@ -140,6 +141,20 @@ def _lire_evenement(payload: bytes) -> dict | None:
     return evenement
 
 
+class WebhookThrottle(AnonRateThrottle):
+    """Limite propre au webhook, par adresse IP (T13).
+
+    Les limites globales (100 requêtes anonymes par jour) auraient bloqué les
+    vrais webhooks de Hyperswitch, qui arrivent tous de la même adresse, dès
+    une centaine de paiements dans la journée : les commandes seraient restées
+    « en attente » alors que le client avait payé. Cette limite reste très
+    au-dessus d'un trafic normal, mais coupe un flood de faux webhooks.
+    """
+
+    scope = "paiement_webhook"
+    rate = "300/minute"
+
+
 class HyperswitchWebhookView(APIView):
     """Reçoit les webhooks de Hyperswitch (TP2, partie 5).
 
@@ -152,6 +167,7 @@ class HyperswitchWebhookView(APIView):
 
     permission_classes: ClassVar[list] = [AllowAny]
     authentication_classes: ClassVar[list] = []
+    throttle_classes: ClassVar[list] = [WebhookThrottle]
 
     def post(self, request):
         payload = request.body
