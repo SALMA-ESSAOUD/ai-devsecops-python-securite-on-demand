@@ -2,6 +2,11 @@ server {
     listen 80;
     server_name _;
 
+    # Ne pas afficher la version de nginx (en-tête Server et pages
+    # d'erreur) : avertissement ZAP « Server Leaks Version Information ».
+    # Il restera « Server: nginx », sans numéro de version.
+    server_tokens off;
+
     # Taille maximale du corps des requêtes : 10 Mio, comme la limite
     # RAPPORT_TAILLE_MAX du backend pour le dépôt des rapports (EF-10).
     # Sans cela, nginx refuse les PDF de 10 Mio avec une erreur 413.
@@ -14,16 +19,59 @@ server {
     set $amont_backend http://backend:8000;
     set $amont_web     http://web:8080;
 
-    # ── En-têtes de sécurité de base ─────────────────────────────────────────
+    # ── En-têtes de sécurité ─────────────────────────────────────────────────
+    # ATTENTION nginx : dès qu'une location contient un add_header, elle
+    # perd TOUS les add_header du serveur. Le bloc complet est donc répété
+    # dans chaque location ci-dessous ; ne pas en retirer un seul.
+    #
     # Empêche les navigateurs de deviner le Content-Type (sniffing MIME).
     add_header X-Content-Type-Options "nosniff" always;
     # Interdit l’affichage dans une iframe (protection clickjacking).
     add_header X-Frame-Options "DENY" always;
     # Limite les informations envoyées dans le Referer aux cross-origins.
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    # Désactive les API du navigateur dont l'application n'a pas besoin.
+    # payment reste autorisé pour nous et pour l'iframe du SDK Hyperswitch
+    # (Payment Request API éventuelle du SDK).
+    add_header Permissions-Policy "accelerometer=(), autoplay=(), camera=(), encrypted-media=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(self \"${HYPERSWITCH_SDK_URL}\"), picture-in-picture=(), usb=()" always;
+    # Isole notre fenêtre des fenêtres cross-origin, tout en laissant les
+    # popups que NOUS ouvrons nous parler : nécessaire si le 3-D Secure
+    # du SDK Hyperswitch ouvre une popup (same-origin strict la couperait).
+    add_header Cross-Origin-Opener-Policy "same-origin-allow-popups" always;
+    # COEP volontairement en unsafe-none : require-corp (ou credentialless)
+    # bloquerait l'iframe cross-origin du SDK Hyperswitch, qui n'envoie pas
+    # d'en-tête Cross-Origin-Resource-Policy. À durcir le jour où le SDK
+    # sera servi depuis notre propre origine. L'alerte ZAP « COEP absent »
+    # devient un choix documenté, pas un oubli.
+    add_header Cross-Origin-Embedder-Policy "unsafe-none" always;
+    # Nos réponses ne doivent être chargées que par notre propre origine.
+    # Sans effet sur le webhook Hyperswitch (appel serveur à serveur, les
+    # en-têtes navigateur y sont ignorés) ni sur l'iframe du SDK (chargée
+    # depuis l'origine du SDK, pas depuis la nôtre).
+    add_header Cross-Origin-Resource-Policy "same-origin" always;
 
     # ── API Django : proxy vers le service backend ───────────────────────────
     location /api/ {
+        # Bloc d'en-têtes répété (voir l'avertissement ci-dessus).
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Permissions-Policy "accelerometer=(), autoplay=(), camera=(), encrypted-media=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(self \"${HYPERSWITCH_SDK_URL}\"), picture-in-picture=(), usb=()" always;
+        add_header Cross-Origin-Opener-Policy "same-origin-allow-popups" always;
+        add_header Cross-Origin-Embedder-Policy "unsafe-none" always;
+        add_header Cross-Origin-Resource-Policy "same-origin" always;
+        # CSP d'API JSON (avertissement ZAP « CSP absente sur /api/ ») :
+        # une réponse d'API n'a jamais à charger de script, de style ou
+        # d'image, ni à être affichée dans une page. Si un navigateur
+        # ouvre quand même l'URL, tout est bloqué.
+        # Le téléchargement de rapport envoie déjà sa propre CSP
+        # « default-src 'none'; sandbox » (backend/apps/rapports) : les
+        # deux en-têtes coexistent et le navigateur applique l'intersection,
+        # donc la plus stricte gagne. Aucun assouplissement.
+        # Sans effet sur /api/health/ et sur le webhook : ce sont des
+        # appels serveur à serveur, la CSP ne concerne que les navigateurs.
+        add_header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" always;
+
         proxy_pass         $amont_backend;
         proxy_set_header   Host              $host;
         proxy_set_header   X-Real-IP         $remote_addr;
@@ -33,13 +81,15 @@ server {
     }
 
     # ── Front-end React : proxy vers le service web ──────────────────────────
-    # La CSP n'est envoyée que pour les pages : l'API garde ses propres
-    # en-têtes (ex. CSP « sandbox » des rapports). Un add_header dans une
-    # location remplace ceux du serveur : les en-têtes de base sont répétés.
     location / {
+        # Bloc d'en-têtes répété (voir l'avertissement ci-dessus).
         add_header X-Content-Type-Options "nosniff" always;
         add_header X-Frame-Options "DENY" always;
         add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Permissions-Policy "accelerometer=(), autoplay=(), camera=(), encrypted-media=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(self \"${HYPERSWITCH_SDK_URL}\"), picture-in-picture=(), usb=()" always;
+        add_header Cross-Origin-Opener-Policy "same-origin-allow-popups" always;
+        add_header Cross-Origin-Embedder-Policy "unsafe-none" always;
+        add_header Cross-Origin-Resource-Policy "same-origin" always;
         # CSP de la page de paiement (TP2, partie 4) : seul le SDK Hyperswitch
         # peut charger des scripts et des iframes ; les appels réseau ne vont
         # qu'à notre API et à l'API Hyperswitch. Un script injecté depuis un
@@ -49,7 +99,15 @@ server {
         # HYPERSWITCH_API_URL (docker-compose.yml), remplacées au démarrage
         # par l'image nginx (/etc/nginx/templates) : localhost en local, IP
         # de la VM en staging.
-        add_header Content-Security-Policy "default-src 'self'; script-src 'self' ${HYPERSWITCH_SDK_URL}; frame-src ${HYPERSWITCH_SDK_URL}; connect-src 'self' ${HYPERSWITCH_API_URL} ${HYPERSWITCH_SDK_URL}; img-src 'self' data: ${HYPERSWITCH_SDK_URL}; style-src 'self' 'unsafe-inline' ${HYPERSWITCH_SDK_URL}; font-src 'self' data: ${HYPERSWITCH_SDK_URL}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+        # style-src ne contient plus 'unsafe-inline' (avertissement ZAP) :
+        # les balises <style> injectées sont bloquées. En revanche
+        # style-src-attr garde 'unsafe-inline', car le front React utilise
+        # des attributs style={...} partout (PaiementPage, RemboursementAdmin…)
+        # et le SDK pose aussi des styles inline sur son conteneur : sans
+        # cela, la page de paiement perdrait sa mise en forme. Le risque
+        # résiduel est faible (un attribut style ne peut pas exécuter de
+        # script) et il disparaîtra si le front passe à des classes CSS.
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self' ${HYPERSWITCH_SDK_URL}; frame-src ${HYPERSWITCH_SDK_URL}; connect-src 'self' ${HYPERSWITCH_API_URL} ${HYPERSWITCH_SDK_URL}; img-src 'self' data: ${HYPERSWITCH_SDK_URL}; style-src 'self' ${HYPERSWITCH_SDK_URL}; style-src-attr 'unsafe-inline'; font-src 'self' data: ${HYPERSWITCH_SDK_URL}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
 
         proxy_pass         $amont_web;
         proxy_set_header   Host              $host;
