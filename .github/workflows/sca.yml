@@ -69,6 +69,15 @@ jobs:
           name: pip-audit-report
           path: pip-audit-report.json
 
+      # Avis IA non bloquant : explication et priorité de chaque vulnérabilité
+      # dans le résumé du job. La porte bloquante reste l'étape suivante.
+      - name: Tri des vulnérabilités par l'IA
+        if: always() && hashFiles('pip-audit-report.json') != ''
+        continue-on-error: true
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: python .github/scripts/ai_triage.py pip-audit pip-audit-report.json
+
       # Porte bloquante : toute vulnérabilité connue non acceptée fait
       # échouer la PR. La sortie liste le paquet, la CVE et la version
       # corrigée.
