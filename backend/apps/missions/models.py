@@ -12,7 +12,7 @@ Contrat d'interface partagé (P3, livré en début de projet) :
 - les champs contractuels (client, offre, montant, devise, périmètre) sont
   **immuables** après création : ``save()`` refuse toute modification ;
 - l'``etat`` ne change **jamais** par ``save()`` ni par un serializer
-  (T05) : uniquement via ``marquer_payee()`` (webhook Stripe signé, P2) ou
+  (T05) : uniquement via ``marquer_payee()`` (webhook Hyperswitch signé, P2) ou
   ``changer_etat()`` (administrateur, EF-09), qui appliquent une machine
   à états stricte ;
 - chaque transition est un UPDATE conditionnel (« compare-and-swap ») sur
@@ -170,7 +170,7 @@ def normaliser_perimetre(perimetre_type: str, perimetre_valeur: str) -> str:
 
 # Quota anti-abus (API6, risque R3) : nombre maximal de commandes non payées
 # simultanées par client. Empêche le remplissage massif de la base et la
-# création en rafale de PaymentIntent Stripe.
+# création en rafale de paiements chez Hyperswitch.
 MAX_COMMANDES_EN_ATTENTE = 5
 
 
@@ -382,7 +382,7 @@ class Commande(models.Model):
             setattr(self, champ, valeur)
 
     def marquer_payee(self, *, request=None) -> None:
-        """À appeler **uniquement** par le traitement d'un webhook Stripe dont
+        """À appeler **uniquement** par le traitement d'un webhook Hyperswitch dont
         la signature a été vérifiée et l'événement dédupliqué (EF-15, EF-16)."""
         depuis, vers = TRANSITION_PAIEMENT
         self._appliquer_transition(depuis, vers)

@@ -157,7 +157,7 @@ def test_administration_catalogue_refusee_aux_non_admins(client_a, offre, acteur
     )
     assert rep.status_code in attendu
     offre.refresh_from_db()
-    assert offre.prix_centimes == 250_000
+    assert offre.prix_centimes == 2_700_000
 
 
 def test_admin_desactive_une_offre_sans_la_supprimer(admin, offre):
