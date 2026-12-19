@@ -1,5 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import ChatWidget from "./components/ChatWidget";
+import { getAccessToken } from "./api";
+import { useRoleConnecte } from "./missions/ui";
 import Connexion from "./pages/Connexion";
 import Dashboard from "./pages/Dashboard";
 import Inscription from "./pages/Inscription";
@@ -17,11 +19,20 @@ import PaiementPage from "./payments/PaiementPage";
 import MesRecus from "./payments/MesRecus";
 import DetailRecu from "./payments/DetailRecu";
 
+// Page d'accueil : envoie chacun vers son espace (visiteur, client ou admin).
+function Accueil() {
+  const connecte = getAccessToken() !== null;
+  const role = useRoleConnecte();
+  if (!connecte) return <Navigate to="/connexion" replace />;
+  if (!role) return null;
+  return <Navigate to={role === "admin" ? "/admin/missions" : "/catalogue"} replace />;
+}
+
 export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Navigate to="/connexion" replace />} />
+        <Route path="/" element={<Accueil />} />
         <Route path="/inscription" element={<Inscription />} />
         <Route path="/connexion" element={<Connexion />} />
         <Route path="/profil" element={<Profil />} />

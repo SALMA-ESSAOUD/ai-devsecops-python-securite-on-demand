@@ -5,7 +5,7 @@
  */
 
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import { apiMoi, clearTokens, getAccessToken } from "../api";
 import type { Etat, TypePerimetre } from "./api";
 
@@ -130,11 +130,16 @@ export function Frise({
 
 // ── Mise en page ─────────────────────────────────────────────────────────────
 
+export type Role = "client" | "admin";
+
+
 // Liens de navigation selon l'espace (confort ; l'API contrôle l'accès).
-const LIENS: Record<"client" | "admin" | "visiteur", { to: string; libelle: string }[]> = {
+// Le même menu sur toutes les pages de l'application, quel que soit le module.
+const LIENS: Record<Role | "visiteur", { to: string; libelle: string }[]> = {
   client: [
     { to: "/catalogue", libelle: "Catalogue" },
     { to: "/missions", libelle: "Mes missions" },
+    { to: "/recus", libelle: "Mes reçus" },
     { to: "/profil", libelle: "Profil" },
   ],
   admin: [
@@ -145,31 +150,64 @@ const LIENS: Record<"client" | "admin" | "visiteur", { to: string; libelle: stri
   visiteur: [
     { to: "/catalogue", libelle: "Catalogue" },
     { to: "/connexion", libelle: "Connexion" },
+    { to: "/inscription", libelle: "Créer un compte" },
   ],
 };
 
+// Rôle de l'utilisateur connecté pour choisir le menu. Mis en cache par jeton
+// d'accès : un changement de compte (nouveau jeton) relance la lecture.
+let roleEnCache: { jeton: string; role: Role } | null = null;
+
+export function useRoleConnecte(): Role | null {
+  const jeton = getAccessToken();
+  const [role, setRole] = useState<Role | null>(
+    roleEnCache && roleEnCache.jeton === jeton ? roleEnCache.role : null
+  );
+  useEffect(() => {
+    if (!jeton || (roleEnCache && roleEnCache.jeton === jeton)) return;
+    let actif = true;
+    apiMoi()
+      .then((res) => (res.ok ? (res.json() as Promise<{ role: Role }>) : null))
+      .then((moi) => {
+        if (!moi || !actif) return;
+        roleEnCache = { jeton, role: moi.role };
+        setRole(moi.role);
+      })
+      .catch(() => undefined);
+    return () => {
+      actif = false;
+    };
+  }, [jeton]);
+  return jeton ? role : null;
+}
+
 export function Page({
   titre,
-  espace = "client",
+  espace,
   children,
 }: {
   titre: string;
-  espace?: "client" | "admin";
+  espace?: Role;
   children: ReactNode;
 }) {
   useEffect(() => {
     document.title = `${titre} — SecOnDemand`;
   }, [titre]);
-  const liens = LIENS[getAccessToken() ? espace : "visiteur"];
+  const roleConnecte = useRoleConnecte();
+  // Sans jeton : menu visiteur. Avec jeton : menu du rôle réel (ou de l'espace
+  // demandé par la page tant que le rôle n'est pas encore connu).
+  const cle = getAccessToken() ? (roleConnecte ?? espace ?? "client") : "visiteur";
+  const liens = LIENS[cle];
   return (
     <main style={styles.page}>
       <div style={styles.conteneur}>
         <nav style={styles.nav} aria-label="Navigation principale">
-          <span style={styles.marque}>SecOnDemand</span>
+          <Link to="/" style={styles.marque}>SecOnDemand</Link>
           {liens.map((l) => (
             <NavLink
               key={l.to}
               to={l.to}
+              end={l.to === "/missions"}
               style={({ isActive }) => (isActive ? { ...styles.lienNav, ...styles.lienNavActif } : styles.lienNav)}
             >
               {l.libelle}
@@ -193,8 +231,6 @@ export function Alerte({ message, type = "erreur" }: { message: string; type?: "
 
 // ── Contrôle d'accès côté interface ──────────────────────────────────────────
 // Confort uniquement : la vraie autorisation est faite par l'API (401/403).
-
-export type Role = "client" | "admin";
 
 export function useRole(requis?: Role): { role: Role | null; pret: boolean } {
   const navigate = useNavigate();
@@ -249,7 +285,7 @@ export const styles: Record<string, CSSProperties> = {
     boxShadow: "0 1px 4px rgba(0,0,0,0.1)",
     fontSize: "0.95rem",
   },
-  marque: { fontWeight: 700, color: "#2c3e50", marginRight: "auto" },
+  marque: { fontWeight: 700, color: "#2c3e50", marginRight: "auto", textDecoration: "none" },
   lienNav: { color: "#666", textDecoration: "none", paddingBottom: 2, borderBottom: "2px solid transparent" },
   lienNavActif: { color: "#2c3e50", fontWeight: 600, borderBottom: "2px solid #2c3e50" },
   titre: { marginTop: 0, fontSize: "1.75rem", color: "#2c3e50" },

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
+import { Alerte, Page } from "../missions/ui";
 import { lireRecu, type Recu } from "./api";
 
 export default function DetailRecu() {
@@ -14,20 +15,22 @@ export default function DetailRecu() {
       .catch(() => setErreur("Reçu introuvable."));
   }, [id]);
 
-  if (erreur) return <p style={{ color: "red" }}>{erreur}</p>;
-  if (!recu) return <p>Chargement...</p>;
+  if (erreur) return <Page titre="Reçu de paiement"><Alerte message={erreur} /></Page>;
+  if (!recu) return <Page titre="Reçu de paiement"><p>Chargement…</p></Page>;
 
   return (
+    <Page titre="Reçu de paiement">
     <div
       style={{
         maxWidth: 600,
-        margin: "40px auto",
+        background: "#fff",
+        borderRadius: 8,
         fontFamily: "serif",
         padding: 32,
         border: "1px solid #ccc",
       }}
     >
-      <h1 style={{ fontSize: 24, marginBottom: 8 }}>Reçu de paiement</h1>
+      <h2 style={{ fontSize: 24, marginTop: 0, marginBottom: 8 }}>Reçu n° {recu.numero}</h2>
       <p style={{ color: "#666" }}>
         <Link to="/recus">← Mes reçus</Link>
       </p>
@@ -76,5 +79,6 @@ export default function DetailRecu() {
         Imprimer
       </button>
     </div>
+    </Page>
   );
 }

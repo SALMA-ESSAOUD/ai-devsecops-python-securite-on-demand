@@ -1,13 +1,28 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { apiDeconnexion, apiMoi, clearTokens, getAccessToken } from "../api";
+import { Alerte, Page, styles as ui } from "../missions/ui";
 
 interface Utilisateur {
   id: string;
   email: string;
-  role: string;
+  role: "client" | "admin";
   created_at: string;
 }
+
+// Raccourcis affichés après la connexion, selon le rôle : la page de profil
+// sert aussi de point d'entrée vers le reste de l'application.
+const RACCOURCIS: Record<Utilisateur["role"], { to: string; titre: string; texte: string }[]> = {
+  client: [
+    { to: "/catalogue", titre: "Catalogue", texte: "Commander une prestation de sécurité." },
+    { to: "/missions", titre: "Mes missions", texte: "Suivre l'avancement et télécharger les rapports." },
+    { to: "/recus", titre: "Mes reçus", texte: "Consulter et imprimer les reçus de paiement." },
+  ],
+  admin: [
+    { to: "/admin/missions", titre: "Missions", texte: "Faire avancer les missions et déposer les rapports." },
+    { to: "/dashboard", titre: "Tableau de bord", texte: "Alertes de sécurité et journal d'audit." },
+  ],
+};
 
 export default function Profil() {
   const navigate = useNavigate();
@@ -44,75 +59,58 @@ export default function Profil() {
     }
   }
 
-  if (erreur) {
-    return (
-      <main style={styles.page}>
-        <p role="alert" style={styles.erreur}>{erreur}</p>
-      </main>
-    );
-  }
-
-  if (!utilisateur) {
-    return <main style={styles.page}><p>Chargement…</p></main>;
-  }
-
   return (
-    <main style={styles.page}>
-      <div style={styles.carte}>
-        <h1 style={styles.titre}>Mon profil</h1>
+    <Page titre="Mon profil" espace={utilisateur?.role}>
+      {erreur && <Alerte message={erreur} />}
+      {!erreur && !utilisateur && <p>Chargement…</p>}
+      {utilisateur && (
+        <div style={{ display: "grid", gap: "1rem" }}>
+          <div style={ui.grille}>
+            {RACCOURCIS[utilisateur.role].map((r) => (
+              <Link key={r.to} to={r.to} style={{ ...ui.carte, textDecoration: "none", color: "inherit" }}>
+                <h2 style={ui.carteTitre}>{r.titre} →</h2>
+                <p style={{ ...ui.petit, margin: 0 }}>{r.texte}</p>
+              </Link>
+            ))}
+          </div>
 
-        <dl style={styles.liste}>
-          <dt style={styles.dt}>Adresse e-mail</dt>
-          <dd style={styles.dd}>{utilisateur.email}</dd>
+          <div style={ui.carte}>
+            <h2 style={ui.carteTitre}>Mon compte</h2>
+            <dl style={styles.liste}>
+              <dt style={styles.dt}>Adresse e-mail</dt>
+              <dd style={styles.dd}>{utilisateur.email}</dd>
 
-          <dt style={styles.dt}>Rôle</dt>
-          <dd style={styles.dd}>
-            {utilisateur.role === "admin" ? "Administrateur" : "Client"}
-          </dd>
+              <dt style={styles.dt}>Rôle</dt>
+              <dd style={styles.dd}>
+                {utilisateur.role === "admin" ? "Administrateur" : "Client"}
+              </dd>
 
-          <dt style={styles.dt}>Membre depuis</dt>
-          <dd style={styles.dd}>
-            {new Date(utilisateur.created_at).toLocaleDateString("fr-FR")}
-          </dd>
-        </dl>
+              <dt style={styles.dt}>Membre depuis</dt>
+              <dd style={styles.dd}>
+                {new Date(utilisateur.created_at).toLocaleDateString("fr-FR")}
+              </dd>
+            </dl>
 
-        <button
-          onClick={handleDeconnexion}
-          disabled={deconnexion}
-          style={styles.boutonDeconnexion}
-        >
-          {deconnexion ? "Déconnexion…" : "Se déconnecter"}
-        </button>
-      </div>
-    </main>
+            <div style={styles.actions}>
+              <Link to="/mfa" style={{ ...ui.boutonSecondaire, textDecoration: "none" }}>
+                Double authentification (MFA)
+              </Link>
+              <button
+                onClick={handleDeconnexion}
+                disabled={deconnexion}
+                style={styles.boutonDeconnexion}
+              >
+                {deconnexion ? "Déconnexion…" : "Se déconnecter"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </Page>
   );
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  page: {
-    minHeight: "100vh",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    background: "#f5f5f5",
-    fontFamily: "sans-serif",
-  },
-  carte: {
-    background: "#fff",
-    borderRadius: 8,
-    padding: "2rem",
-    width: "100%",
-    maxWidth: 420,
-    boxShadow: "0 2px 8px rgba(0,0,0,0.1)",
-  },
-  titre: { marginTop: 0, marginBottom: "1.5rem", fontSize: "1.5rem" },
-  erreur: {
-    background: "#fde8e8",
-    color: "#c0392b",
-    padding: "0.75rem",
-    borderRadius: 4,
-    fontSize: "0.9rem",
-  },
   liste: { margin: 0, padding: 0 },
   dt: {
     fontWeight: 600,
@@ -121,10 +119,9 @@ const styles: Record<string, React.CSSProperties> = {
     marginTop: "0.75rem",
   },
   dd: { margin: 0, fontSize: "1rem" },
+  actions: { display: "flex", gap: "1rem", flexWrap: "wrap", marginTop: "1.5rem" },
   boutonDeconnexion: {
-    marginTop: "2rem",
-    width: "100%",
-    padding: "0.75rem",
+    padding: "0.75rem 1.5rem",
     background: "#c0392b",
     color: "#fff",
     border: "none",

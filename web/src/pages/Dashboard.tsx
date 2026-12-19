@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiFetch, clearTokens, getAccessToken } from "../api";
+import { Alerte, Page } from "../missions/ui";
 
 interface Alertes {
   echecs_authentification: number;
@@ -53,17 +54,16 @@ export default function Dashboard() {
   }, [navigate]);
 
   if (erreur) return (
-    <main style={styles.page}>
-      <p role="alert" style={styles.erreur}>{erreur}</p>
-    </main>
+    <Page titre="Tableau de bord" espace="admin">
+      <Alerte message={erreur} />
+    </Page>
   );
 
-  if (!data) return <main style={styles.page}><p>Chargement…</p></main>;
+  if (!data) return <Page titre="Tableau de bord" espace="admin"><p>Chargement…</p></Page>;
 
   return (
-    <main style={styles.page}>
-      <div style={styles.container}>
-        <h1 style={styles.titre}>Tableau de bord — Administration</h1>
+    <Page titre="Tableau de bord" espace="admin">
+      <div>
         <p style={styles.periode}>Données des dernières {data.periode}</p>
 
         {/* Alertes */}
@@ -159,26 +159,12 @@ export default function Dashboard() {
           )}
         </section>
       </div>
-    </main>
+    </Page>
   );
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  page: {
-    minHeight: "100vh",
-    background: "#f5f5f5",
-    fontFamily: "sans-serif",
-    padding: "2rem",
-  },
-  container: { maxWidth: 1000, margin: "0 auto" },
-  titre: { marginTop: 0, fontSize: "1.75rem", color: "#2c3e50" },
   periode: { color: "#666", marginBottom: "2rem" },
-  erreur: {
-    background: "#fde8e8",
-    color: "#c0392b",
-    padding: "0.75rem",
-    borderRadius: 4,
-  },
   section: { marginBottom: "2rem" },
   sectionTitre: { fontSize: "1.1rem", color: "#2c3e50", marginBottom: "1rem" },
   cartes: { display: "flex", gap: "1rem", flexWrap: "wrap" },

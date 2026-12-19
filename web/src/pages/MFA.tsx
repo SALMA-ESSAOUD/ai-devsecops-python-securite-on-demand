@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { apiFetch } from "../api";
+import { Page } from "../missions/ui";
 
 type Etape = "accueil" | "scan" | "code" | "actif";
 
@@ -51,9 +52,8 @@ export default function MFA() {
   }
 
   return (
-    <main style={styles.page}>
+    <Page titre="Authentification à deux facteurs">
       <div style={styles.carte}>
-        <h1 style={styles.titre}>Authentification à deux facteurs</h1>
 
         {erreur && <p role="alert" style={styles.erreur}>{erreur}</p>}
 
@@ -126,19 +126,11 @@ export default function MFA() {
           </p>
         )}
       </div>
-    </main>
+    </Page>
   );
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  page: {
-    minHeight: "100vh",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    background: "#f5f5f5",
-    fontFamily: "sans-serif",
-  },
   carte: {
     background: "#fff",
     borderRadius: 8,
@@ -147,7 +139,6 @@ const styles: Record<string, React.CSSProperties> = {
     maxWidth: 420,
     boxShadow: "0 2px 8px rgba(0,0,0,0.1)",
   },
-  titre: { marginTop: 0, marginBottom: "1rem", fontSize: "1.5rem" },
   texte: { color: "#444", marginBottom: "1rem" },
   erreur: {
     background: "#fde8e8",

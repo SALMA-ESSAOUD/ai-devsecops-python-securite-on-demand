@@ -13,7 +13,11 @@ import { creerPaymentIntent } from "./api";
 
 // Initialise Stripe une seule fois (hors du cycle de rendu).
 // La clé vient exclusivement de import.meta.env — jamais du code, jamais de logs.
-const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY as string);
+// Sans clé (environnement local non configuré), Stripe n'est pas chargé :
+// la page affiche un message clair au lieu d'une erreur dans la console.
+const cleStripe = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY as string | undefined;
+const stripeConfigure = Boolean(cleStripe && cleStripe.startsWith("pk_"));
+const stripePromise = stripeConfigure ? loadStripe(cleStripe as string) : null;
 
 // ── Formulaire de paiement (interne) ─────────────────────────────────────────
 
@@ -113,7 +117,7 @@ export default function PaiementPage() {
   const erreurAffichee = idValide ? erreur : "Identifiant de commande invalide.";
 
   useEffect(() => {
-    if (!idValide) return;
+    if (!idValide || !stripeConfigure) return;
     let actif = true;
     // Charge la commande et crée le PaymentIntent en parallèle.
     Promise.all([
@@ -137,8 +141,11 @@ export default function PaiementPage() {
 
   return (
     <Page titre="Paiement">
-      {erreurAffichee && <Alerte message={erreurAffichee} />}
-      {!erreurAffichee && (!commande || !clientSecret) && <p>Chargement…</p>}
+      {!stripeConfigure && (
+        <Alerte message="Le paiement en ligne n'est pas configuré sur cet environnement (clé Stripe absente). Contactez l'administrateur." />
+      )}
+      {stripeConfigure && erreurAffichee && <Alerte message={erreurAffichee} />}
+      {stripeConfigure && !erreurAffichee && (!commande || !clientSecret) && <p>Chargement…</p>}
       {commande && clientSecret && (
         <Elements
           stripe={stripePromise}
