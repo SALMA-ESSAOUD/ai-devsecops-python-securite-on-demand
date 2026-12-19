@@ -28,7 +28,7 @@ class OffrePubliqueSerializer(serializers.ModelSerializer):
 
 
 class OffreAdminSerializer(StrictFieldsMixin, serializers.ModelSerializer):
-    devise = serializers.ChoiceField(choices=["eur", "mad", "usd"], default="eur")
+    devise = serializers.ChoiceField(choices=["eur", "mad", "usd"], default="mad")
 
     class Meta:
         model = Offre

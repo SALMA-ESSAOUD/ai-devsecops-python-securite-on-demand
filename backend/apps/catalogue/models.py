@@ -16,9 +16,10 @@ from typing import ClassVar
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
-# Bornes métier : une prestation fictive coûte entre 1 € et 100 000 €
-# et dure entre 1 et 365 jours. Elles bloquent les valeurs absurdes ou
-# négatives (dépassement, montant nul) avant même l'appel à Stripe.
+# Bornes métier : une prestation fictive coûte entre 1 et 100 000 unités de
+# la devise (MAD par défaut) et dure entre 1 et 365 jours. Elles bloquent les
+# valeurs absurdes ou négatives (dépassement, montant nul) avant même l'appel
+# au service de paiement.
 PRIX_MIN_CENTIMES = 100
 PRIX_MAX_CENTIMES = 10_000_000
 DUREE_MIN_JOURS = 1
@@ -44,7 +45,7 @@ class Offre(models.Model):
         ],
         help_text="Prix TTC en centimes, fixé uniquement côté serveur.",
     )
-    devise = models.CharField(max_length=3, default="eur")
+    devise = models.CharField(max_length=3, default="mad")
     duree_jours = models.PositiveSmallIntegerField(
         validators=[
             MinValueValidator(DUREE_MIN_JOURS),
@@ -83,7 +84,8 @@ class Offre(models.Model):
         ]
 
     def save(self, *args, **kwargs):
-        # Normalisation : Stripe attend un code ISO 4217 en minuscules.
+        # Normalisation : code ISO 4217 stocké en minuscules (envoyé en
+        # majuscules à Hyperswitch par le module de paiement).
         self.devise = (self.devise or "").strip().lower()
         super().save(*args, **kwargs)
 
