@@ -31,7 +31,25 @@ positifs probables. Cela fait gagner du temps à la personne qui traite le rappo
 ## Preuves
 
 - Tests : `backend/tests/test_ai_triage.py` (10 tests : réduction des rapports, absence de données sensibles dans le message, nettoyage de la réponse, panne de Groq, sortie toujours à 0).
-- Exécution réelle : voir le résumé des jobs de `dast.yml` et `sca.yml` dans GitHub Actions.
+- Exécution réelle : [run 50511824447](https://github.com/SALMA-ESSAOUD/ai-devsecops-python-securite-on-demand/actions/runs/50511824447) (`dast.yml` sur le staging, 2026-12-19), synthèse dans le résumé de chaque job.
+
+### Premier essai réel comparé à l'analyse manuelle
+
+| Alerte | Avis de l'IA | Analyse manuelle (`ZAP_RESULTATS.md`) | Bilan |
+| --- | --- | --- | --- |
+| Bypassing 403 sur `/assets%20/` | P1, « faux positif probable », vérifier nginx | Faux positif vérifié (Z-9) : la réponse est la page `index.html` de la SPA | Bon repérage du faux positif ; priorité trop haute |
+| Suspicious Comments dans le JS minifié | P3, faux positif probable (commentaires du bundler) | Information, sans action | Concordant |
+| Sec-Fetch-*, Modern Web Application | P4, information | Information, sans action | Concordant |
+| COEP absent | Ajouter `require-corp` | Accepté à `unsafe-none` : l'iframe du SDK Hyperswitch ne pose pas de CORP | **Conseil faux dans notre contexte** : l'appliquer casserait le paiement |
+
+Le tri fait gagner du temps sur les alertes informatives, mais une recommandation peut être fausse : d'où la règle
+« avis seulement, vérification humaine avant toute action ».
+
+### Problème rencontré
+
+Au premier essai, l'API Groq a refusé l'appel (HTTP 403) : son pare-feu bloque l'agent par défaut `Python-urllib`.
+Le script s'identifie maintenant avec son propre `User-Agent`. Le garde-fou a joué son rôle : le job a affiché
+« Tri par IA indisponible » et les compteurs, sans échouer.
 
 ## Limites
 
