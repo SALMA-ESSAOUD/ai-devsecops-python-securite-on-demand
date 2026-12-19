@@ -1,0 +1,379 @@
+{
+  "baseline": {
+    "version_zap": "2.17.1",
+    "date": "Sat, 19 Dec 2026 11:27:01",
+    "alertes": [
+      {
+        "pluginid": "10055",
+        "risque": "Medium (High)",
+        "nom": "CSP: style-src unsafe-inline",
+        "occurrences": 5,
+        "exemples": [
+          "GET ",
+          "GET /",
+          "GET /favicon.ico",
+          "GET /robots.txt",
+          "GET /sitemap.xml"
+        ]
+      },
+      {
+        "pluginid": "90004",
+        "risque": "Low (Medium)",
+        "nom": "Cross-Origin-Embedder-Policy Header Missing or Invalid",
+        "occurrences": 3,
+        "exemples": [
+          "GET ",
+          "GET /robots.txt",
+          "GET /sitemap.xml"
+        ]
+      },
+      {
+        "pluginid": "90004",
+        "risque": "Low (Medium)",
+        "nom": "Cross-Origin-Opener-Policy Header Missing or Invalid",
+        "occurrences": 3,
+        "exemples": [
+          "GET ",
+          "GET /robots.txt",
+          "GET /sitemap.xml"
+        ]
+      },
+      {
+        "pluginid": "90004",
+        "risque": "Low (Medium)",
+        "nom": "Cross-Origin-Resource-Policy Header Missing or Invalid",
+        "occurrences": 4,
+        "exemples": [
+          "GET ",
+          "GET /assets/index-GxK2ZpzT.css",
+          "GET /robots.txt",
+          "GET /sitemap.xml"
+        ]
+      },
+      {
+        "pluginid": "10063",
+        "risque": "Low (Medium)",
+        "nom": "Permissions Policy Header Not Set",
+        "occurrences": 5,
+        "exemples": [
+          "GET ",
+          "GET /assets/index-DsmK_nGD.js",
+          "GET /favicon.ico",
+          "GET /robots.txt",
+          "GET /sitemap.xml"
+        ]
+      },
+      {
+        "pluginid": "10036",
+        "risque": "Low (High)",
+        "nom": "Server Leaks Version Information via \"Server\" HTTP Response Header Field",
+        "occurrences": 5,
+        "exemples": [
+          "GET ",
+          "GET /assets/index-DsmK_nGD.js",
+          "GET /assets/index-GxK2ZpzT.css",
+          "GET /robots.txt",
+          "GET /sitemap.xml"
+        ]
+      },
+      {
+        "pluginid": "10111",
+        "risque": "Informational (Low)",
+        "nom": "Authentication Request Identified",
+        "occurrences": 1,
+        "exemples": [
+          "POST /api/auth/connexion/"
+        ]
+      },
+      {
+        "pluginid": "10027",
+        "risque": "Informational (Medium)",
+        "nom": "Information Disclosure - Suspicious Comments",
+        "occurrences": 1,
+        "exemples": [
+          "GET /assets/index-DsmK_nGD.js"
+        ]
+      },
+      {
+        "pluginid": "10109",
+        "risque": "Informational (Medium)",
+        "nom": "Modern Web Application",
+        "occurrences": 5,
+        "exemples": [
+          "GET ",
+          "GET /",
+          "GET /favicon.ico",
+          "GET /robots.txt",
+          "GET /sitemap.xml"
+        ]
+      },
+      {
+        "pluginid": "10049",
+        "risque": "Informational (Medium)",
+        "nom": "Non-Storable Content",
+        "occurrences": 1,
+        "exemples": [
+          "POST /api/auth/connexion/"
+        ]
+      },
+      {
+        "pluginid": "90005",
+        "risque": "Informational (High)",
+        "nom": "Sec-Fetch-Dest Header is Missing",
+        "occurrences": 4,
+        "exemples": [
+          "GET ",
+          "GET /assets/index-GxK2ZpzT.css",
+          "GET /robots.txt",
+          "GET /sitemap.xml"
+        ]
+      },
+      {
+        "pluginid": "90005",
+        "risque": "Informational (High)",
+        "nom": "Sec-Fetch-Mode Header is Missing",
+        "occurrences": 4,
+        "exemples": [
+          "GET ",
+          "GET /assets/index-GxK2ZpzT.css",
+          "GET /robots.txt",
+          "GET /sitemap.xml"
+        ]
+      },
+      {
+        "pluginid": "90005",
+        "risque": "Informational (High)",
+        "nom": "Sec-Fetch-Site Header is Missing",
+        "occurrences": 4,
+        "exemples": [
+          "GET ",
+          "GET /assets/index-GxK2ZpzT.css",
+          "GET /robots.txt",
+          "GET /sitemap.xml"
+        ]
+      },
+      {
+        "pluginid": "90005",
+        "risque": "Informational (High)",
+        "nom": "Sec-Fetch-User Header is Missing",
+        "occurrences": 4,
+        "exemples": [
+          "GET ",
+          "GET /assets/index-GxK2ZpzT.css",
+          "GET /robots.txt",
+          "GET /sitemap.xml"
+        ]
+      },
+      {
+        "pluginid": "10049",
+        "risque": "Informational (Medium)",
+        "nom": "Storable and Cacheable Content",
+        "occurrences": 5,
+        "exemples": [
+          "GET ",
+          "GET /assets/index-DsmK_nGD.js",
+          "GET /assets/index-GxK2ZpzT.css",
+          "GET /robots.txt",
+          "GET /sitemap.xml"
+        ]
+      }
+    ]
+  },
+  "api": {
+    "version_zap": "2.17.1",
+    "date": "Sat, 19 Dec 2026 11:42:23",
+    "alertes": [
+      {
+        "pluginid": "100001",
+        "risque": "Low (High)",
+        "nom": "Unexpected Content-Type was returned",
+        "occurrences": 3,
+        "exemples": [
+          "GET http://localhost/api/"
+        ]
+      },
+      {
+        "pluginid": "40018",
+        "risque": "High (Medium)",
+        "nom": "SQL Injection",
+        "occurrences": 2,
+        "exemples": [
+          "POST /api/commandes/"
+        ]
+      },
+      {
+        "pluginid": "10038",
+        "risque": "Medium (High)",
+        "nom": "Content Security Policy (CSP) Header Not Set",
+        "occurrences": 5,
+        "exemples": [
+          "GET /api/catalogue/admin/offres/id/",
+          "GET /api/catalogue/offres/id/",
+          "GET /api/commandes/admin/id/",
+          "PATCH /api/catalogue/admin/offres/id/",
+          "POST /api/commandes/admin/id/transition/"
+        ]
+      },
+      {
+        "pluginid": "100000",
+        "risque": "Low (High)",
+        "nom": "A Server Error response code was returned by the server",
+        "occurrences": 69,
+        "exemples": [
+          "POST /api/audit",
+          "POST /api/audit/dashboard",
+          "POST /api/auth/connexion",
+          "POST /api/auth/deconnexion",
+          "POST /api/auth/inscription"
+        ]
+      },
+      {
+        "pluginid": "90004",
+        "risque": "Low (Medium)",
+        "nom": "Cross-Origin-Resource-Policy Header Missing or Invalid",
+        "occurrences": 4,
+        "exemples": [
+          "GET /api/auth/moi/",
+          "GET /api/health/",
+          "GET /api/schema/",
+          "POST /api/auth/mfa/activer/"
+        ]
+      },
+      {
+        "pluginid": "10063",
+        "risque": "Low (Medium)",
+        "nom": "Permissions Policy Header Not Set",
+        "occurrences": 5,
+        "exemples": [
+          "GET /api/catalogue/admin/offres/id/",
+          "GET /api/catalogue/offres/id/",
+          "GET /api/commandes/admin/id/",
+          "GET /api/commandes/id/",
+          "POST /api/commandes/admin/id/transition/"
+        ]
+      },
+      {
+        "pluginid": "10036",
+        "risque": "Low (High)",
+        "nom": "Server Leaks Version Information via \"Server\" HTTP Response Header Field",
+        "occurrences": 5,
+        "exemples": [
+          "GET /api/audit/",
+          "POST /api/auth/connexion/",
+          "POST /api/auth/inscription/",
+          "POST /api/auth/mfa/confirmer/",
+          "POST /api/auth/mfa/verifier/"
+        ]
+      },
+      {
+        "pluginid": "100001",
+        "risque": "Low (High)",
+        "nom": "Unexpected Content-Type was returned",
+        "occurrences": 772,
+        "exemples": [
+          "GET ",
+          "GET /",
+          "GET /.env",
+          "GET /.htaccess",
+          "GET /2968057477235714126"
+        ]
+      },
+      {
+        "pluginid": "100000",
+        "risque": "Informational (High)",
+        "nom": "A Client Error response code was returned by the server",
+        "occurrences": 742,
+        "exemples": [
+          "GET ",
+          "GET /api/",
+          "GET /api/.env",
+          "GET /api/.htaccess",
+          "GET /api/2001853288828127815"
+        ]
+      },
+      {
+        "pluginid": "10094",
+        "risque": "Informational (Medium)",
+        "nom": "Base64 Disclosure",
+        "occurrences": 1,
+        "exemples": [
+          "POST /api/auth/mfa/activer/"
+        ]
+      },
+      {
+        "pluginid": "10049",
+        "risque": "Informational (Medium)",
+        "nom": "Non-Storable Content",
+        "occurrences": 5,
+        "exemples": [
+          "GET /api/audit/",
+          "GET /api/audit/dashboard/",
+          "POST /api/auth/connexion/",
+          "POST /api/auth/inscription/",
+          "POST /api/auth/mfa/desactiver/"
+        ]
+      },
+      {
+        "pluginid": "90005",
+        "risque": "Informational (High)",
+        "nom": "Sec-Fetch-Dest Header is Missing",
+        "occurrences": 4,
+        "exemples": [
+          "GET /api/audit/dashboard/",
+          "POST /api/auth/connexion/",
+          "POST /api/auth/inscription/",
+          "POST /api/auth/mfa/desactiver/"
+        ]
+      },
+      {
+        "pluginid": "90005",
+        "risque": "Informational (High)",
+        "nom": "Sec-Fetch-Mode Header is Missing",
+        "occurrences": 4,
+        "exemples": [
+          "GET /api/audit/dashboard/",
+          "POST /api/auth/connexion/",
+          "POST /api/auth/inscription/",
+          "POST /api/auth/mfa/desactiver/"
+        ]
+      },
+      {
+        "pluginid": "90005",
+        "risque": "Informational (High)",
+        "nom": "Sec-Fetch-Site Header is Missing",
+        "occurrences": 4,
+        "exemples": [
+          "GET /api/audit/dashboard/",
+          "POST /api/auth/connexion/",
+          "POST /api/auth/inscription/",
+          "POST /api/auth/mfa/desactiver/"
+        ]
+      },
+      {
+        "pluginid": "90005",
+        "risque": "Informational (High)",
+        "nom": "Sec-Fetch-User Header is Missing",
+        "occurrences": 4,
+        "exemples": [
+          "GET /api/audit/dashboard/",
+          "POST /api/auth/connexion/",
+          "POST /api/auth/inscription/",
+          "POST /api/auth/mfa/desactiver/"
+        ]
+      },
+      {
+        "pluginid": "10104",
+        "risque": "Informational (Medium)",
+        "nom": "User Agent Fuzzer",
+        "occurrences": 5,
+        "exemples": [
+          "GET /api/chat/",
+          "POST /api/auth/inscription/",
+          "POST /api/auth/refresh/",
+          "POST /api/auth/reinitialisation/",
+          "POST /api/auth/reinitialisation/confirmer/"
+        ]
+      }
+    ]
+  }
+}

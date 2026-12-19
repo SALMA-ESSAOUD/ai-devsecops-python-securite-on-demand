@@ -170,7 +170,7 @@ else:
     c2 = Commande.objects.filter(client=a, etat__in=[EtatCommande.PAYEE, EtatCommande.EN_COURS]).order_by("created_at").first()
     if c2 is None:
         c2 = Commande.objects.creer(client=a, offre=offre, perimetre_type="domaine", perimetre_valeur="rapport-a.example.com")
-        mark_commande_paid(str(c2.pk), payment_intent_id="pi_campagne_4_2")   # équivalent du webhook signé
+        mark_commande_paid(c2, "pay_campagne_4_2")   # équivalent du webhook signé (signature Hyperswitch)
         c2.refresh_from_db()
     if c2.etat == EtatCommande.PAYEE:
         c2.changer_etat(EtatCommande.EN_COURS, acteur=adm)

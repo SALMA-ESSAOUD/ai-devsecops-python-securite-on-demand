@@ -1,0 +1,461 @@
+{
+  "date": "2026-12-19T11:24:39+00:00",
+  "cible": "http://localhost:8088",
+  "hyperswitch": "http://localhost:8080",
+  "serie": "691441",
+  "donnees": {
+    "offre": "analyse-vulnerabilites",
+    "montant": 650000,
+    "devise": "mad",
+    "commandes": {
+      "montant": "6af49052-edf3-4005-9e95-7b22a397c101",
+      "parcours": "4f373195-1d19-4fd9-b75d-b05fc720c67b",
+      "refusee": "442bd340-6ce8-4be2-9fcb-ecb0cf08178c",
+      "faux-webhook": "e8da6889-808e-4507-8574-05aaf6123a05",
+      "non-payee": "ab3aa43b-d125-4093-bdc0-36043cb062d4",
+      "rembourse": "76ba16c7-e2e1-4c95-b224-0caefc7e91fd",
+      "concurrence": "778c5730-9636-4606-89b2-258d527d1c37",
+      "cartes-1": "3d7094bf-f80f-405d-9f3e-57a8334d7ddd",
+      "cartes-2": "4377f26a-2167-4793-9b58-0caaf30a33fd",
+      "cartes-3": "cf0009a1-7db7-4c41-ae3d-d11e91280936",
+      "cartes-4": "8ac107c4-c33f-4f81-a7b3-41da5a6e2e5b"
+    }
+  },
+  "verification": {
+    "commandes": {
+      "montant": {
+        "etat": "en_attente_paiement",
+        "recu": false,
+        "remboursement": null,
+        "remboursements": 0
+      },
+      "parcours": {
+        "etat": "payee",
+        "recu": true,
+        "remboursement": null,
+        "remboursements": 0
+      },
+      "refusee": {
+        "etat": "en_attente_paiement",
+        "recu": false,
+        "remboursement": null,
+        "remboursements": 0
+      },
+      "faux-webhook": {
+        "etat": "en_attente_paiement",
+        "recu": false,
+        "remboursement": null,
+        "remboursements": 0
+      },
+      "non-payee": {
+        "etat": "en_attente_paiement",
+        "recu": false,
+        "remboursement": null,
+        "remboursements": 0
+      },
+      "rembourse": {
+        "etat": "payee",
+        "recu": true,
+        "remboursement": "reussi",
+        "remboursements": 1
+      },
+      "concurrence": {
+        "etat": "payee",
+        "recu": true,
+        "remboursement": "reussi",
+        "remboursements": 1
+      },
+      "cartes-1": {
+        "etat": "en_attente_paiement",
+        "recu": false,
+        "remboursement": null,
+        "remboursements": 0
+      },
+      "cartes-2": {
+        "etat": "en_attente_paiement",
+        "recu": false,
+        "remboursement": null,
+        "remboursements": 0
+      },
+      "cartes-3": {
+        "etat": "en_attente_paiement",
+        "recu": false,
+        "remboursement": null,
+        "remboursements": 0
+      },
+      "cartes-4": {
+        "etat": "en_attente_paiement",
+        "recu": false,
+        "remboursement": null,
+        "remboursements": 0
+      }
+    },
+    "paiements": {
+      "montant": {
+        "status": "requires_payment_method",
+        "amount": 650000,
+        "currency": "MAD",
+        "connector": null
+      },
+      "parcours": {
+        "status": "succeeded",
+        "amount": 650000,
+        "currency": "MAD",
+        "connector": "stripe_test"
+      },
+      "refusee": {
+        "status": "failed",
+        "amount": 650000,
+        "currency": "MAD",
+        "connector": "stripe_test"
+      },
+      "rembourse": {
+        "status": "succeeded",
+        "amount": 650000,
+        "currency": "MAD",
+        "connector": "stripe_test"
+      },
+      "concurrence": {
+        "status": "succeeded",
+        "amount": 650000,
+        "currency": "MAD",
+        "connector": "stripe_test"
+      }
+    },
+    "audit": [
+      {
+        "commande": "concurrence",
+        "resultat": "succes",
+        "detail": "ref_nL7rHVYQJpV6JeqCilm2 (reussi)"
+      },
+      {
+        "commande": "rembourse",
+        "resultat": "echec",
+        "detail": "Refusé : Cette commande a déjà été remboursée."
+      },
+      {
+        "commande": "rembourse",
+        "resultat": "succes",
+        "detail": "ref_cVTxp7sOo5mnxYWmREwv (reussi)"
+      },
+      {
+        "commande": "non-payee",
+        "resultat": "echec",
+        "detail": "Refusé : Cette commande n'a pas été payée."
+      },
+      {
+        "commande": "concurrence",
+        "resultat": "echec",
+        "detail": "Refusé : Cette commande a déjà été remboursée."
+      }
+    ]
+  },
+  "resultats": [
+    {
+      "n": 10,
+      "requete": "POST /api/payments/create-payment-intent/ {\"commande_id\": …, \"amount\": 1, \"currency\": \"USD\"}",
+      "attendu": "201, amount et currency ignorés (vérifié chez Hyperswitch plus bas, test 10b)",
+      "code": 201,
+      "extrait": "{\"client_secret\":\"***masqué***\",\"payment_id\":\"pay_ZcwrWrUeKOBrSoMciHnV\"}",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": "§5",
+      "requete": "Clés de la réponse de create-payment-intent",
+      "attendu": "client_secret et payment_id seulement",
+      "code": 201,
+      "extrait": "clés : ['client_secret', 'payment_id']",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 25,
+      "requete": "POST /api/payments/create-payment-intent/ {\"commande_id\": \"6af49052-edf3-4005-9e95-7b22a397c101\"}",
+      "attendu": "401",
+      "code": 401,
+      "extrait": "{\"detail\":\"Informations d'authentification non fournies.\"}",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 26,
+      "requete": "POST /api/payments/create-payment-intent/ {\"commande_id\": \"../../admin\"}",
+      "attendu": "400 (UUID invalide)",
+      "code": 400,
+      "extrait": "{\"commande_id\":[\"Doit être un UUID valide.\"]}",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": "3b",
+      "requete": "POST /api/payments/create-payment-intent/ {\"commande_id\": \"6af49052-edf3-4005-9e95-7b22a397c101\"}",
+      "attendu": "404 (commande de A, jeton B)",
+      "code": 404,
+      "extrait": "{\"detail\":\"No Commande matches the given query.\"}",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 27,
+      "requete": "Carte 4242… confirmée sur http://localhost:8080 puis attente du webhook",
+      "attendu": "Hyperswitch succeeded, commande « payee » après le webhook, reçu émis",
+      "code": 200,
+      "extrait": "Hyperswitch : HTTP 200 succeeded via stripe_test ; commande : payee",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 24,
+      "requete": "POST /api/payments/create-payment-intent/ {\"commande_id\": \"4f373195-1d19-4fd9-b75d-b05fc720c67b\"}",
+      "attendu": "400 (commande déjà payée)",
+      "code": 400,
+      "extrait": "{\"detail\":\"Cette commande ne peut pas être payée.\"}",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 28,
+      "requete": "Carte 4000… (refusée)",
+      "attendu": "paiement en échec, commande toujours en attente",
+      "code": 200,
+      "extrait": "Hyperswitch : HTTP 200 failed ; commande : en_attente_paiement",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 14,
+      "requete": "POST /api/payments/webhook/",
+      "attendu": "400",
+      "code": 400,
+      "extrait": "{\"detail\":\"Signature invalide.\"}",
+      "verdict": "Conforme",
+      "note": "sans en-tête X-Webhook-Signature-512"
+    },
+    {
+      "n": 15,
+      "requete": "POST /api/payments/webhook/",
+      "attendu": "400",
+      "code": 400,
+      "extrait": "{\"detail\":\"Signature invalide.\"}",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": "15b",
+      "requete": "POST /api/payments/webhook/",
+      "attendu": "400",
+      "code": 400,
+      "extrait": "{\"detail\":\"Signature invalide.\"}",
+      "verdict": "Conforme",
+      "note": "signé avec une autre clé"
+    },
+    {
+      "n": 16,
+      "requete": "POST /api/payments/webhook/",
+      "attendu": "400",
+      "code": 400,
+      "extrait": "{\"detail\":\"Signature invalide.\"}",
+      "verdict": "Conforme",
+      "note": "signature valide d'un autre corps"
+    },
+    {
+      "n": 17,
+      "requete": "Même événement signé envoyé deux fois",
+      "attendu": "2e appel → {\"status\":\"already_processed\"}",
+      "code": 200,
+      "extrait": "1er : 200 {\"status\":\"ok\"} | 2e : 200 {\"status\":\"already_processed\"}",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 29,
+      "requete": "payment_succeeded signé (vraie clé) pour un payment_id inconnu de Hyperswitch",
+      "attendu": "aucune livraison (commande en attente)",
+      "code": 503,
+      "extrait": "{\"detail\":\"Vérification du paiement impossible.\"}",
+      "verdict": "Conforme",
+      "note": "503 = Hyperswitch répond 404 à la relecture ; l'événement n'est pas enregistré"
+    },
+    {
+      "n": 30,
+      "requete": "payment_succeeded signé (vraie clé) citant un vrai paiement NON confirmé et une autre commande",
+      "attendu": "{\"status\":\"ignored\"}, commande en attente",
+      "code": 200,
+      "extrait": "{\"status\":\"ignored\"}",
+      "verdict": "Conforme",
+      "note": "la relecture par l'API donne requires_payment_method et commande_id de la commande « montant »"
+    },
+    {
+      "n": 31,
+      "requete": "payment_succeeded signé avec payment_id \"../refunds\"",
+      "attendu": "refusé sans appel hors /payments/{id}",
+      "code": 503,
+      "extrait": "{\"detail\":\"Vérification du paiement impossible.\"}",
+      "verdict": "Conforme",
+      "note": "liste blanche [A-Za-z0-9_-] dans hyperswitch_client._identifiant"
+    },
+    {
+      "n": 32,
+      "requete": "POST /api/payments/webhook/",
+      "attendu": "400 (corps signé mais illisible)",
+      "code": 400,
+      "extrait": "{\"detail\":\"Payload invalide.\"}",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 33,
+      "requete": "POST /api/payments/webhook/",
+      "attendu": "200 sans effet (refund_id inconnu)",
+      "code": 200,
+      "extrait": "{\"status\":\"ok\"}",
+      "verdict": "Conforme",
+      "note": "les webhooks refund_* ne sont pas relus par l'API (voir Vuln-08)"
+    },
+    {
+      "n": 34,
+      "requete": "POST /api/payments/admin/commandes/76ba16c7-e2e1-4c95-b224-0caefc7e91fd/remboursement/ {\"motif\": \"Campagne de tests paiement\"}",
+      "attendu": "403 (jeton du client propriétaire)",
+      "code": 403,
+      "extrait": "{\"detail\":\"Vous n'avez pas la permission d'effectuer cette action.\"}",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 35,
+      "requete": "POST /api/payments/admin/commandes/76ba16c7-e2e1-4c95-b224-0caefc7e91fd/remboursement/ {\"motif\": \"Campagne de tests paiement\"}",
+      "attendu": "401 (sans jeton)",
+      "code": 401,
+      "extrait": "{\"detail\":\"Informations d'authentification non fournies.\"}",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 36,
+      "requete": "POST /api/payments/admin/commandes/00000000-0000-0000-0000-000000000000/remboursement/ {\"motif\": \"Campagne de tests paiement\"}",
+      "attendu": "404",
+      "code": 404,
+      "extrait": "{\"detail\":\"Non trouvé.\"}",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 37,
+      "requete": "POST /api/payments/admin/commandes/ab3aa43b-d125-4093-bdc0-36043cb062d4/remboursement/ {\"motif\": \"Campagne de tests paiement\"}",
+      "attendu": "409 (commande non payée)",
+      "code": 409,
+      "extrait": "{\"detail\":\"Cette commande n'a pas été payée.\"}",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 38,
+      "requete": "POST /api/payments/admin/commandes/76ba16c7-e2e1-4c95-b224-0caefc7e91fd/remboursement/ {\"motif\": \"a\"}",
+      "attendu": "400 (motif trop court)",
+      "code": 400,
+      "extrait": "{\"motif\":[\"Assurez-vous que ce champ comporte au moins 3 caractères.\"]}",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": "38b",
+      "requete": "POST /api/payments/admin/commandes/76ba16c7-e2e1-4c95-b224-0caefc7e91fd/remboursement/ {\"motif\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}",
+      "attendu": "400 (motif de 300 caractères)",
+      "code": 400,
+      "extrait": "{\"motif\":[\"Assurez-vous que ce champ comporte au plus 255 caractères.\"]}",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 39,
+      "requete": "POST /api/payments/admin/commandes/76ba16c7-e2e1-4c95-b224-0caefc7e91fd/remboursement/ {\"motif\": \"Campagne de tests paiement\"}",
+      "attendu": "201 (commande payée)",
+      "code": 201,
+      "extrait": "{\"id\":\"08323b74-f8b1-4a0d-a388-6ab096d342f3\",\"commande_id\":\"76ba16c7-e2e1-4c95-b224-0caefc7e91fd\",\"montant_centimes\":650000,\"devise\":\"mad\",\"motif\":\"Campagne de …",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 40,
+      "requete": "POST /api/payments/admin/commandes/76ba16c7-e2e1-4c95-b224-0caefc7e91fd/remboursement/ {\"motif\": \"Campagne de tests paiement\"}",
+      "attendu": "409 (déjà remboursée)",
+      "code": 409,
+      "extrait": "{\"detail\":\"Cette commande a déjà été remboursée.\"}",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 41,
+      "requete": "Deux demandes de remboursement simultanées sur la même commande",
+      "attendu": "un 201 et un 409",
+      "code": 409,
+      "extrait": "codes : [201, 409]",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 43,
+      "requete": "GET / : en-tête Content-Security-Policy",
+      "attendu": "scripts et iframes limités au site et au SDK (9050), object-src et frame-ancestors 'none'",
+      "code": 200,
+      "extrait": "script-src 'self' http://localhost:9050 ; frame-src http://localhost:9050 ; style-src 'self' 'unsafe-inline' http://localhost:9050 ; X-Frame-Options DENY",
+      "verdict": "Conforme",
+      "note": "style-src garde 'unsafe-inline' (exigé par le SDK) ; SDK en http:// en local seulement"
+    },
+    {
+      "n": 45,
+      "requete": "4 confirmations de 4000… depuis la même IP",
+      "attendu": "refus « carte bloquée » après 3 essais",
+      "code": null,
+      "extrait": "200 failed | 200 failed | 400 IR_16 | 400 IR_16",
+      "verdict": "Conforme",
+      "note": "card_testing_guard_config, card_ip_blocking_threshold = 3"
+    },
+    {
+      "n": "10b",
+      "requete": "GET /payments/{id} chez Hyperswitch pour le paiement du test 10",
+      "attendu": "amount = 650000 et currency = MAD (valeurs de la commande)",
+      "code": null,
+      "extrait": "amount 650000 currency MAD status requires_payment_method",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": "29-30b",
+      "requete": "État de la commande visée par les faux webhooks",
+      "attendu": "en_attente_paiement, aucun reçu",
+      "code": null,
+      "extrait": "{\"etat\": \"en_attente_paiement\", \"recu\": false, \"remboursement\": null, \"remboursements\": 0}",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": "39-41b",
+      "requete": "Remboursements enregistrés",
+      "attendu": "un seul par commande",
+      "code": null,
+      "extrait": "[{\"etat\": \"payee\", \"recu\": true, \"remboursement\": \"reussi\", \"remboursements\": 1}, {\"etat\": \"payee\", \"recu\": true, \"remboursement\": \"reussi\", \"remboursements\": 1…",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 42,
+      "requete": "Journal d'audit : action « remboursement »",
+      "attendu": "succès et refus tracés",
+      "code": null,
+      "extrait": "[{\"commande\": \"concurrence\", \"resultat\": \"succes\", \"detail\": \"ref_nL7rHVYQJpV6JeqCilm2 (reussi)\"}, {\"commande\": \"rembourse\", \"resultat\": \"echec\", \"detail\": \"Ref…",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": "§5b",
+      "requete": "Numéro de carte dans le journal du backend (30 dernières minutes)",
+      "attendu": "absent (SAQ A)",
+      "code": null,
+      "extrait": "absent",
+      "verdict": "Conforme",
+      "note": "les cartes ne sont envoyées qu'à l'API Hyperswitch, comme le fait le SDK"
+    }
+  ]
+}

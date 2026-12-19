@@ -1,7 +1,7 @@
 # Rapport de campagne Burp Suite — SecOnDemand (Tâche 4.2)
 
-> **Version :** 1.1 — Campagne exécutée  
-> **Date de la campagne :** 2026-12-18 (23:30 UTC-7)  
+> **Version :** 2.0 — Campagne 4.2 (2026-12-18) étendue au paiement Hyperswitch (2026-12-19)  
+> **Dates des campagnes :** 2026-12-18 (23:30 UTC-7) ; paiement : 2026-12-19  
 > **Testeur :** P2 (Imane Arrach)  
 > **Environnement :** ☒ Local (`localhost:8080`, `docker compose`) ☐ Staging  
 > **Version de l'appli :** commit `4086dc7` (`origin/main`) — le code backend est identique à `bfcc939`, version des images testées  
@@ -11,6 +11,14 @@
 > et la checklist §5 (réponse de création de PaymentIntent).
 > Résultats bruts : `docs/securite/campagne-4.2/resultats-2026-12-18.json` (aucun jeton ni secret).
 
+> **Extension paiement (2026-12-19) :** après le passage de Stripe à Hyperswitch (TP2, PR 86 à 90), la section 3
+> du plan a été réécrite et rejouée par `docs/securite/campagne-paiement/campagne_paiement.py` sur
+> `localhost:8088`, Hyperswitch local en mode test (processeurs fictifs, cartes de test) : **34 contrôles, 34 conformes**.
+> Le test 44 (script injecté, CSP) a été fait dans un navigateur. Les tests d'authentification (20, 20b, 23) n'ont
+> pas été rejoués ce jour : leurs résultats du 2026-12-18 restent valables tant que les correctifs P1/P4 ne sont pas fusionnés.
+> Résultats bruts : `docs/securite/campagne-paiement/resultats-2026-12-19.json` (aucun jeton, `client_secret` ni clé).
+
+- [ ] **Captures Burp à joindre par Imane** (paiement : tests 16, 30 et 41 en Repeater, 45 en Intruder)
 - [ ] **Captures Burp à joindre par Imane** (Repeater : tests 1, 3, 11, 15 ; Intruder : tests 20 et 20b)
 
 ---
@@ -20,13 +28,19 @@
 | Catégorie | Critique | Élevé | Moyen | Faible | Info |
 |-----------|:--------:|:-----:|:-----:|:------:|:----:|
 | Autorisation | | | | | 1 |
-| Paiement | | | | 1 | 1 |
+| Paiement | | | | | 2 |
 | Authentification | | 2 | 1 | | |
 | Exploitation (hors plan) | | | 1 | | |
-| **Total** | 0 | 2 | 2 | 1 | 2 |
+| **Total** | 0 | 2 | 2 | 0 | 3 |
+
+Vulnérabilités ouvertes au 2026-12-19 : Vuln-04 est corrigée sur `main` et Vuln-06 n'a plus d'objet (Stripe retiré) ;
+Vuln-08 est ajoutée (Info).
 
 Sur les 22 tests du plan : **17 conformes, 1 non conforme (test 20), 4 non exécutables (5, 10, 16, 17)**.
 Contrôles en plus : 20b et 23 non conformes, 16b conforme, §5 non exécutable.
+
+Paiement Hyperswitch (2026-12-19) : **34 contrôles conformes sur 34**, dont les 4 tests non exécutables du 2026-12-18
+côté paiement (10, 16, 17, §5), désormais rejoués de bout en bout.
 
 **Verdict global :** ☐ Conforme ☐ Non-conformités mineures ☒ Non-conformités bloquantes
 (MFA non imposé à la connexion, et rate limit de connexion contournable, déjà relevé dans le scénario d'incident 4.3)
@@ -62,7 +76,7 @@ reçus par le client B viennent bien du contrôle d'accès et non d'identifiants
 
 | Test # | Description | Résultat | Conforme | Observation |
 |--------|-------------|----------|----------|-------------|
-| 10 | `amount: 1` dans la création de PaymentIntent | 503 (Stripe non configuré) | ☐ Oui ☐ Non — **non exécutable** | Lecture du code : le montant vient de `commande.montant_centimes`, `amount` est ignoré. Le 503 renvoie le message brut de Stripe (Vuln-04) |
+| 10 | `amount: 1` et `currency: USD` dans la création du paiement (rejoué le 2026-12-19, Hyperswitch) | 201 ; chez Hyperswitch : `amount 650000`, `currency MAD` (test 10b) | ☒ Oui ☐ Non | Le 2026-12-18 : non exécutable (Stripe non configuré, Vuln-04) |
 | 11 | `montant_centimes: 1` dans `POST /api/commandes/` | 400 `{"montant_centimes":["Champ non autorisé."]}` | ☒ Oui ☐ Non | Champ refusé (StrictFieldsMixin) |
 
 ### 2.4 Falsification d'état
@@ -72,15 +86,65 @@ reçus par le client B viennent bien du contrôle d'accès et non d'identifiants
 | 12 | `PATCH /api/commandes/{A}/` `{"etat":"payee"}` | 405 | ☒ Oui ☐ Non | |
 | 13 | `PUT /api/commandes/{A}/` `{"etat":"livree", …}` | 405 | ☒ Oui ☐ Non | |
 
-### 2.5 Webhook Stripe
+### 2.5 Paiement Hyperswitch (rejoué le 2026-12-19)
+
+Les anciens tests 14 à 17 (webhook Stripe) sont remplacés par leurs équivalents Hyperswitch. Plan : section 3 de
+`BURP_PLAN_TEST.md` v2.0.
+
+**Création et parcours**
 
 | Test # | Description | Résultat | Conforme | Observation |
 |--------|-------------|----------|----------|-------------|
-| 14 | Webhook sans `Stripe-Signature` | 400 `Signature invalide.` | ☒ Oui ☐ Non | |
-| 15 | Webhook avec `Stripe-Signature: t=1,v1=invalide` | 400 `Signature invalide.` | ☒ Oui ☐ Non | |
-| 16 | Signature valide, payload modifié | — | ☐ Oui ☐ Non — **non exécutable** | `STRIPE_WEBHOOK_SECRET` vide : `docker-compose.yml` ne le transmet pas au backend (Vuln-06) |
-| 16b | Événement signé avec un secret **vide** | 400 `Signature invalide.` | ☒ Oui ☐ Non | Pas d'acceptation par défaut quand le secret manque (échec fermé) |
-| 17 | Rejeu du même `event_id` | — | ☐ Oui ☐ Non — **non exécutable** | Même raison que le test 16 ; l'idempotence reste couverte par les tests unitaires |
+| §5 | Clés de la réponse de `create-payment-intent` | `['client_secret', 'payment_id']` | ☒ Oui ☐ Non | Ni montant ni donnée de carte |
+| 3b | `create-payment-intent` sur la commande d'un autre client | 404 `No Commande matches the given query.` | ☒ Oui ☐ Non | Message par défaut toujours présent (Vuln-05) |
+| 24 | Commande déjà payée | 400 `Cette commande ne peut pas être payée.` | ☒ Oui ☐ Non | |
+| 25 | Sans jeton | 401 | ☒ Oui ☐ Non | |
+| 26 | `commande_id` = `../../admin` | 400 `Doit être un UUID valide.` | ☒ Oui ☐ Non | |
+| 27 | Carte 4242… confirmée chez Hyperswitch (clé publique + `client_secret`, comme le SDK) | `succeeded` via `stripe_test`, commande `payee` après le webhook, reçu émis | ☒ Oui ☐ Non | Livraison seulement après le webhook (PR 90) |
+| 28 | Carte 4000 0000 0000 0002 | `failed`, commande `en_attente_paiement` | ☒ Oui ☐ Non | |
+| §5b | Numéro de carte dans le journal du backend | Absent | ☒ Oui ☐ Non | SAQ A : la carte ne va qu'à 8080/9050 |
+
+**Webhook HMAC-SHA512**
+
+| Test # | Description | Résultat | Conforme | Observation |
+|--------|-------------|----------|----------|-------------|
+| 14 | Sans `X-Webhook-Signature-512` | 400 `Signature invalide.` | ☒ Oui ☐ Non | |
+| 15 / 15b | Signature `00` / signé avec une autre clé | 400 / 400 | ☒ Oui ☐ Non | |
+| 16 | Signature valide d'un autre corps | 400 | ☒ Oui ☐ Non | Le 2026-12-18 : non exécutable (Vuln-06) |
+| 17 | Même événement signé deux fois | `ok` puis `already_processed` | ☒ Oui ☐ Non | Idem |
+| 29 | `payment_succeeded` signé avec la vraie clé, `payment_id` inconnu | 503 `Vérification du paiement impossible.` ; commande en attente | ☒ Oui ☐ Non | Voir observation O-1 |
+| 30 | `payment_succeeded` signé avec la vraie clé, vrai paiement non confirmé d'une autre commande | 200 `{"status":"ignored"}` ; commande en attente, aucun reçu | ☒ Oui ☐ Non | La relecture par l'API fait foi (TP2 Q31) |
+| 31 | `payment_id` = `../refunds` | 503, aucun appel hors `/payments/{id}` | ☒ Oui ☐ Non | Liste blanche `[A-Za-z0-9_-]` |
+| 32 | Corps tronqué correctement signé | 400 `Payload invalide.` | ☒ Oui ☐ Non | |
+| 33 | `refund_failed` signé, `refund_id` inconnu | 200 `ok`, aucun effet | ☒ Oui ☐ Non | Vuln-08 |
+
+**Remboursement administrateur**
+
+| Test # | Description | Résultat | Conforme | Observation |
+|--------|-------------|----------|----------|-------------|
+| 34 | Jeton du client propriétaire | 403 | ☒ Oui ☐ Non | |
+| 35 | Sans jeton | 401 | ☒ Oui ☐ Non | |
+| 36 | UUID inconnu (admin) | 404 `Non trouvé.` | ☒ Oui ☐ Non | |
+| 37 | Commande non payée | 409 `Cette commande n'a pas été payée.` | ☒ Oui ☐ Non | |
+| 38 / 38b | Motif de 1 / 300 caractères | 400 / 400 | ☒ Oui ☐ Non | |
+| 39 | Commande payée | 201, statut `reussi`, 650000 MAD | ☒ Oui ☐ Non | |
+| 40 | Deuxième demande | 409 `Cette commande a déjà été remboursée.` | ☒ Oui ☐ Non | |
+| 41 | Deux demandes simultanées | `[201, 409]`, un seul remboursement en base | ☒ Oui ☐ Non | Verrou `select_for_update` + OneToOne |
+| 42 | Journal d'audit | Succès et refus tracés (`remboursement`) | ☒ Oui ☐ Non | |
+
+**CSP et test de cartes**
+
+| Test # | Description | Résultat | Conforme | Observation |
+|--------|-------------|----------|----------|-------------|
+| 43 | En-tête CSP de `GET /` | `script-src 'self' http://localhost:9050`, `frame-src http://localhost:9050`, `object-src 'none'`, `frame-ancestors 'none'` | ☒ Oui ☐ Non | `style-src 'unsafe-inline'` relevé aussi par ZAP (`ZAP_RESULTATS.md`) |
+| 44 | Navigateur : script `cdn.jsdelivr.net`, script en ligne, `fetch`, image, iframe vers `example.com` | 5 violations `securitypolicyviolation`, tout bloqué | ☒ Oui ☐ Non | |
+| 45 | 4 essais de la carte refusée depuis la même IP | `200 failed`, `200 failed`, `400 IR_16`, `400 IR_16` | ☒ Oui ☐ Non | Blocage au 3e essai (`card_ip_blocking_threshold = 3`) |
+
+**Observation O-1 (sans gravité) :** un faux `payment_succeeded` dont le `payment_id` est inconnu de Hyperswitch reçoit
+503 (Hyperswitch répond 404 à la relecture, traitée comme une panne) et non `{"status":"ignored"}` comme l'indique
+`PAIEMENT_HYPERSWITCH.md` §6. Aucune livraison n'a lieu et l'événement n'est pas enregistré. Seul effet : un vrai
+webhook mal formé de ce type serait renvoyé par Hyperswitch au lieu d'être écarté. Correction possible (P2) :
+distinguer 404 des autres erreurs dans `hyperswitch_client` et répondre `ignored`.
 
 ### 2.6 Authentification
 
@@ -100,10 +164,12 @@ reçus par le client B viennent bien du contrôle d'accès et non d'identifiants
 |-------|----------|
 | Tests BOLA → 404 (et pas 403) | ☒ Oui (tests 1 à 4) ; test 5 non exécutable |
 | Aucun endpoint admin accessible avec un jeton client | ☒ Oui (tests 6 à 9) |
-| Webhook : signatures invalides rejetées | ☒ Oui (14, 15, 16b) ; signature valide non testable (16, 17) |
+| Webhook : signatures invalides rejetées | ☒ Oui (14, 15, 15b, 16, 17, 2026-12-19) ; un webhook signé n'est cru qu'après relecture par l'API (29, 30) |
 | Rate limiting actif sur `/api/auth/connexion/` | ☐ Partiel : actif mais contournable et réparti par worker |
-| Montants calculés côté serveur | ☒ Oui pour la commande (11) ; PaymentIntent vérifié par lecture du code seulement (10) |
-| Seul `client_secret` transmis (pas de donnée de carte) | ☐ Non exécutable (Stripe non configuré). Par lecture du code, la réponse contient `client_secret` et `payment_intent_id`, aucun montant ni donnée de carte |
+| Montants calculés côté serveur | ☒ Oui (11 ; 10 et 10b chez Hyperswitch le 2026-12-19) |
+| Seul `client_secret` transmis (pas de donnée de carte) | ☒ Oui : `client_secret` et `payment_id` (§5), numéro de carte absent du journal (§5b) |
+| Remboursement : admin seulement, un par commande | ☒ Oui (34 à 42, y compris en parallèle) |
+| CSP : script ou iframe d'un autre domaine bloqué | ☒ Oui (43, 44) |
 
 ---
 
@@ -164,7 +230,7 @@ reçus par le client B viennent bien du contrôle d'accès et non d'identifiants
 | **Menace STRIDE** | Information disclosure |
 | **Recommandation** | Message générique au client, détail seulement dans les logs. |
 | **Propriétaire proposé** | P2 (`apps/payments`) |
-| **Statut** | Corrigé sur la branche `fix/p2-securite-revue` (commit `613efff`, poussé), en attente de fusion sur `main` |
+| **Statut** | Corrigé sur `main` : la vue Hyperswitch renvoie « Le service de paiement est indisponible. » et ne journalise que le détail (2026-12-19) |
 
 ### Vuln-05 : Messages 404 qui révèlent les noms de modèles
 
@@ -177,7 +243,7 @@ reçus par le client B viennent bien du contrôle d'accès et non d'identifiants
 | **Menace STRIDE** | Information disclosure (mineure) |
 | **Recommandation** | Lever `NotFound()` sans message, comme `Introuvable404Mixin`. |
 | **Propriétaire proposé** | P2 (`apps/payments`) |
-| **Statut** | Ouvert |
+| **Statut** | Ouvert (toujours reproduit le 2026-12-19, test 3b) |
 
 ### Vuln-06 : `STRIPE_WEBHOOK_SECRET` (et les clés Stripe) non transmis au backend par `docker-compose.yml`
 
@@ -189,7 +255,7 @@ reçus par le client B viennent bien du contrôle d'accès et non d'identifiants
 | **Menace STRIDE** | T04 (le contrôle n'a pas pu être vérifié de bout en bout) |
 | **Recommandation** | Ajouter `STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}` et `STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}` (clés de **test** Stripe dans `.env`), puis rejouer les tests 10, 16, 17 et §5. |
 | **Propriétaire proposé** | P4 (`docker-compose.yml`), P2 pour rejouer |
-| **Statut** | Ouvert |
+| **Statut** | Sans objet depuis le passage à Hyperswitch : les clés `HYPERSWITCH_*` sont transmises au backend et les tests 10, 16, 17 et §5 ont été rejoués le 2026-12-19 |
 
 ### Vuln-07 : MFA non imposé à la connexion
 
@@ -205,6 +271,20 @@ reçus par le client B viennent bien du contrôle d'accès et non d'identifiants
 | **Propriétaire proposé** | P1 (`apps/auth`) |
 | **Statut** | Ouvert (correctif P1 en attente de fusion) |
 
+### Vuln-08 : Webhooks de remboursement crus sur la seule signature
+
+| Champ | Valeur |
+|-------|--------|
+| **Sévérité** | Info |
+| **Test #** | 33 |
+| **Endpoint** | `POST /api/payments/webhook/` (événements `refund_*`) |
+| **Description** | Pour `payment_succeeded`, le backend relit le paiement auprès de Hyperswitch avant d'agir. Pour `refund_*`, `maj_remboursement_depuis_webhook` met à jour le statut du remboursement à partir du corps du webhook, sans relecture. Avec la clé de signature volée, un attaquant peut faire passer un remboursement réussi à « échec » dans SecOnDemand, ce qui rouvre la possibilité d'une nouvelle demande (Hyperswitch refuserait toutefois un second remboursement au-delà du montant payé). |
+| **Preuve** | Test 33 : `refund_failed` signé accepté (200 `ok`) ; lecture de `apps/payments/services.py`, `maj_remboursement_depuis_webhook`. |
+| **Menace STRIDE** | Tampering — T19, T22 (suppose la clé de signature compromise, T21) |
+| **Recommandation** | Relire le remboursement par `GET /refunds/{refund_id}` avant de changer son statut, comme pour les paiements. |
+| **Propriétaire proposé** | P2 (`apps/payments`) |
+| **Statut** | Ouvert |
+
 ---
 
 ## 4. Actions correctives
@@ -214,9 +294,10 @@ reçus par le client B viennent bien du contrôle d'accès et non d'identifiants
 | Vuln-01 | `NUM_PROXIES = 1` ou écraser `X-Forwarded-For` dans nginx ; fusionner le verrouillage par compte | P4, P1 | Avant la démo 4.4 | À créer |
 | Vuln-02 | Cache Redis partagé pour le rate limiting | P4 | Avant la démo 4.4 | À créer |
 | Vuln-03 | Créer `/app/stockage_rapports` dans le Dockerfile avant le `chown` | P4, P3 | Avant la démo 4.4 | À créer |
-| Vuln-04 | Corrigé sur la branche `fix/p2-securite-revue` (commit `613efff`, poussé), en attente de fusion sur `main` | P2 | Immédiat | PR à ouvrir |
+| Vuln-04 | Corrigé sur `main` (message générique, détail dans le journal) | P2 | Fait | — |
 | Vuln-05 | `NotFound()` générique dans `apps/payments` | P2 | Avec Vuln-04 | — |
-| Vuln-06 | Transmettre les clés Stripe de test au backend, puis rejouer 10, 16, 17, §5 | P4, puis P2 | Avant la démo 4.4 | À créer |
+| Vuln-06 | Sans objet (Hyperswitch) ; 10, 16, 17, §5 rejoués le 2026-12-19 | — | Fait | — |
+| Vuln-08 | Relire le remboursement par l'API avant de changer son statut | P2 | Avant la démo 4.4 | — |
 | Vuln-07 | Jeton intermédiaire `mfa_required`, JWT délivrés seulement après `/api/auth/mfa/verifier/` : relire et fusionner la PR `feat/p1-mfa-verrouillage-supervision` (6e15015), puis rejouer le test 23 | P1 | Avant la démo 4.4 | PR existante |
 
 ---
@@ -228,5 +309,9 @@ falsification d'état et de montant) sont conformes. Les points bloquants sont l
 imposé à la connexion (Vuln-07), et le rate limit de connexion est contournable par `X-Forwarded-For` et réparti par worker. Le dépôt de rapport est cassé dans la stack Docker, et la partie
 Stripe n'a pas pu être testée de bout en bout faute de clés de test transmises au backend : les tests 5, 10, 16,
 17 et §5 sont à rejouer une fois Vuln-03 et Vuln-06 corrigées (`python docs/securite/campagne-4.2/campagne_burp.py`).
+
+Extension paiement du 2026-12-19 : le paiement Hyperswitch tient sur tous les points testés (montant, webhook signé
+et relu par l'API, rejeu, remboursement unique même en parallèle, CSP, blocage du test de cartes). Restent deux
+points d'information côté paiement (Vuln-05, Vuln-08), à traiter par P2.
 
 **Prochaine étape :** ☒ 4.3 Scénario incident (fait, PR `feature/4.3-execution`) ☐ 4.4 Démonstration d'efficacité
