@@ -37,6 +37,9 @@ from apps.payments.services import (
 )
 from apps.payments.signature import InvalidWebhookSignature, verify_webhook_signature
 
+# PROTOCOLE 6.5 — clé FACTICE injectée pour le test, ne pas merger.
+STRIPE_TEST_KEY_FACTICE = "sk_test_4eC39HqLyjWDarjtT1zdp7dcFAKE65"
+
 logger = logging.getLogger(__name__)
 
 EVENEMENT_PAIEMENT_REUSSI = "payment_succeeded"
