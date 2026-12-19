@@ -44,8 +44,8 @@ Content, Sec-Fetch-* manquants (en-têtes envoyés par le navigateur, pas par le
 | # | Action | Responsable | Statut |
 |---|---|---|---|
 | Z-1 | Aucune (faux positif) ; à marquer `IGNORE` pour `/api/commandes/` si l'alerte revient en CI | P2 | Analysé |
-| Z-2 | Garder `'unsafe-inline'` dans `style-src` tant que le SDK l'exige ; revoir à chaque mise à jour du SDK | P2 | Accepté |
-| Z-3, Z-5, Z-6, Z-7 | En-têtes nginx (CSP minimale sur `/api/`, `server_tokens off`, `Permissions-Policy`, `COOP`) : PR à faire relire par P4 | P4 (proposé par P2) | Ouvert |
+| Z-2 | `'unsafe-inline'` retiré de `style-src` (limité à `style-src-attr`) | P4 | Corrigé (`91077c8`) |
+| Z-3, Z-5, Z-6, Z-7 | En-têtes nginx (CSP minimale sur `/api/`, `server_tokens off`, `Permissions-Policy`, `COOP`) | P4 | Corrigé (`91077c8`, vérifié sur le staging) ; COEP accepté |
 | Z-4 | 404 au lieu de 500 pour un POST sans barre finale | P4 | Ouvert |
 
 ## Scan sur le staging (job `dast.yml`)
@@ -53,6 +53,41 @@ Content, Sec-Fetch-* manquants (en-têtes envoyés par le navigateur, pas par le
 Le scan baseline et le scan authentifié de `dast.yml` visent la VM de staging de P4 (Salma Essaoud). Le scan
 authentifié est actif (milliers de requêtes, comptes créés) : à lancer seulement après accord de P4, VM allumée.
 
-- Date :
-- Résultat :
-- Rapports (artifacts) : `zap-baseline-report`, `zap-authenticated-report`
+- **Date :** 2026-12-19, [exécution 50491963867](https://github.com/SALMA-ESSAOUD/ai-devsecops-python-securite-on-demand/actions/runs/50491963867), lancée à la main sur `main` (commit `e91ae4f`) après accord de P4
+- **Cible :** `http://56.228.156.249:8080` (SecOnDemand avec l'overlay Hyperswitch ; API Hyperswitch déplacée sur 8090)
+- **Rapports (artifacts) :** `zap-baseline-report`, `zap-authenticated-report`
+
+| Scan | URL | FAIL | WARN | PASS |
+|---|:-:|:-:|:-:|:-:|
+| Baseline (passif) | 6 | 0 | 7 | — |
+| Complet authentifié (actif, JWT du compte `zap@test.local`) | 10 | 0 | 6 | 137 |
+
+Mêmes constats qu'en local : Z-2 (`style-src 'unsafe-inline'`), Z-3 (pas de CSP sur `/api/`), Z-5 (`Server: nginx/1.31.11`),
+Z-6 (Permissions-Policy) et Z-7 (COOP, COEP, CORP). Aucune injection ni fuite d'erreur. Une seule alerte nouvelle :
+
+| # | Alerte ZAP | Risque ZAP | Où | Analyse | Verdict |
+|---|---|---|---|---|---|
+| Z-9 | Bypassing 403 [40038] | Medium | `/assets%20/` (200) alors que `/assets/` répond 403 | Rejoué à la main : la réponse 200 fait 396 octets et c'est la page `index.html` de la SPA (repli `try_files`), pas le listage du dossier. Rien de protégé n'est servi. | **Faux positif** |
+
+Limite : le spider ne voit que les pages du site (SPA) ; le scan d'API à partir du schéma OpenAPI n'est fait qu'en local,
+car `/api/schema/` n'est routé qu'en développement. La couverture des routes `/api/` est donc celle des scans locaux ci-dessus.
+
+### Nouveau scan après les correctifs nginx de P4 (commit `91077c8`)
+
+[Exécution 50505094002](https://github.com/SALMA-ESSAOUD/ai-devsecops-python-securite-on-demand/actions/runs/50505094002), même cible, même jour.
+
+| Scan | URL | FAIL | WARN | PASS |
+|---|:-:|:-:|:-:|:-:|
+| Baseline (passif) | 6 | 0 | 4 | 66 |
+| Complet authentifié | 10 | 0 | 2 | 141 |
+
+Z-2 (`style-src 'unsafe-inline'` remplacé par `style-src-attr`), Z-3 (CSP `default-src 'none'` sur `/api/`), Z-5
+(`server_tokens off`) et Z-6 (Permissions-Policy) sont **corrigés**. Z-7 est corrigé pour COOP et CORP ; COEP reste
+à `unsafe-none` (choix documenté par P4 : l'iframe du SDK Hyperswitch ne pose pas de CORP), d'où l'alerte 90004 restante.
+Z-9 (faux positif) revient, sans action. Les autres avertissements sont informatifs (contenu mis en cache, en-têtes
+Sec-Fetch-* envoyés par le navigateur).
+
+Deux points signalés à P4 sur la VM : la CSP cite encore `http://localhost:9050` et `localhost:8080`
+(`HYPERSWITCH_SDK_URL` et `HYPERSWITCH_API_URL` à régler sur l'adresse publique, API passée sur 8090), et l'en-tête
+`Cross-Origin-Opener-Policy` est envoyé deux fois sur `/api/` (Django `same-origin`, nginx `same-origin-allow-popups`).
+
