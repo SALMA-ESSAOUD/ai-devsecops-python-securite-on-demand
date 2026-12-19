@@ -52,7 +52,15 @@ PASSWORD_HASHERS = [
 ]
 
 # --- Django REST Framework ---------------------------------------------------
+# Nombre de reverse proxies de confiance devant Django (nginx = 1).
+# Sans ce réglage, DRF prend l'en-tête X-Forwarded-For entier comme identité
+# du client : un attaquant qui le change à chaque requête contourne la
+# limitation par IP (T01). Avec 1, seule l'adresse ajoutée par notre nginx
+# (la dernière de la liste) est retenue.
+NUM_PROXIES = int(os.environ.get("NUM_PROXIES", "1"))
+
 REST_FRAMEWORK = {
+    "NUM_PROXIES": NUM_PROXIES,
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ],
@@ -93,9 +101,15 @@ SIMPLE_JWT = {
 }
 
 # --- Cache (nécessaire pour le rate-limiting de connexion) -------------------
+# Cache partagé par tous les workers gunicorn (table PostgreSQL créée par la
+# migration audit 0002). Un cache en mémoire (LocMemCache) est propre à chaque
+# processus : avec 2 workers, le compteur du verrouillage par compte et celui
+# du throttle par IP étaient répartis entre les processus et l'attaquant
+# obtenait plus d'essais que la limite (ENF-S02, T01).
 CACHES = {
     "default": {
-        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "secondemand_cache",
     }
 }
 
@@ -189,4 +203,33 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": "/api/",
+}
+
+# --- Journaux applicatifs (ENF-S13) ------------------------------------------
+# Sortie JSON sur stdout (collectée par Docker), données sensibles masquées.
+LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO")
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "filters": {
+        "donnees_sensibles": {
+            "()": "apps.audit.journalisation.FiltreDonneesSensibles",
+        },
+    },
+    "formatters": {
+        "json": {"()": "apps.audit.journalisation.JsonFormatter"},
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "json",
+            "filters": ["donnees_sensibles"],
+        },
+    },
+    "root": {"handlers": ["console"], "level": LOG_LEVEL},
+    "loggers": {
+        "django": {"handlers": ["console"], "level": LOG_LEVEL, "propagate": False},
+        # Les requêtes SQL ne sont jamais journalisées (paramètres sensibles).
+        "django.db.backends": {"level": "WARNING", "propagate": True},
+    },
 }

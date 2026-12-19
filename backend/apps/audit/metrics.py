@@ -34,3 +34,13 @@ report_download_total = Counter(
     "secondemand_report_download_total",
     "Nombre total de téléchargements de rapports",
 )
+
+# Chaque série existe dès le démarrage, à 0. Sans cela, une série qui apparaît
+# directement à 1 (premier verrouillage, premier paiement refusé) a un
+# increase() nul pour Prometheus et l'alerte correspondante ne se déclenche pas.
+for _resultat in ("succes", "echec", "verrouille"):
+    auth_login_total.labels(result=_resultat)
+for _resultat in ("succes", "echec"):
+    auth_register_total.labels(result=_resultat)
+for _resultat in ("confirme", "echec"):
+    payment_total.labels(result=_resultat)
