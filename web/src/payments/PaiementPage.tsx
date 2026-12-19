@@ -43,7 +43,8 @@ function FormulairePaiement({
         const widgets = hyper.widgets({
           clientSecret,
           locale: "fr",
-          appearance: { theme: "midnight" },
+          // Thème clair : la carte qui contient le formulaire est claire.
+          appearance: { theme: "default" },
         });
         const element = widgets.create("payment", { layout: "tabs" });
         element.mount("#paiement-hyperswitch");

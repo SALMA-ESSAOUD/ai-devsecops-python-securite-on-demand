@@ -48,6 +48,27 @@ export default function SuiviMission() {
       );
   }, [pret, id]);
 
+  // Après un paiement accepté par Hyperswitch, la commande ne passe « payée »
+  // qu'à la réception du webhook signé (TP2, Q21). On relit la commande
+  // quelques secondes en attendant, au lieu d'annoncer le succès trop tôt.
+  const enAttenteWebhook = paiementReussi && commande?.etat === "en_attente_paiement";
+  useEffect(() => {
+    if (!enAttenteWebhook || !estUuid(id)) return;
+    let essais = 0;
+    const minuterie = window.setInterval(() => {
+      essais += 1;
+      lireCommande(id)
+        .then((c) => {
+          if (c.etat !== "en_attente_paiement" || essais >= 15) {
+            window.clearInterval(minuterie);
+            setCommande(c);
+          }
+        })
+        .catch(() => window.clearInterval(minuterie));
+    }, 2000);
+    return () => window.clearInterval(minuterie);
+  }, [enAttenteWebhook, id]);
+
   async function telecharger() {
     if (!commande || !rapport || telechargement) return;
     setErreur(null);
@@ -64,7 +85,14 @@ export default function SuiviMission() {
   return (
     <Page titre="Suivi de mission">
       <p><Link to="/missions" style={styles.lienRetour}>← Mes missions</Link></p>
-      {paiementReussi && <Alerte message="Paiement effectué avec succès !" type="succes" />}
+      {paiementReussi && commande && commande.etat !== "en_attente_paiement" && (
+        <Alerte message="Paiement effectué avec succès !" type="succes" />
+      )}
+      {enAttenteWebhook && (
+        <p role="status" style={styles.petit}>
+          Paiement accepté par la banque, confirmation en cours… Cette page se met à jour toute seule.
+        </p>
+      )}
       {erreurAffichee && <Alerte message={erreurAffichee} />}
       {!commande && !erreurAffichee && <p>Chargement…</p>}
       {commande && (
@@ -75,7 +103,7 @@ export default function SuiviMission() {
             <p>Périmètre : <strong>{commande.perimetre_valeur}</strong></p>
             <p>Montant : <strong>{formatPrix(commande.montant_centimes, commande.devise)}</strong></p>
             <p style={styles.petit}>Référence : <span style={styles.code}>{commande.id}</span></p>
-            {commande.etat === "en_attente_paiement" && (
+            {commande.etat === "en_attente_paiement" && !enAttenteWebhook && (
               // Page de paiement fournie par le module Paiements (P2).
               <Link to={`/paiement/${commande.id}`} style={{ ...styles.bouton, textDecoration: "none", display: "inline-block" }}>
                 Payer la commande
