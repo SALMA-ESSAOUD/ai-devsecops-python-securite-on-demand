@@ -18,7 +18,10 @@
 > pas été rejoués ce jour : leurs résultats du 2026-12-18 restent valables tant que les correctifs P1/P4 ne sont pas fusionnés.
 > Résultats bruts : `docs/securite/campagne-paiement/resultats-2026-12-19.json` (aucun jeton, `client_secret` ni clé).
 
-- [ ] **Captures Burp à joindre par Imane** (paiement : tests 16, 30 et 41 en Repeater, 45 en Intruder)
+- [x] **Captures Burp du paiement** (2026-12-19, requêtes du script passées par le proxy Burp, port 8090 car Hyperswitch occupe 8080) :
+  `docs/securite/campagne-paiement/captures/` : test 16 (corps modifié, 400), test 30 (faux webhook signé, `ignored`),
+  test 41 (deux remboursements simultanés : 201 et 409), test 45 (4 essais de carte, blocage `IR_16`).
+  Les jetons JWT et `client_secret` des requêtes ne figurent sur aucune capture.
 - [ ] **Captures Burp à joindre par Imane** (Repeater : tests 1, 3, 11, 15 ; Intruder : tests 20 et 20b)
 
 ---
