@@ -326,4 +326,6 @@ le code par la PR 48, fusionnée sur `main`. Les tests 20, 20b et 23 restent à 
 Vuln-03 est toujours ouverte. Vuln-05 et Vuln-08 sont corrigées (PR 94). En refaisant un paiement complet dans le
 navigateur, j'ai trouvé un nouveau point, R-1 : un paiement fait avec le formulaire du SDK ne peut pas être
 remboursé, car le type de carte n'est pas enregistré (`Missing required param: payment_method_type`). La
-campagne ne l'avait pas vu car le script confirmait les paiements par l'API. Détail dans `RAPPORT_P2.md`, §3.3.
+campagne ne l'avait pas vu car le script confirmait les paiements par l'API. Cause : table des BIN vide dans
+Hyperswitch auto-hébergé ; corrigé par `campagne-paiement/cartes_test_bin.sql` (PR 104). Détail dans
+`RAPPORT_P2.md`, §3.3.

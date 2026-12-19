@@ -140,7 +140,8 @@ erreur affiche la page de débogage (voir A02).
 Autre cas trouvé en refaisant un paiement dans le navigateur le 19 décembre (R-1) : Hyperswitch refuse de
 rembourser un paiement fait avec le formulaire du SDK, car le type de carte n'a pas été enregistré. L'erreur est
 bien gérée (message neutre pour l'administrateur, détail dans les journaux, rien n'est remboursé à tort), mais la
-fonction ne marche pas pour ces paiements. La correction est dans ma partie.
+fonction ne marchait pas pour ces paiements. Cause : la table des BIN de Hyperswitch auto-hébergé était vide.
+Corrigé par un script SQL qui déclare les BIN des cartes de test (PR 104).
 
 ---
 
@@ -201,5 +202,5 @@ Groq est filtrée avant d'être affichée. *Couvert.*
 | A07 Authentification | Couvert | Rejouer les tests Burp 20, 20b et 23 |
 | A08 Intégrité | Couvert | — |
 | A09 Journalisation | Couvert | — |
-| A10 Situations exceptionnelles | Partiel | Corriger le 500 sur un POST sans « / » (Z-4) et le remboursement refusé après un paiement par le SDK (R-1) |
+| A10 Situations exceptionnelles | Partiel | Corriger le 500 sur un POST sans « / » (Z-4) ; lancer le script SQL de R-1 sur le staging |
 | API1 à API10 | 8 couverts, 2 partiels | Mêmes points que A02 |
