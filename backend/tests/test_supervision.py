@@ -264,3 +264,15 @@ def test_purge_duree_trop_courte_refusee(journal):
     with pytest.raises(CommandError):
         _purger("--jours", "1")
     assert AuditLog.objects.count() == 4
+
+
+def test_series_prometheus_initialisees_a_zero():
+    """Une série absente puis à 1 a un increase() nul : les alertes « compte
+    verrouillé » et « anomalie de paiement » exigent des séries à 0 dès le
+    démarrage."""
+    for nom, label in [
+        ("secondemand_auth_login_total", "verrouille"),
+        ("secondemand_payment_total", "echec"),
+        ("secondemand_payment_total", "confirme"),
+    ]:
+        assert REGISTRY.get_sample_value(nom, {"result": label}) is not None
