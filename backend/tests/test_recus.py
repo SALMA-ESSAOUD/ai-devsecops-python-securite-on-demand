@@ -55,7 +55,7 @@ class RecuCreationTest(TestCase):
             perimetre_type="domaine",
             perimetre_valeur="exemple-fictif.com",
         )
-        mark_commande_paid(str(commande.pk))
+        mark_commande_paid(commande, "pay_alice")
         self.assertEqual(Recu.objects.filter(commande=commande).count(), 1)
 
     def test_recu_idempotent(self):
@@ -66,8 +66,9 @@ class RecuCreationTest(TestCase):
             perimetre_type="domaine",
             perimetre_valeur="exemple-fictif.com",
         )
-        mark_commande_paid(str(commande.pk))
-        mark_commande_paid(str(commande.pk))  # second appel idempotent
+        mark_commande_paid(commande, "pay_bob")
+        commande.refresh_from_db()
+        mark_commande_paid(commande, "pay_bob")  # second appel idempotent
         self.assertEqual(Recu.objects.filter(commande=commande).count(), 1)
 
 
@@ -91,7 +92,7 @@ class RecuAPITest(TestCase):
             user=user,
             montant_centimes=5000,
             devise="eur",
-            reference_stripe="pi_test_123",
+            reference_paiement="pay_test_123",
         )
 
     def test_liste_recus_authentifie(self):

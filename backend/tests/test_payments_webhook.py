@@ -1,24 +1,40 @@
-"""Tests de l'API PaymentIntent et du webhook Stripe (tâche 2.4)."""
-from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+"""Création du paiement et webhook Hyperswitch (TP2, parties 2, 3 et 5).
+
+Aucun appel réseau : le client Hyperswitch est simulé.
+"""
+
+import hashlib
+import hmac
+import json
+import secrets
+from unittest.mock import patch
 
 import pytest
-import stripe
+from django.conf import settings
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts.models import User
+from apps.audit.models import ActionType, AuditLog
 from apps.catalogue.models import Offre
 from apps.missions.models import Commande, EtatCommande
-from apps.payments.models import ProcessedStripeEvent
+from apps.payments.hyperswitch_client import HyperswitchError
+from apps.payments.models import ProcessedPaymentEvent, Recu
 
 pytestmark = pytest.mark.django_db
 
 URL_CREATE = "/api/payments/create-payment-intent/"
 URL_WEBHOOK = "/api/payments/webhook/"
+CREER = "apps.payments.views.hyperswitch_client.creer_paiement"
+LIRE = "apps.payments.services.hyperswitch_client.lire_paiement"
 
 
 # ── Fixtures ──────────────────────────────────────────────────────────────────
+
+
+@pytest.fixture(autouse=True)
+def cle_webhook(settings):
+    settings.HYPERSWITCH_WEBHOOK_KEY = "cle-webhook-" + secrets.token_hex(24)
 
 
 @pytest.fixture
@@ -54,246 +70,238 @@ def api_client(client_user):
     return client
 
 
-# ── Tests CreatePaymentIntentView ─────────────────────────────────────────────
+def _evenement(commande_id, event_type="payment_succeeded", payment_id="pay_test"):
+    return json.dumps(
+        {
+            "merchant_id": "merchant_test",
+            "event_id": f"evt_{secrets.token_hex(8)}",
+            "event_type": event_type,
+            "content": {
+                "type": "payment_details",
+                "object": {
+                    "payment_id": payment_id,
+                    "status": "succeeded",
+                    "metadata": {"commande_id": str(commande_id)},
+                },
+            },
+            "timestamp": "2026-12-19T10:00:00Z",
+        }
+    ).encode()
 
 
-@patch("apps.payments.views.stripe.PaymentIntent.create")
-def test_create_payment_intent_success(mock_create, api_client, commande):
-    mock_pi = MagicMock()
-    mock_pi.client_secret = "pi_test_secret"
-    mock_pi.id = "pi_test_id"
-    mock_create.return_value = mock_pi
+def _signer(payload: bytes, cle: str | None = None) -> str:
+    cle = cle or settings.HYPERSWITCH_WEBHOOK_KEY
+    return hmac.new(cle.encode(), payload, hashlib.sha512).hexdigest()
+
+
+def _webhook(payload: bytes, signature: str | None = None):
+    entetes = {}
+    if signature is not None:
+        entetes["HTTP_X_WEBHOOK_SIGNATURE_512"] = signature
+    return APIClient().post(
+        URL_WEBHOOK, data=payload, content_type="application/json", **entetes
+    )
+
+
+def _paiement_api(commande, **surcharges):
+    paiement = {
+        "payment_id": "pay_test",
+        "status": "succeeded",
+        "amount": commande.montant_centimes,
+        "currency": commande.devise.upper(),
+        "metadata": {"commande_id": str(commande.id)},
+    }
+    paiement.update(surcharges)
+    return paiement
+
+
+# ── Création du paiement ─────────────────────────────────────────────────────
+
+
+@patch(CREER)
+def test_creation_paiement(mock_creer, api_client, commande):
+    mock_creer.return_value = {
+        "payment_id": "pay_123",
+        "client_secret": "pay_123_secret_abc",
+        "status": "requires_payment_method",
+    }
 
     response = api_client.post(
-        URL_CREATE,
-        {"commande_id": str(commande.id)},
-        format="json",
+        URL_CREATE, {"commande_id": str(commande.id)}, format="json"
     )
 
     assert response.status_code == 201
-    assert "client_secret" in response.data
-    assert "payment_intent_id" in response.data
-    assert response.data["client_secret"] == "pi_test_secret"
-    assert response.data["payment_intent_id"] == "pi_test_id"
-    mock_create.assert_called_once_with(
-        amount=commande.montant_centimes,
-        currency=commande.devise.lower(),
-        metadata={"commande_id": str(commande.id)},
+    assert response.data == {
+        "client_secret": "pay_123_secret_abc",
+        "payment_id": "pay_123",
+    }
+    # Montant et devise viennent de la commande, jamais du client.
+    mock_creer.assert_called_once_with(
+        montant_centimes=commande.montant_centimes,
+        devise=commande.devise,
+        commande_id=str(commande.id),
     )
+    assert AuditLog.objects.filter(action=ActionType.PAIEMENT_INITIE).count() == 1
 
 
-def test_create_payment_intent_commande_not_found(api_client, commande, autre_user):
-    """La commande appartient à un autre utilisateur → 404 (BOLA)."""
-    other_client = APIClient()
-    token = RefreshToken.for_user(autre_user).access_token
-    other_client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
-
-    response = other_client.post(
+@patch(CREER)
+def test_montant_envoye_par_le_client_ignore(mock_creer, api_client, commande):
+    mock_creer.return_value = {"payment_id": "pay_1", "client_secret": "s"}
+    api_client.post(
         URL_CREATE,
-        {"commande_id": str(commande.id)},
+        {"commande_id": str(commande.id), "amount": 1, "montant_centimes": 1},
         format="json",
     )
-
-    assert response.status_code == 404
-
-
-def test_create_payment_intent_already_paid(api_client, commande):
-    """Commande déjà payée → 400."""
-    commande.marquer_payee()
-
-    with patch("apps.payments.views.stripe.PaymentIntent.create") as mock_create:
-        response = api_client.post(
-            URL_CREATE,
-            {"commande_id": str(commande.id)},
-            format="json",
-        )
-
-    assert response.status_code == 400
-    mock_create.assert_not_called()
+    assert mock_creer.call_args.kwargs["montant_centimes"] == commande.montant_centimes
 
 
-def test_create_payment_intent_unauthenticated(commande):
-    """Requête sans token → 401."""
-    client = APIClient()
-    response = client.post(
-        URL_CREATE,
-        {"commande_id": str(commande.id)},
-        format="json",
-    )
-    assert response.status_code == 401
-
-
-# ── Tests StripeWebhookView ───────────────────────────────────────────────────
-
-
-@patch("apps.payments.views.mark_commande_paid")
-@patch("apps.payments.views.stripe.Webhook.construct_event")
-def test_webhook_payment_succeeded(mock_construct, mock_mark, commande):
-    mock_construct.return_value = SimpleNamespace(
-        id="evt_test_succeeded",
-        type="payment_intent.succeeded",
-        data=SimpleNamespace(
-            object=SimpleNamespace(
-                id="pi_test",
-                metadata={"commande_id": str(commande.id)},
-            )
-        ),
-    )
-
-    client = APIClient()
-    response = client.post(
-        URL_WEBHOOK,
-        data=b'{"type":"payment_intent.succeeded"}',
-        content_type="application/json",
-        HTTP_STRIPE_SIGNATURE="t=1,v1=sig",
-    )
-
-    assert response.status_code == 200
-    assert response.data["status"] == "ok"
-    mock_mark.assert_called_once_with(
-        str(commande.id),
-        payment_intent_id="pi_test",
-        montant_recu=None,
-        devise_recue=None,
-    )
-
-
-@patch("apps.payments.views.stripe.Webhook.construct_event")
-def test_webhook_invalid_signature(mock_construct):
-    mock_construct.side_effect = stripe.error.SignatureVerificationError(
-        "Invalid signature", "sig_header"
-    )
-
-    client = APIClient()
-    response = client.post(
-        URL_WEBHOOK,
-        data=b'{"type":"payment_intent.succeeded"}',
-        content_type="application/json",
-        HTTP_STRIPE_SIGNATURE="t=bad,v1=bad",
-    )
-
-    assert response.status_code == 400
-
-
-@patch("apps.payments.views.mark_commande_paid")
-@patch("apps.payments.views.stripe.Webhook.construct_event")
-def test_webhook_replay_attack(mock_construct, mock_mark, commande):
-    """Un event déjà enregistré ne déclenche pas mark_commande_paid."""
-    ProcessedStripeEvent.objects.create(
-        event_id="evt_replay_001",
-        event_type="payment_intent.succeeded",
-    )
-
-    mock_construct.return_value = SimpleNamespace(
-        id="evt_replay_001",
-        type="payment_intent.succeeded",
-        data=SimpleNamespace(
-            object=SimpleNamespace(
-                id="pi_test",
-                metadata={"commande_id": str(commande.id)},
-            )
-        ),
-    )
-
-    client = APIClient()
-    response = client.post(
-        URL_WEBHOOK,
-        data=b'{"type":"payment_intent.succeeded"}',
-        content_type="application/json",
-        HTTP_STRIPE_SIGNATURE="t=1,v1=sig",
-    )
-
-    assert response.status_code == 200
-    assert response.data["status"] == "already_processed"
-    mock_mark.assert_not_called()
-
-
-# ── Revue de sécurité P2 : pas de fuite d'erreur, montant vérifié ─────────────
-
-
-@patch("apps.payments.views.stripe.PaymentIntent.create")
-def test_create_payment_intent_erreur_stripe_generique(
-    mock_create, api_client, commande
-):
-    """Le détail de l'erreur Stripe n'est jamais renvoyé au client."""
-    mock_create.side_effect = stripe.error.StripeError(
-        "Invalid API Key provided: sk_test_****abcd"
-    )
+@patch(CREER, side_effect=HyperswitchError("injoignable"))
+def test_creation_paiement_service_indisponible(_mock, api_client, commande):
     response = api_client.post(
         URL_CREATE, {"commande_id": str(commande.id)}, format="json"
     )
     assert response.status_code == 503
-    assert "sk_test" not in str(response.data)
-    assert "Invalid API Key" not in str(response.data)
+    # Message neutre : aucun détail interne de l'erreur.
+    assert "injoignable" not in str(response.data)
 
 
-@patch("apps.payments.views.mark_commande_paid")
-@patch("apps.payments.views.stripe.Webhook.construct_event")
-def test_webhook_transmet_montant_et_devise(mock_construct, mock_mark, commande):
-    mock_construct.return_value = SimpleNamespace(
-        id="evt_montant",
-        type="payment_intent.succeeded",
-        data=SimpleNamespace(
-            object=SimpleNamespace(
-                id="pi_montant",
-                amount_received=commande.montant_centimes,
-                currency="eur",
-                metadata={"commande_id": str(commande.id)},
-            )
-        ),
+def test_creation_paiement_commande_d_un_autre_client(commande, autre_user):
+    """BOLA : la commande d'un autre client répond 404, sans appel à Hyperswitch."""
+    other = APIClient()
+    other.credentials(
+        HTTP_AUTHORIZATION=f"Bearer {RefreshToken.for_user(autre_user).access_token}"
     )
+    with patch(CREER) as mock_creer:
+        response = other.post(
+            URL_CREATE, {"commande_id": str(commande.id)}, format="json"
+        )
+    assert response.status_code == 404
+    mock_creer.assert_not_called()
+
+
+def test_creation_paiement_commande_deja_payee(api_client, commande):
+    commande.marquer_payee()
+    with patch(CREER) as mock_creer:
+        response = api_client.post(
+            URL_CREATE, {"commande_id": str(commande.id)}, format="json"
+        )
+    assert response.status_code == 400
+    mock_creer.assert_not_called()
+
+
+def test_creation_paiement_non_authentifie(commande):
     response = APIClient().post(
-        URL_WEBHOOK,
-        data=b"{}",
-        content_type="application/json",
-        HTTP_STRIPE_SIGNATURE="t=1,v1=sig",
+        URL_CREATE, {"commande_id": str(commande.id)}, format="json"
     )
+    assert response.status_code == 401
+
+
+# ── Webhook ──────────────────────────────────────────────────────────────────
+
+
+def test_webhook_paiement_reussi(commande):
+    payload = _evenement(commande.id)
+    with patch(LIRE, return_value=_paiement_api(commande)) as mock_lire:
+        response = _webhook(payload, _signer(payload))
+
     assert response.status_code == 200
-    mock_mark.assert_called_once_with(
-        str(commande.id),
-        payment_intent_id="pi_montant",
-        montant_recu=commande.montant_centimes,
-        devise_recue="eur",
-    )
+    assert response.data == {"status": "ok"}
+    mock_lire.assert_called_once_with("pay_test")
+    commande.refresh_from_db()
+    assert commande.etat == EtatCommande.PAYEE
+    recu = Recu.objects.get(commande=commande)
+    assert recu.reference_paiement == "pay_test"
+    assert recu.montant_centimes == commande.montant_centimes
 
 
-def test_montant_incoherent_ne_marque_pas_payee(commande):
-    from apps.payments.models import Recu
-    from apps.payments.services import mark_commande_paid
+def test_webhook_sans_signature_refuse(commande):
+    payload = _evenement(commande.id)
+    with patch(LIRE) as mock_lire:
+        response = _webhook(payload)
+    assert response.status_code == 400
+    mock_lire.assert_not_called()
+    commande.refresh_from_db()
+    assert commande.etat == EtatCommande.EN_ATTENTE_PAIEMENT
 
-    mark_commande_paid(
-        str(commande.id),
-        payment_intent_id="pi_x",
-        montant_recu=commande.montant_centimes - 1,
-        devise_recue=commande.devise,
-    )
+
+def test_faux_webhook_mauvaise_cle_refuse(commande):
+    """TP2 Q30 : faux webhook signé avec une autre clé."""
+    payload = _evenement(commande.id)
+    with patch(LIRE) as mock_lire:
+        response = _webhook(payload, _signer(payload, "z" * 48))
+    assert response.status_code == 400
+    mock_lire.assert_not_called()
+    commande.refresh_from_db()
+    assert commande.etat == EtatCommande.EN_ATTENTE_PAIEMENT
+
+
+@pytest.mark.parametrize(
+    "surcharges",
+    [
+        {"status": "requires_payment_method"},
+        {"status": "failed"},
+        {"amount": 1},
+        {"currency": "USD"},
+        {"metadata": {}},
+        {"metadata": {"commande_id": "pas-un-uuid"}},
+    ],
+)
+def test_webhook_signe_mais_non_confirme_par_api(commande, surcharges):
+    """TP2 Q31 : même avec la vraie clé, un faux avis de paiement ne suffit pas.
+
+    L'API Hyperswitch fait foi : statut, montant, devise et commande_id
+    doivent correspondre."""
+    payload = _evenement(commande.id)
+    with patch(LIRE, return_value=_paiement_api(commande, **surcharges)):
+        response = _webhook(payload, _signer(payload))
+
+    assert response.status_code == 200
+    assert response.data == {"status": "ignored"}
     commande.refresh_from_db()
     assert commande.etat == EtatCommande.EN_ATTENTE_PAIEMENT
     assert not Recu.objects.filter(commande=commande).exists()
+    assert AuditLog.objects.filter(action=ActionType.PAIEMENT_ECHEC).exists()
 
 
-def test_devise_incoherente_ne_marque_pas_payee(commande):
-    from apps.payments.services import mark_commande_paid
+def test_webhook_api_injoignable_renvoie_503_et_pourra_etre_rejoue(commande):
+    payload = _evenement(commande.id)
+    with patch(LIRE, side_effect=HyperswitchError("panne")):
+        response = _webhook(payload, _signer(payload))
+    assert response.status_code == 503
+    # L'événement n'est pas marqué traité : le renvoi de Hyperswitch passera.
+    assert ProcessedPaymentEvent.objects.count() == 0
 
-    autre = "usd" if commande.devise.lower() != "usd" else "eur"
-    mark_commande_paid(
-        str(commande.id),
-        payment_intent_id="pi_x",
-        montant_recu=commande.montant_centimes,
-        devise_recue=autre,
-    )
-    commande.refresh_from_db()
-    assert commande.etat == EtatCommande.EN_ATTENTE_PAIEMENT
-
-
-def test_montant_et_devise_coherents_marquent_payee(commande):
-    from apps.payments.services import mark_commande_paid
-
-    mark_commande_paid(
-        str(commande.id),
-        payment_intent_id="pi_x",
-        montant_recu=commande.montant_centimes,
-        devise_recue=commande.devise.upper(),
-    )
+    with patch(LIRE, return_value=_paiement_api(commande)):
+        response = _webhook(payload, _signer(payload))
+    assert response.data == {"status": "ok"}
     commande.refresh_from_db()
     assert commande.etat == EtatCommande.PAYEE
+
+
+def test_webhook_rejeu(commande):
+    """Le même event_id rejoué ne produit qu'un reçu."""
+    payload = _evenement(commande.id)
+    with patch(LIRE, return_value=_paiement_api(commande)):
+        assert _webhook(payload, _signer(payload)).data == {"status": "ok"}
+        rejeu = _webhook(payload, _signer(payload))
+    assert rejeu.status_code == 200
+    assert rejeu.data == {"status": "already_processed"}
+    assert Recu.objects.filter(commande=commande).count() == 1
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [b"pas du json", b"[]", b'{"event_type": "payment_succeeded"}'],
+)
+def test_webhook_payload_mal_forme(payload):
+    assert _webhook(payload, _signer(payload)).status_code == 400
+
+
+def test_webhook_paiement_echoue_ne_paie_pas(commande):
+    payload = _evenement(commande.id, event_type="payment_failed")
+    with patch(LIRE) as mock_lire:
+        response = _webhook(payload, _signer(payload))
+    assert response.data == {"status": "ok"}
+    mock_lire.assert_not_called()
+    commande.refresh_from_db()
+    assert commande.etat == EtatCommande.EN_ATTENTE_PAIEMENT

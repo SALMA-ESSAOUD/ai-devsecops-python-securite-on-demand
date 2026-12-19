@@ -1,9 +1,9 @@
-"""Serializers pour l'API de paiement (tâche 2.4)."""
+"""Serializers pour l'API de paiement (Hyperswitch, TP2)."""
 from typing import ClassVar
 
 from rest_framework import serializers
 
-from apps.payments.models import Recu
+from apps.payments.models import Recu, Remboursement
 
 
 class CreatePaymentIntentSerializer(serializers.Serializer):
@@ -16,7 +16,7 @@ _RECU_FIELDS: ClassVar[list[str]] = [
     "commande_id",
     "montant_centimes",
     "devise",
-    "reference_stripe",
+    "reference_paiement",
     "emis_le",
     "montant_formate",
 ]
@@ -33,3 +33,25 @@ class RecuSerializer(serializers.ModelSerializer):
 
     def get_montant_formate(self, obj):
         return f"{obj.montant_centimes / 100:.2f} {obj.devise.upper()}"
+
+
+class DemandeRemboursementSerializer(serializers.Serializer):
+    motif = serializers.CharField(min_length=3, max_length=255, trim_whitespace=True)
+
+
+class RemboursementSerializer(serializers.ModelSerializer):
+    commande_id = serializers.UUIDField(source="commande.id", read_only=True)
+
+    class Meta:
+        model = Remboursement
+        fields: ClassVar[list[str]] = [
+            "id",
+            "commande_id",
+            "montant_centimes",
+            "devise",
+            "motif",
+            "statut",
+            "reference_remboursement",
+            "cree_le",
+        ]
+        read_only_fields = fields

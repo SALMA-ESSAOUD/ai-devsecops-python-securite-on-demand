@@ -118,7 +118,7 @@ def commande_b_livree(client_b, admin, offre):
         user=client_b,
         montant_centimes=commande.montant_centimes,
         devise=commande.devise,
-        reference_stripe="pi_test_bola",
+        reference_paiement="pay_test_bola",
     )
     return commande
 
@@ -162,9 +162,9 @@ def test_recu_d_un_autre_client_introuvable(client_a, commande_b_livree):
 def test_paiement_de_la_commande_d_un_autre_client_refuse(
     client_a, commande_b_attente
 ):
-    """A ne peut pas créer un PaymentIntent pour la commande de B.
+    """A ne peut pas créer un paiement pour la commande de B.
 
-    Le refus a lieu avant tout appel à Stripe (get_object_or_404 filtré
+    Le refus a lieu avant tout appel à Hyperswitch (get_object_or_404 filtré
     par propriétaire)."""
     rep = _api(client_a).post(
         "/api/payments/create-payment-intent/",

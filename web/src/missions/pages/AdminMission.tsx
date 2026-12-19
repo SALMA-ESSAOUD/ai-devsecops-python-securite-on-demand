@@ -23,6 +23,7 @@ import {
   styles,
   useRole,
 } from "../ui";
+import RemboursementAdmin from "../../payments/RemboursementAdmin";
 
 const TAILLE_MAX = 10 * 1024 * 1024; // identique au serveur (RAPPORT_TAILLE_MAX)
 
@@ -158,10 +159,14 @@ export default function AdminMission() {
             )}
             {commande.etat === "en_attente_paiement" && (
               <p style={styles.petit}>
-                Le paiement est confirmé automatiquement par Stripe ; aucune action manuelle.
+                Le paiement est confirmé automatiquement par Hyperswitch ; aucune action manuelle.
               </p>
             )}
           </section>
+
+          {commande.etat !== "en_attente_paiement" && (
+            <RemboursementAdmin commandeId={commande.id} />
+          )}
 
           <section style={styles.carte}>
             <h2 style={styles.carteTitre}>Avancement</h2>

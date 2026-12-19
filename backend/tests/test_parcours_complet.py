@@ -1,7 +1,7 @@
 """Parcours complet et finitions du module P3.
 
 1. Parcours de bout en bout, sans simulation de l'API P3 ni du webhook :
-   commande → PaymentIntent → webhook Stripe signé (vraie vérification HMAC)
+   commande → paiement Hyperswitch → webhook signé (vraie vérification HMAC)
    → mission en cours → dépôt du rapport → téléchargement client et admin.
 2. Réponses 404 génériques : aucun nom de modèle interne, réponse identique
    pour un objet inexistant et pour l'objet d'un autre client.
@@ -14,10 +14,9 @@ import hmac
 import json
 import os
 import secrets
-import time
 import uuid
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 from django.core.cache import cache
@@ -36,6 +35,8 @@ pytestmark = pytest.mark.django_db
 E = EtatCommande
 PDF_OK = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<<>>\n%%EOF\n"
 URL_WEBHOOK = "/api/payments/webhook/"
+CREER = "apps.payments.views.hyperswitch_client.creer_paiement"
+LIRE = "apps.payments.services.hyperswitch_client.lire_paiement"
 
 
 @pytest.fixture(autouse=True)
@@ -46,8 +47,8 @@ def _environnement(settings, tmp_path):
         "v1:" + base64.urlsafe_b64encode(os.urandom(32)).decode()
     )
     settings.RAPPORTS_CLE_ACTIVE = "v1"
-    # Secret de webhook généré à chaque test : aucune valeur dans le code.
-    settings.STRIPE_WEBHOOK_SECRET = "whsec_" + secrets.token_hex(24)
+    # Clé de webhook générée à chaque test : aucune valeur dans le code.
+    settings.HYPERSWITCH_WEBHOOK_KEY = "cle-webhook-" + secrets.token_hex(24)
     yield
     cache.clear()
 
@@ -61,33 +62,38 @@ def _api(user=None):
     return api
 
 
-def _signer(payload: bytes, secret: str) -> str:
-    """En-tête Stripe-Signature calculé comme Stripe (HMAC-SHA256)."""
-    horodatage = int(time.time())
-    signe = f"{horodatage}.".encode() + payload
-    v1 = hmac.new(secret.encode(), signe, hashlib.sha256).hexdigest()
-    return f"t={horodatage},v1={v1}"
+def _signer(payload: bytes, cle: str) -> str:
+    """En-tête X-Webhook-Signature-512 calculé comme Hyperswitch (HMAC-SHA512)."""
+    return hmac.new(cle.encode(), payload, hashlib.sha512).hexdigest()
 
 
-def _evenement_paiement(
-    commande_id: str, montant: int | None = None, devise: str = "eur"
-) -> bytes:
-    objet = {
-        "id": f"pi_{secrets.token_hex(8)}",
-        "object": "payment_intent",
-        "metadata": {"commande_id": commande_id},
-    }
-    if montant is not None:
-        objet["amount_received"] = montant
-        objet["currency"] = devise
+def _evenement_paiement(commande_id: str, payment_id: str = "pay_parcours") -> bytes:
     return json.dumps(
         {
-            "id": f"evt_{secrets.token_hex(8)}",
-            "object": "event",
-            "type": "payment_intent.succeeded",
-            "data": {"object": objet},
+            "merchant_id": "merchant_test",
+            "event_id": f"evt_{secrets.token_hex(8)}",
+            "event_type": "payment_succeeded",
+            "content": {
+                "type": "payment_details",
+                "object": {
+                    "payment_id": payment_id,
+                    "status": "succeeded",
+                    "metadata": {"commande_id": commande_id},
+                },
+            },
         }
     ).encode()
+
+
+def _paiement_api(commande_id: str, montant: int, devise: str) -> dict:
+    """Réponse de GET /payments/{id}, source de vérité du statut."""
+    return {
+        "payment_id": "pay_parcours",
+        "status": "succeeded",
+        "amount": montant,
+        "currency": devise.upper(),
+        "metadata": {"commande_id": commande_id},
+    }
 
 
 def _fichiers_stockes(settings):
@@ -100,7 +106,7 @@ def _webhook(payload: bytes, signature: str):
         URL_WEBHOOK,
         data=payload,
         content_type="application/json",
-        HTTP_STRIPE_SIGNATURE=signature,
+        HTTP_X_WEBHOOK_SIGNATURE_512=signature,
     )
 
 
@@ -144,28 +150,30 @@ def test_parcours_commander_payer_livrer_telecharger(settings, client_a, admin, 
     assert rep.data["etat"] == E.EN_ATTENTE_PAIEMENT
     assert rep.data["montant_centimes"] == offre.prix_centimes
 
-    # PaymentIntent (seul appel réseau vers Stripe, simulé).
-    pi = MagicMock(client_secret="pi_x_secret_y", id="pi_x")
-    cible = "apps.payments.views.stripe.PaymentIntent.create"
-    with patch(cible, return_value=pi) as cree:
+    # Paiement Hyperswitch (seuls appels réseau, simulés).
+    cree = {"payment_id": "pay_parcours", "client_secret": "pay_parcours_secret"}
+    with patch(CREER, return_value=cree) as creer:
         rep = api_client.post(
             "/api/payments/create-payment-intent/",
             {"commande_id": commande_id}, format="json",
         )
     assert rep.status_code == 201
-    assert cree.call_args.kwargs["amount"] == offre.prix_centimes
+    assert creer.call_args.kwargs["montant_centimes"] == offre.prix_centimes
 
     # Webhook falsifié : refusé, la commande reste impayée.
-    payload = _evenement_paiement(commande_id, offre.prix_centimes, offre.devise)
-    assert _webhook(payload, _signer(payload, "whsec_" + "x" * 48)).status_code == 400
+    payload = _evenement_paiement(commande_id)
+    assert _webhook(payload, _signer(payload, "z" * 48)).status_code == 400
     assert Commande.objects.get(pk=commande_id).etat == E.EN_ATTENTE_PAIEMENT
 
-    # Webhook signé : commande payée, reçu émis ; un rejeu ne fait rien.
-    signature = _signer(payload, settings.STRIPE_WEBHOOK_SECRET)
-    assert _webhook(payload, signature).status_code == 200
-    assert Commande.objects.get(pk=commande_id).etat == E.PAYEE
-    assert Recu.objects.filter(commande_id=commande_id).count() == 1
-    rep = _webhook(payload, signature)
+    # Webhook signé, confirmé par l'API : commande payée, reçu émis ;
+    # un rejeu ne fait rien.
+    paiement = _paiement_api(commande_id, offre.prix_centimes, offre.devise)
+    signature = _signer(payload, settings.HYPERSWITCH_WEBHOOK_KEY)
+    with patch(LIRE, return_value=paiement):
+        assert _webhook(payload, signature).status_code == 200
+        assert Commande.objects.get(pk=commande_id).etat == E.PAYEE
+        assert Recu.objects.filter(commande_id=commande_id).count() == 1
+        rep = _webhook(payload, signature)
     assert rep.data == {"status": "already_processed"}
     assert Recu.objects.filter(commande_id=commande_id).count() == 1
 
@@ -320,8 +328,10 @@ def test_webhook_signe_avec_montant_falsifie_refuse(settings, client_a, offre):
         format="json",
     )
     commande_id = rep.data["id"]
-    payload = _evenement_paiement(commande_id, 1, offre.devise)
-    rep = _webhook(payload, _signer(payload, settings.STRIPE_WEBHOOK_SECRET))
+    payload = _evenement_paiement(commande_id)
+    paiement = _paiement_api(commande_id, 1, offre.devise)
+    with patch(LIRE, return_value=paiement):
+        rep = _webhook(payload, _signer(payload, settings.HYPERSWITCH_WEBHOOK_KEY))
     assert rep.status_code == 200
     assert Commande.objects.get(pk=commande_id).etat == E.EN_ATTENTE_PAIEMENT
     assert not Recu.objects.filter(commande_id=commande_id).exists()
