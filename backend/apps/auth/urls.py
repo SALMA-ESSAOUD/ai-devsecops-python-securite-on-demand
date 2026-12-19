@@ -9,6 +9,7 @@ from .mfa import (
 from .views import (
     LoginView,
     LogoutView,
+    MFALoginView,
     MeView,
     PasswordResetConfirmView,
     PasswordResetRequestView,
@@ -36,5 +37,6 @@ urlpatterns = [
     path("mfa/activer/", MFAActivateView.as_view(), name="mfa-activer"),
     path("mfa/confirmer/", MFAConfirmView.as_view(), name="mfa-confirmer"),
     path("mfa/verifier/", MFAVerifyView.as_view(), name="mfa-verifier"),
+    path("mfa/connexion/", MFALoginView.as_view(), name="mfa-connexion"),
     path("mfa/desactiver/", MFADeactivateView.as_view(), name="mfa-desactiver"),
 ]

@@ -4,6 +4,7 @@ name: DAST — ZAP
 # ZAP ne bloque JAMAIS la CI principale (continue-on-error: true sur tous les jobs).
 # pull_request_target n'est JAMAIS utilisé.
 # Ce workflow scanne une URL externe (staging AWS) — il ne démarre PAS l'appli localement.
+# Chaque job se termine par un tri des alertes par l'IA (avis, jamais bloquant).
 #
 # Sécurité du workflow : l'input target_url n'est JAMAIS interpolé avec
 # ${{ }} dans un bloc run: (injection de commande). Il passe par une
@@ -79,6 +80,16 @@ jobs:
           fail_action: false
           artifact_name: zap-baseline-report
 
+      # Avis IA non bloquant : synthèse priorisée des alertes dans le résumé
+      # du job (.github/scripts/ai_triage.py, bibliothèque standard seulement).
+      # Le rapport est réduit avant l'envoi : ni preuve, ni paramètre, ni hôte.
+      - name: Tri des alertes par l'IA
+        if: always() && hashFiles('report_json.json') != ''
+        continue-on-error: true
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: python3 .github/scripts/ai_triage.py zap report_json.json
+
   # ── Scan ZAP authentifié (avec token JWT) ─────────────────────────────────
   zap-authenticated:
     name: ZAP Authenticated Scan
@@ -125,3 +136,13 @@ jobs:
             -config replacer.full_list(0).replacement=Bearer ${{ env.ZAP_TOKEN }}"
           fail_action: false
           artifact_name: zap-authenticated-report
+
+      # Avis IA non bloquant : synthèse priorisée des alertes dans le résumé
+      # du job (.github/scripts/ai_triage.py, bibliothèque standard seulement).
+      # Le rapport est réduit avant l'envoi : ni preuve, ni paramètre, ni hôte.
+      - name: Tri des alertes par l'IA
+        if: always() && hashFiles('report_json.json') != ''
+        continue-on-error: true
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: python3 .github/scripts/ai_triage.py zap report_json.json
