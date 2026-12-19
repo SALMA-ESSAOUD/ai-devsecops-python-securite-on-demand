@@ -39,10 +39,13 @@ services:
       # développement est dérivée ; en production, absentes = dépôt refusé.
       RAPPORTS_CLES: ${RAPPORTS_CLES:-}
       RAPPORTS_CLE_ACTIVE: ${RAPPORTS_CLE_ACTIVE:-}
-      # Paiements Stripe (P2) : clés de test en local, vides = paiement désactivé.
-      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
-      STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
-      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      # Paiements Hyperswitch (P2, TP2) : vides = paiement désactivé et tout
+      # webhook refusé. Pour joindre Hyperswitch, ajouter
+      # docker-compose.hyperswitch.yml (réseau hyperswitch_router_net).
+      HYPERSWITCH_BASE_URL: ${HYPERSWITCH_BASE_URL:-http://hyperswitch-server:8080}
+      HYPERSWITCH_API_KEY: ${HYPERSWITCH_API_KEY:-}
+      HYPERSWITCH_PROFILE_ID: ${HYPERSWITCH_PROFILE_ID:-}
+      HYPERSWITCH_WEBHOOK_KEY: ${HYPERSWITCH_WEBHOOK_KEY:-}
     volumes:
       # Rapports chiffrés (ENF-S08) : volume persistant, sinon les rapports
       # déposés disparaissent à chaque redémarrage du conteneur backend.
@@ -61,7 +64,10 @@ services:
       context: ./web
       dockerfile: Dockerfile
       args:
-        VITE_STRIPE_PUBLISHABLE_KEY: ${VITE_STRIPE_PUBLISHABLE_KEY:-}
+        # Clé publique (pk_…) et adresses vues par le navigateur.
+        VITE_HYPERSWITCH_PUBLISHABLE_KEY: ${VITE_HYPERSWITCH_PUBLISHABLE_KEY:-}
+        VITE_HYPERSWITCH_SDK_URL: ${VITE_HYPERSWITCH_SDK_URL:-http://localhost:9050}
+        VITE_HYPERSWITCH_API_URL: ${VITE_HYPERSWITCH_API_URL:-http://localhost:8080}
     restart: unless-stopped
     depends_on:
       - backend
@@ -73,7 +79,9 @@ services:
     image: nginx:1.31-alpine
     restart: unless-stopped
     ports:
-      - "8080:80"
+      # Port configurable : avec Hyperswitch lancé en local (API sur 8080),
+      # définir APP_PORT=8088 dans .env.
+      - "${APP_PORT:-8080}:80"
     volumes:
       - ./infra/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:

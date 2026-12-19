@@ -1,0 +1,24 @@
+# Raccorde SecOnDemand à une installation locale de Hyperswitch (TP2).
+#
+# Hyperswitch est lancé à part, depuis son propre dépôt :
+#   git clone --depth 1 --branch latest https://github.com/juspay/hyperswitch
+#   cd hyperswitch && scripts/setup.sh        # « 1) Standard Setup »
+# Il crée le réseau Docker hyperswitch_router_net. Ensuite :
+#   docker compose -f docker-compose.yml -f docker-compose.hyperswitch.yml up -d
+#
+# Le backend rejoint ce réseau pour appeler http://hyperswitch-server:8080 et
+# recevoir les webhooks sur http://secondemand-backend:8000/api/payments/webhook/.
+# Sans ce fichier, l'application démarre normalement, sans paiement.
+
+services:
+  backend:
+    environment:
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1,backend},secondemand-backend
+    networks:
+      hyperswitch_router_net:
+        aliases:
+          - secondemand-backend
+
+networks:
+  hyperswitch_router_net:
+    external: true
