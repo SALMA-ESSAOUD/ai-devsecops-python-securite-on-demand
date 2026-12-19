@@ -1,49 +1,205 @@
-# SecOnDemand face à l'OWASP Top 10 web (2025) et API (2023)
+# SecOnDemand face à l'OWASP Top 10
 
-Propriétaire : P2 (Imane Arrach). Version du 2026-12-19.
+**Imane Arrach (P2)**, 19 décembre 2026.
 
-Ce document relie chaque risque OWASP à la contre-mesure en place dans SecOnDemand, à la preuve qui la vérifie
-(test automatisé, outil de la pipeline ou campagne manuelle) et à la menace du modèle de menaces
-(`docs/threat-model/THREAT_MODEL.md`). Les risques propres au chatbot sont traités à part dans `OWASP_LLM.md`.
+L'OWASP publie deux listes qui servent de référence pour une application comme la nôtre : le **Top 10 des
+applications web** (édition 2025) et le **Top 10 de la sécurité des API** (édition 2023). Pour chaque risque, j'ai
+cherché ce que nous avions mis en place, et surtout comment nous pouvons le prouver : un test automatisé qui tourne
+à chaque pull request, un outil de la pipeline ou un test manuel avec Burp. Quand une protection est incomplète, je
+l'écris.
 
-Légende du statut : **Couvert** (contre-mesure et preuve automatisée), **Partiel** (contre-mesure en place,
-preuve incomplète ou limite connue).
+Les risques propres au chatbot (injection de prompt, fuite du prompt système...) sont traités à part, dans
+`OWASP_LLM.md`.
 
-## 1. OWASP Top 10 web 2025
+---
 
-| Risque | Contre-mesures dans SecOnDemand | Preuves | Menaces | Statut |
-| --- | --- | --- | --- | --- |
-| **A01 Contrôle d'accès défaillant** (SSRF compris) | Requêtes filtrées par propriétaire (`du_client`) · même 404 pour « pas à vous » et « inexistant » · permissions admin séparées · `payment_id` sur liste blanche avant tout appel à Hyperswitch | `test_securite_bola_metier.py` (17 tests) · `test_securite_autorisation.py` · `test_payments_webhook.py::test_webhook_paiement_inconnu_ignore` · campagnes Burp 4.2 et paiement | T10, T11, T25 | Couvert |
-| **A02 Mauvaise configuration** | `DEBUG=False` en production · documentation d'API masquée hors debug · en-têtes nginx (CSP, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy, COOP, CORP) · ports internes non exposés | `test_docs_api.py` · ZAP baseline et authentifié sur le staging (0 FAIL) · Checkov (IaC, Dockerfiles) · Trivy | T08, T15, T18 | Couvert |
-| **A03 Chaîne d'approvisionnement logicielle** | pip-audit et npm audit bloquants · SBOM SPDX · Dependabot · actions GitHub épinglées par SHA · `CODEOWNERS` | `sca.yml` · `trivy.yml` · revue obligatoire des PR · tri des alertes pip-audit par l'IA (`TRI_IA.md`) | T16 | Couvert |
-| **A04 Défaillances cryptographiques** | Rapports chiffrés et authentifiés, rotation des clés · webhook signé en HMAC-SHA512 · liens de téléchargement stockés hachés · mots de passe hachés par Django | `test_rapports.py` (chiffrement, altération détectée) · `test_rotation_cles.py` · `test_payments_signature.py` | T03, T04 | Partiel : le staging est servi en HTTP (pas de TLS sur l'IP publique) |
-| **A05 Injection** | ORM Django, aucune requête SQL brute · validation stricte des entrées (périmètre, fichiers, JSON) · rendu React échappé · contrôle des réponses du chatbot | `test_api_catalogue_commandes.py::test_perimetre_malveillant_refuse` · `test_rapports.py::test_fichier_dangereux_refuse` · Semgrep, Bandit · ZAP authentifié (scan actif) · `OWASP_LLM.md` | T18 | Couvert |
-| **A06 Conception non sécurisée** | Modèle de menaces STRIDE (T01 à T27) · montant lu dans la commande, jamais chez le client · paiement relu par l'API avant livraison · quotas de commandes · anti-fraude par compte | `test_payments_webhook.py::test_montant_envoye_par_le_client_ignore` · `test_payments_antifraude.py` · `test_api_catalogue_commandes.py::test_quota_commandes_en_attente` · `TRACEABILITY.md` | T19, T20, T23 | Couvert |
-| **A07 Authentification défaillante** | Politique de mots de passe · limitation des connexions · verrouillage après 5 échecs · MFA (obligatoire pour les admins) · JWT de 15 min, rotation et révocation du refresh · compte désactivé refusé immédiatement | `test_auth.py` · `test_auth_mfa_verrouillage.py` · `test_mfa.py` · `test_reinitialisation.py` · `test_payments_remboursement.py::test_admin_desactive_ne_peut_plus_rembourser` | T01, T02, T12, T14, T25, T27 | Couvert |
-| **A08 Intégrité des logiciels et des données** | Webhook : signature, anti-rejeu par `event_id`, relecture par l'API · rapports : intégrité vérifiée à chaque lecture · pipeline : actions épinglées, revue de code | `test_payments_webhook.py::test_webhook_rejeu` · `test_rapports.py::test_alteration_detectee` · `test_parcours_complet.py` | T04, T13, T19 | Couvert |
-| **A09 Journalisation et alertes** | Journal d'audit (paiements, remboursements, refus anti-fraude) · journaux JSON avec données sensibles masquées · métriques Prometheus et alertes Grafana (anomalie de paiement) · procédure d'incident | `test_audit.py` · `test_supervision.py` · `INCIDENT_RESPONSE.md` · `INCIDENT_SCENARIO_4.3.md` | T06, T07, T17 | Couvert |
-| **A10 Mauvaise gestion des situations exceptionnelles** | Gestionnaire d'exceptions neutre (pas de trace technique) · panne de Hyperswitch : 503 et renvoi du webhook · configuration de chiffrement invalide : échec fermé · panne de Groq : le chatbot et le tri IA dégradent proprement | `test_health.py` · `test_payments_webhook.py::test_webhook_api_injoignable_renvoie_503_et_pourra_etre_rejoue` · `test_rapports.py::test_configuration_invalide_echoue_ferme` · `test_ai_triage.py` | T08, T24 | Couvert |
+## 1. Top 10 web 2025
 
-## 2. OWASP API Security Top 10 2023
+### A01. Contrôle d'accès défaillant
 
-| Risque | Contre-mesures dans SecOnDemand | Preuves | Statut |
-| --- | --- | --- | --- |
-| **API1 BOLA** (accès à l'objet d'un autre) | Requêtes filtrées par propriétaire, identifiants UUID, même réponse pour un objet inexistant | `test_securite_bola_metier.py` · Burp (campagne 4.2) | Couvert |
-| **API2 Authentification défaillante** | Voir A07 | `test_auth_mfa_verrouillage.py` | Couvert |
-| **API3 Autorisation au niveau des propriétés** | Champs protégés refusés à l'écriture (prix, état, rôle) · champs internes absents des réponses | `test_securite_bola_metier.py::test_champs_proteges_refuses_a_la_creation` · `test_api_catalogue_commandes.py::test_affectation_massive_refusee` · `test_securite_autorisation.py::test_client_ne_peut_pas_modifier_son_role` | Couvert |
-| **API4 Consommation de ressources sans limite** | Limites de débit (anonyme, utilisateur, connexion, chatbot) · pagination · taille des fichiers limitée · quota de commandes en attente | `test_api_catalogue_commandes.py::test_limitation_de_debit_creation` · `test_rapports.py::test_fichier_trop_volumineux_refuse` · `test_chatbot.py` | Couvert |
-| **API5 Autorisation au niveau des fonctions** | Fonctions admin refusées aux clients, espace client refusé aux admins | `test_securite_bola_metier.py::test_client_refuse_sur_toutes_les_fonctions_admin` · `test_admin_refuse_sur_l_espace_client` | Couvert |
-| **API6 Accès sans limite aux flux métier sensibles** | Anti-fraude du paiement par compte · verrou contre le double remboursement · lien de rapport à usage unique · quota de commandes | `test_payments_antifraude.py` · `test_payments_remboursement.py::test_double_remboursement_refuse` · `test_rapports.py::test_lien_a_usage_unique` | Couvert |
-| **API7 SSRF** | Aucune URL fournie par l'utilisateur n'est appelée · `payment_id` sur liste blanche avant l'appel à Hyperswitch | `test_payments_webhook.py::test_webhook_paiement_inconnu_ignore` (cas `../refunds`) | Couvert |
-| **API8 Mauvaise configuration** | Voir A02 · contrats d'API vérifiés | Schemathesis (`schemathesis.yml`) · ZAP | Couvert |
-| **API9 Inventaire des API** | Schéma OpenAPI généré par drf-spectacular · documentation masquée en production · contrats testés à chaque PR | `test_docs_api.py` · Schemathesis | Couvert |
-| **API10 Consommation non sûre d'API tierces** | Réponses de Hyperswitch revalidées (montant, devise, UUID de commande) · réponses de Groq filtrées avant affichage | `test_payments_webhook.py` (montant ou devise différents) · `test_chatbot.py` · `test_ai_triage.py` | Couvert |
+C'est le risque n° 1, et pour une plateforme où chaque client a ses commandes, ses reçus et ses rapports, c'est le
+plus important. La question est simple : un client peut-il voir ou modifier ce qui appartient à un autre ?
 
-## 3. Limites connues
+Chez nous, toutes les requêtes passent par un filtre sur le propriétaire (`Commande.objects.du_client(user)`). Si
+un client demande l'objet d'un autre, il reçoit exactement la même réponse que pour un objet qui n'existe pas. Il
+ne peut donc même pas savoir que l'objet existe. Les fonctions d'administration sont séparées, et un administrateur
+ne peut pas non plus payer à la place d'un client. La version 2025 range aussi le SSRF dans cette catégorie : nous
+n'appelons jamais une adresse fournie par l'utilisateur, et l'identifiant de paiement est vérifié avant tout appel
+à Hyperswitch.
 
-- **TLS sur le staging** : la VM est servie en HTTP sur une IP publique, sans nom de domaine ni certificat. En
-  production, HTTPS et HSTS sont requis (responsabilité P4).
-- **Rotation du refresh token** : configurée (`ROTATE_REFRESH_TOKENS`, `BLACKLIST_AFTER_ROTATION`), mais aucun test
-  ne vérifie encore qu'un ancien refresh token est refusé (T02 et T14 restent « Partiel »).
-- **Tests manuels** : les campagnes Burp (`BURP_RAPPORT.md`) et les TP Hyperswitch complètent les tests
-  automatisés, mais ne sont pas rejoués à chaque PR.
+*Preuves :* les 17 tests de `test_securite_bola_metier.py`, `test_securite_autorisation.py` et les tests 1 à 4 et 6 à 9 de
+la campagne Burp 4.2 (le test 5 n'a pas pu être joué à cause de Vuln-03). Un faux webhook qui cite `../refunds` comme identifiant de paiement est ignoré
+(`test_webhook_paiement_inconnu_ignore`).
+
+**Statut : couvert.**
+
+### A02. Mauvaise configuration de sécurité
+
+En production, Django tourne avec `DEBUG = False`, et la documentation de l'API n'est publiée qu'en mode
+développement. nginx ajoute les en-têtes de sécurité : CSP, `X-Frame-Options`, `nosniff`, `Referrer-Policy`,
+`Permissions-Policy`, COOP et CORP. Seul nginx est exposé, la base de données ne l'est pas. ZAP, Checkov et Trivy
+vérifient la configuration à chaque passage.
+
+**Statut : partiel.** En revérifiant le staging le 19 décembre, j'ai constaté qu'il tourne avec les réglages de
+développement (`DEBUG = True`). La page d'erreur de Django et la documentation Swagger y sont publiques. Les clés
+restent masquées, mais la liste des routes est visible. C'est signalé à Salma Essaoud, qui gère la VM.
+
+### A03. Chaîne d'approvisionnement logicielle
+
+Nouvelle catégorie en 2025. Une seule dépendance compromise ou vulnérable peut suffire à compromettre toute
+l'application. Mon workflow `sca.yml` lance pip-audit et npm audit à chaque pull request, et bloque la fusion en
+cas de vulnérabilité connue. Il produit aussi un SBOM, l'inventaire de tous les composants. Dependabot propose les
+mises à jour. Les actions GitHub sont épinglées par leur empreinte SHA, et non par un tag qu'on pourrait déplacer.
+Le fichier `CODEOWNERS` impose la relecture de chaque changement par son propriétaire.
+
+**Statut : couvert.**
+
+### A04. Défaillances cryptographiques
+
+Les rapports d'audit livrés aux clients sont chiffrés et authentifiés : une modification du fichier est détectée.
+Les clés peuvent être changées sans réécrire les fichiers. Les webhooks sont signés en HMAC-SHA512. Les liens de
+téléchargement ne sont stockés que sous forme hachée, et les mots de passe sont hachés par Django.
+
+*Preuves :* `test_rapports.py` (dont `test_alteration_detectee`), `test_rotation_cles.py` et
+`test_payments_signature.py`.
+
+**Statut : partiel.** Le staging est servi en HTTP sur une adresse IP, sans certificat. Les échanges y passent donc
+en clair. HTTPS est indispensable avant une vraie mise en production.
+
+### A05. Injection
+
+Nous utilisons uniquement l'ORM de Django, qui paramètre toutes les requêtes : il n'y a aucune requête SQL écrite à
+la main. Les entrées sont validées strictement : le périmètre d'une commande, le type et la taille des fichiers
+déposés, la forme du JSON. React échappe tout ce qu'il affiche. Semgrep et Bandit cherchent les motifs dangereux
+dans le code.
+
+ZAP a signalé une injection SQL sur la création de commande. Je l'ai rejouée à la main avec une condition vraie,
+puis avec une condition fausse, et la réponse était identique : c'est un faux positif.
+
+**Statut : couvert.**
+
+### A06. Conception non sécurisée
+
+Ce risque porte sur les failles de logique, que le meilleur code ne corrige pas si l'idée de départ est mauvaise.
+C'est le rôle du modèle de menaces, écrit avant le code. Trois exemples de décisions de conception :
+
+- le montant est toujours lu dans la commande, jamais dans la requête du navigateur ;
+- un webhook signé ne suffit pas, le paiement est relu par l'API ;
+- un compte ne peut pas enchaîner les paiements ni les commandes en attente (anti-fraude et quotas).
+
+**Statut : couvert.**
+
+### A07. Authentification défaillante
+
+Ce sont les points de Hind, mais je les ai testés avec Burp, et c'est là que la campagne a trouvé les failles les
+plus graves. Aujourd'hui :
+
+- les mots de passe doivent être solides ;
+- les connexions sont limitées, et un compte est verrouillé après 5 échecs ;
+- le MFA est obligatoire pour les administrateurs ;
+- le jeton d'accès dure 15 minutes, et le jeton de rafraîchissement change à chaque usage ;
+- un compte désactivé perd son accès immédiatement.
+
+*Preuves :* `test_auth.py`, `test_auth_mfa_verrouillage.py`, `test_mfa.py`, `test_reinitialisation.py` et
+`test_admin_desactive_ne_peut_plus_rembourser`.
+
+**Statut : couvert dans le code.** Les tests Burp 20, 20b et 23 doivent encore être rejoués pour confirmer les
+corrections de la PR 48 sur une application qui tourne.
+
+### A08. Intégrité des logiciels et des données
+
+Un webhook n'est accepté que s'il est signé, n'a jamais été traité et correspond à un paiement réel. Un rapport
+dont un seul octet a changé est refusé à la lecture. Côté pipeline, les actions épinglées et la revue obligatoire
+empêchent d'introduire du code non relu.
+
+**Statut : couvert.**
+
+### A09. Journalisation et alertes
+
+Les actions sensibles sont inscrites au journal d'audit : connexions, paiements, remboursements, refus de
+l'anti-fraude, téléchargements. Les journaux sont au format JSON, et les données sensibles y sont masquées. Les
+métriques partent dans Prometheus, et Grafana déclenche une alerte en cas d'anomalie de paiement (plus de 3 échecs
+en 15 minutes). J'ai écrit la procédure de réponse aux incidents et l'ai testée sur un scénario de bourrage
+d'identifiants (`INCIDENT_SCENARIO_4.3.md`).
+
+**Statut : couvert.**
+
+### A10. Mauvaise gestion des situations exceptionnelles
+
+Nouvelle catégorie en 2025 : que se passe-t-il quand quelque chose tourne mal ? Chez nous :
+
+- les erreurs renvoient un message neutre, sans trace technique (en production) ;
+- si Hyperswitch est injoignable, le webhook reçoit 503 et Hyperswitch le renverra plus tard : aucun paiement
+  n'est perdu ;
+- une configuration de chiffrement invalide empêche le démarrage plutôt que de stocker des rapports en clair ;
+- si Groq tombe, le chatbot et le tri IA affichent un message et continuent.
+
+**Statut : partiel.** Un POST sans « / » final provoque encore une erreur 500 (Z-4), et sur le staging cette
+erreur affiche la page de débogage (voir A02).
+
+Autre cas trouvé en refaisant un paiement dans le navigateur le 19 décembre (R-1) : Hyperswitch refuse de
+rembourser un paiement fait avec le formulaire du SDK, car le type de carte n'a pas été enregistré. L'erreur est
+bien gérée (message neutre pour l'administrateur, détail dans les journaux, rien n'est remboursé à tort), mais la
+fonction ne marche pas pour ces paiements. La correction est dans ma partie.
+
+---
+
+## 2. Top 10 de la sécurité des API 2023
+
+Beaucoup de points recoupent la liste web. Je détaille surtout ce qui est propre aux API.
+
+**API1, accès à l'objet d'un autre (BOLA).** C'est l'équivalent de A01 pour une API : changer l'identifiant
+dans l'URL pour lire l'objet d'un autre. Nos identifiants sont des UUID, impossibles à deviner. Surtout, la
+requête est toujours filtrée par propriétaire. *Couvert* (`test_securite_bola_metier.py`, Burp tests 1 à 4).
+
+**API2, authentification.** Voir A07. *Couvert.*
+
+**API3, autorisation au niveau des propriétés.** Un client ne doit pas pouvoir envoyer `"prix": 1` ou
+`"role": "admin"` dans sa requête, ni recevoir des champs internes dans les réponses. Ces champs sont refusés à
+l'écriture et absents des réponses. *Couvert* (`test_champs_proteges_refuses_a_la_creation`,
+`test_affectation_massive_refusee`, `test_client_ne_peut_pas_modifier_son_role`).
+
+**API4, consommation de ressources sans limite.** Il y a des limites de débit pour les anonymes, les
+utilisateurs connectés, la connexion et le chatbot. Les listes sont paginées, la taille des fichiers est limitée,
+et le nombre de commandes en attente est plafonné. *Couvert.*
+
+**API5, autorisation au niveau des fonctions.** Un client ne peut appeler aucune fonction d'administration, et un
+administrateur n'agit pas dans l'espace d'un client. *Couvert* (`test_client_refuse_sur_toutes_les_fonctions_admin`,
+`test_admin_refuse_sur_l_espace_client`).
+
+**API6, abus des flux métier sensibles.** Ce risque concerne l'abus d'une fonction légitime, sans aucune faille
+technique : tester des cartes, rembourser deux fois, partager un lien de téléchargement. C'est là que se placent
+l'anti-fraude, le verrou du remboursement et les liens de rapport à usage unique. *Couvert*
+(`test_payments_antifraude.py`, `test_double_remboursement_refuse`, `test_lien_a_usage_unique`).
+
+**API7, SSRF.** Le serveur n'appelle jamais une adresse fournie par l'utilisateur. Le seul identifiant externe
+que nous utilisons pour un appel, le `payment_id`, est vérifié contre une liste blanche de caractères. *Couvert.*
+
+**API8, mauvaise configuration.** Voir A02. Schemathesis vérifie en plus, à chaque pull request, que l'API respecte
+son contrat. *Partiel, à cause du staging en mode développement.*
+
+**API9, inventaire des API.** Le schéma OpenAPI est généré automatiquement à partir du code, donc toujours à jour.
+La documentation est cachée en production, et Schemathesis teste chaque route déclarée. *Couvert dans le code,
+mais la documentation est publique sur le staging pour la même raison.*
+
+**API10, consommation non sûre d'API tierces.** Nous ne faisons pas confiance aux réponses de nos fournisseurs. Une
+réponse de Hyperswitch est revalidée : montant, devise et identifiant de commande au bon format. Une réponse de
+Groq est filtrée avant d'être affichée. *Couvert.*
+
+---
+
+## 3. En résumé
+
+| Risque | Statut | Ce qui reste à faire |
+| --- | --- | --- |
+| A01 Contrôle d'accès | Couvert | — |
+| A02 Configuration | Partiel | Passer le staging en réglages de production |
+| A03 Chaîne d'approvisionnement | Couvert | — |
+| A04 Cryptographie | Partiel | HTTPS sur le staging |
+| A05 Injection | Couvert | — |
+| A06 Conception | Couvert | — |
+| A07 Authentification | Couvert | Rejouer les tests Burp 20, 20b et 23 |
+| A08 Intégrité | Couvert | — |
+| A09 Journalisation | Couvert | — |
+| A10 Situations exceptionnelles | Partiel | Corriger le 500 sur un POST sans « / » (Z-4) et le remboursement refusé après un paiement par le SDK (R-1) |
+| API1 à API10 | 8 couverts, 2 partiels | Mêmes points que A02 |

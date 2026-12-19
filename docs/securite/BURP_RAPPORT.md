@@ -1,6 +1,7 @@
 # Rapport de campagne Burp Suite — SecOnDemand (Tâche 4.2)
 
-> **Version :** 2.0 — Campagne 4.2 (2026-12-18) étendue au paiement Hyperswitch (2026-12-19)  
+> **Version :** 2.1 (statuts revérifiés le 2026-12-19 au soir)
+> **Version précédente :** 2.0 — Campagne 4.2 (2026-12-18) étendue au paiement Hyperswitch (2026-12-19)  
 > **Dates des campagnes :** 2026-12-18 (23:30 UTC-7) ; paiement : 2026-12-19  
 > **Testeur :** P2 (Imane Arrach)  
 > **Environnement :** ☒ Local (`localhost:8080`, `docker compose`) ☐ Staging  
@@ -192,7 +193,7 @@ distinguer 404 des autres erreurs dans `hyperswitch_client` et répondre `ignore
 | **Cause exacte** | `NUM_PROXIES` n'est pas réglé dans `REST_FRAMEWORK` (`backend/config/settings/base.py`), et `infra/nginx/nginx.conf.template` (lignes 23 et 33) transmet `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`, qui ajoute l'IP réelle à la valeur envoyée par le client au lieu de la remplacer. |
 | **Recommandation** | `NUM_PROXIES = 1` dans `REST_FRAMEWORK`, ou `proxy_set_header X-Forwarded-For $remote_addr;` dans nginx. La PR P1 de verrouillage par compte (commit `6e15015`, non fusionnée) atténue ce point. Le correctif de revue `fix/p2-securite-revue` (PR ouverte) **ne traite pas** ce point : il ne modifie ni nginx, ni les settings, ni `apps/auth`. |
 | **Propriétaire proposé** | P4 (nginx, settings), P1 (`apps/auth`) |
-| **Statut** | Ouvert |
+| **Statut** | Corrigé dans le code (PR 48, fusionnée) : `NUM_PROXIES = 1` dans `REST_FRAMEWORK` et verrouillage par compte. Test 20b à rejouer pour le confirmer. |
 
 ### Vuln-02 : Rate limit de connexion réparti par worker gunicorn
 
@@ -206,7 +207,7 @@ distinguer 404 des autres erreurs dans `hyperswitch_client` et répondre `ignore
 | **Menace STRIDE** | T01 |
 | **Recommandation** | Cache partagé (Redis) pour le rate limiting. |
 | **Propriétaire proposé** | P4 (`config/settings`, infra) |
-| **Statut** | Ouvert |
+| **Statut** | Corrigé dans le code (PR 48, fusionnée) : cache partagé en base (`DatabaseCache`). Test 20 à rejouer pour le confirmer. |
 
 ### Vuln-03 : Dépôt de rapport impossible dans la stack `docker compose` (volume non inscriptible)
 
@@ -220,7 +221,7 @@ distinguer 404 des autres erreurs dans `hyperswitch_client` et répondre `ignore
 | **Menace STRIDE** | — (Denial of Service par mauvaise configuration) |
 | **Recommandation** | Créer `/app/stockage_rapports` dans le Dockerfile avant `chown -R appuser /app` (le volume hérite alors des droits), ou corriger les droits du volume existant. |
 | **Propriétaire proposé** | P4 (Docker / infra), P3 (`apps/rapports`) |
-| **Statut** | Ouvert |
+| **Statut** | Ouvert : vérifié le 2026-12-19, le Dockerfile ne crée toujours pas `/app/stockage_rapports`. |
 
 ### Vuln-04 : Message d'erreur Stripe renvoyé tel quel au client
 
@@ -273,7 +274,7 @@ distinguer 404 des autres erreurs dans `hyperswitch_client` et répondre `ignore
 | **Menace STRIDE** | Usurpation (Spoofing) — T01, T02 |
 | **Recommandation** | Quand un appareil TOTP confirmé existe, renvoyer un jeton intermédiaire `mfa_required` (courte durée, inutilisable sur l'API) et ne délivrer `access` / `refresh` qu'après `POST /api/auth/mfa/verifier/`. La PR P1 `feat/p1-mfa-verrouillage-supervision` (commit `6e15015`, non fusionnée) traite ce point. |
 | **Propriétaire proposé** | P1 (`apps/auth`) |
-| **Statut** | Ouvert (correctif P1 en attente de fusion) |
+| **Statut** | Corrigé dans le code (PR 48, fusionnée) : les jetons ne sont délivrés qu'après le code TOTP. Test 23 à rejouer pour le confirmer. |
 
 ### Vuln-08 : Webhooks de remboursement crus sur la seule signature
 
@@ -295,14 +296,14 @@ distinguer 404 des autres erreurs dans `hyperswitch_client` et répondre `ignore
 
 | Vuln | Action | Responsable | Délai | Issue GitHub |
 |------|--------|-------------|-------|--------------|
-| Vuln-01 | `NUM_PROXIES = 1` ou écraser `X-Forwarded-For` dans nginx ; fusionner le verrouillage par compte | P4, P1 | Avant la démo 4.4 | À créer |
-| Vuln-02 | Cache Redis partagé pour le rate limiting | P4 | Avant la démo 4.4 | À créer |
-| Vuln-03 | Créer `/app/stockage_rapports` dans le Dockerfile avant le `chown` | P4, P3 | Avant la démo 4.4 | À créer |
+| Vuln-01 | `NUM_PROXIES = 1` et verrouillage par compte | P4, P1 | Corrigé dans le code (PR 48, fusionnée) ; test 20b à rejouer | PR 48 |
+| Vuln-02 | Cache partagé pour le rate limiting (`DatabaseCache`) | P4 | Corrigé dans le code (PR 48, fusionnée) ; test 20 à rejouer | PR 48 |
+| Vuln-03 | Créer `/app/stockage_rapports` dans le Dockerfile avant le `chown` | P4, P3 | **Ouvert** (revérifié le 2026-12-19) | Signalé à P4 |
 | Vuln-04 | Corrigé sur `main` (message générique, détail dans le journal) | P2 | Fait | — |
-| Vuln-05 | `NotFound()` générique dans `apps/payments` | P2 | Fait (`fix/p2-paiement-revue-dast`) | — |
+| Vuln-05 | `NotFound()` générique dans `apps/payments` | P2 | Fait (PR 94) | — |
 | Vuln-06 | Sans objet (Hyperswitch) ; 10, 16, 17, §5 rejoués le 2026-12-19 | — | Fait | — |
-| Vuln-08 | Relire le remboursement par l'API avant de changer son statut | P2 | Fait (`fix/p2-paiement-revue-dast`) | — |
-| Vuln-07 | Jeton intermédiaire `mfa_required`, JWT délivrés seulement après `/api/auth/mfa/verifier/` : relire et fusionner la PR `feat/p1-mfa-verrouillage-supervision` (6e15015), puis rejouer le test 23 | P1 | Avant la démo 4.4 | PR existante |
+| Vuln-08 | Relire le remboursement par l'API avant de changer son statut | P2 | Fait (PR 94) | — |
+| Vuln-07 | Jeton intermédiaire `mfa_required`, JWT délivrés seulement après `/api/auth/mfa/verifier/` : fusionné (PR 48) ; test 23 à rejouer | P1 | Corrigé dans le code | PR 48 |
 
 ---
 
@@ -319,3 +320,10 @@ et relu par l'API, rejeu, remboursement unique même en parallèle, CSP, blocage
 points d'information côté paiement (Vuln-05, Vuln-08), à traiter par P2.
 
 **Prochaine étape :** ☒ 4.3 Scénario incident (fait, PR `feature/4.3-execution`) ☐ 4.4 Démonstration d'efficacité
+
+Mise à jour du 2026-12-19 au soir : les trois failles d'authentification (Vuln-01, 02 et 07) sont corrigées dans
+le code par la PR 48, fusionnée sur `main`. Les tests 20, 20b et 23 restent à rejouer pour en apporter la preuve.
+Vuln-03 est toujours ouverte. Vuln-05 et Vuln-08 sont corrigées (PR 94). En refaisant un paiement complet dans le
+navigateur, j'ai trouvé un nouveau point, R-1 : un paiement fait avec le formulaire du SDK ne peut pas être
+remboursé, car le type de carte n'est pas enregistré (`Missing required param: payment_method_type`). La
+campagne ne l'avait pas vu car le script confirmait les paiements par l'API. Détail dans `RAPPORT_P2.md`, §3.3.

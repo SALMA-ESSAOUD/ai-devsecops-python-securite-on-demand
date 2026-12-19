@@ -91,3 +91,17 @@ Deux points signalés à P4 sur la VM : la CSP cite encore `http://localhost:905
 (`HYPERSWITCH_SDK_URL` et `HYPERSWITCH_API_URL` à régler sur l'adresse publique, API passée sur 8090), et l'en-tête
 `Cross-Origin-Opener-Policy` est envoyé deux fois sur `/api/` (Django `same-origin`, nginx `same-origin-allow-popups`).
 
+
+## Vérification manuelle du 2026-12-19 (soir) : le staging tourne en mode développement
+
+En revérifiant Z-4 sur le staging, `POST /api/payments/webhook` (sans barre finale) ne renvoie pas une erreur 500
+neutre : il affiche la page de débogage complète de Django (`RuntimeError at /api/payments/webhook`). Le staging
+tourne donc avec `DEBUG = True`. La cause probable est que le `.env` de la VM a gardé
+`DJANGO_SETTINGS_MODULE=config.settings.dev`, la valeur de `.env.example`.
+
+| # | Constat | Gravité | Responsable | Statut |
+| --- | --- | --- | --- | --- |
+| Z-10 | Page de débogage Django publique : liste de toutes les routes, une partie de la configuration (`DATABASES` sans mot de passe, `ALLOWED_HOSTS`). Les clés (`SECRET_KEY`, `HYPERSWITCH_*`, `GROQ_*`) sont masquées par Django. `/api/schema/swagger-ui/` répond 200. | Moyenne (T08, OWASP A02) | P4 (`.env` de la VM : `config.settings.prod`) | Ouvert, signalé le 2026-12-19 |
+
+Ni le scan de base ni le scan authentifié ne l'ont relevé : ils n'ont pas envoyé de `POST` sans barre finale sur le
+staging. C'est en relisant à la main une alerte déjà connue que je l'ai vu.
