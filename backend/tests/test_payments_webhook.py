@@ -150,7 +150,12 @@ def test_webhook_payment_succeeded(mock_construct, mock_mark, commande):
 
     assert response.status_code == 200
     assert response.data["status"] == "ok"
-    mock_mark.assert_called_once_with(str(commande.id), payment_intent_id="pi_test")
+    mock_mark.assert_called_once_with(
+        str(commande.id),
+        payment_intent_id="pi_test",
+        montant_recu=None,
+        devise_recue=None,
+    )
 
 
 @patch("apps.payments.views.stripe.Webhook.construct_event")
@@ -201,3 +206,94 @@ def test_webhook_replay_attack(mock_construct, mock_mark, commande):
     assert response.status_code == 200
     assert response.data["status"] == "already_processed"
     mock_mark.assert_not_called()
+
+
+# ── Revue de sécurité P2 : pas de fuite d'erreur, montant vérifié ─────────────
+
+
+@patch("apps.payments.views.stripe.PaymentIntent.create")
+def test_create_payment_intent_erreur_stripe_generique(
+    mock_create, api_client, commande
+):
+    """Le détail de l'erreur Stripe n'est jamais renvoyé au client."""
+    mock_create.side_effect = stripe.error.StripeError(
+        "Invalid API Key provided: sk_test_****abcd"
+    )
+    response = api_client.post(
+        URL_CREATE, {"commande_id": str(commande.id)}, format="json"
+    )
+    assert response.status_code == 503
+    assert "sk_test" not in str(response.data)
+    assert "Invalid API Key" not in str(response.data)
+
+
+@patch("apps.payments.views.mark_commande_paid")
+@patch("apps.payments.views.stripe.Webhook.construct_event")
+def test_webhook_transmet_montant_et_devise(mock_construct, mock_mark, commande):
+    mock_construct.return_value = SimpleNamespace(
+        id="evt_montant",
+        type="payment_intent.succeeded",
+        data=SimpleNamespace(
+            object=SimpleNamespace(
+                id="pi_montant",
+                amount_received=commande.montant_centimes,
+                currency="eur",
+                metadata={"commande_id": str(commande.id)},
+            )
+        ),
+    )
+    response = APIClient().post(
+        URL_WEBHOOK,
+        data=b"{}",
+        content_type="application/json",
+        HTTP_STRIPE_SIGNATURE="t=1,v1=sig",
+    )
+    assert response.status_code == 200
+    mock_mark.assert_called_once_with(
+        str(commande.id),
+        payment_intent_id="pi_montant",
+        montant_recu=commande.montant_centimes,
+        devise_recue="eur",
+    )
+
+
+def test_montant_incoherent_ne_marque_pas_payee(commande):
+    from apps.payments.models import Recu
+    from apps.payments.services import mark_commande_paid
+
+    mark_commande_paid(
+        str(commande.id),
+        payment_intent_id="pi_x",
+        montant_recu=commande.montant_centimes - 1,
+        devise_recue=commande.devise,
+    )
+    commande.refresh_from_db()
+    assert commande.etat == EtatCommande.EN_ATTENTE_PAIEMENT
+    assert not Recu.objects.filter(commande=commande).exists()
+
+
+def test_devise_incoherente_ne_marque_pas_payee(commande):
+    from apps.payments.services import mark_commande_paid
+
+    autre = "usd" if commande.devise.lower() != "usd" else "eur"
+    mark_commande_paid(
+        str(commande.id),
+        payment_intent_id="pi_x",
+        montant_recu=commande.montant_centimes,
+        devise_recue=autre,
+    )
+    commande.refresh_from_db()
+    assert commande.etat == EtatCommande.EN_ATTENTE_PAIEMENT
+
+
+def test_montant_et_devise_coherents_marquent_payee(commande):
+    from apps.payments.services import mark_commande_paid
+
+    mark_commande_paid(
+        str(commande.id),
+        payment_intent_id="pi_x",
+        montant_recu=commande.montant_centimes,
+        devise_recue=commande.devise.upper(),
+    )
+    commande.refresh_from_db()
+    assert commande.etat == EtatCommande.PAYEE

@@ -1,8 +1,16 @@
 from django.conf import settings
 
+import logging
+
 import groq
 
 from .exceptions import ChatServiceError
+
+logger = logging.getLogger(__name__)
+
+# Message unique renvoyé au client : le détail de l'erreur Groq (URL, code,
+# extrait de requête) reste dans les journaux serveur (ENF-S05).
+MESSAGE_INDISPONIBLE = "L'assistant est momentanément indisponible."
 
 MODEL = "qwen/qwen3.8-27b"
 
@@ -36,8 +44,11 @@ def get_chat_response(messages: list[dict]) -> str:
         )
         return response.choices[0].message.content
     except groq.RateLimitError as exc:
-        raise ChatServiceError("Rate limit reached on Groq API.") from exc
+        logger.warning("Groq : limite de débit atteinte.")
+        raise ChatServiceError(MESSAGE_INDISPONIBLE) from exc
     except groq.APIConnectionError as exc:
-        raise ChatServiceError(f"Groq connection error: {exc}") from exc
+        logger.warning("Groq : erreur de connexion : %s", exc)
+        raise ChatServiceError(MESSAGE_INDISPONIBLE) from exc
     except groq.APIError as exc:
-        raise ChatServiceError(f"Groq API error: {exc}") from exc
+        logger.warning("Groq : erreur API : %s", exc)
+        raise ChatServiceError(MESSAGE_INDISPONIBLE) from exc
