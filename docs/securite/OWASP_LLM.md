@@ -32,7 +32,35 @@ confidentielles dans ses réponses.
 - **Aucune donnée personnelle injectée** : le chatbot ne reçoit pas les données personnelles
   des utilisateurs (email, paiements, etc.) — le contexte transmis à Groq se limite
   aux messages de la conversation en cours.
-- **température=0.7** : valeur modérée évitant des réponses trop créatives ou hors sujet.
+- **température=0.3** : valeur basse, pour des réponses factuelles et moins sujettes à dériver hors du cadre.
+
+## LLM02 et LLM07 — Contrôle de la réponse et fuite du prompt système
+
+**Risque :** une paraphrase passe le filtre d'entrée et obtient du modèle son prompt système,
+un lien de phishing, une image Markdown qui exfiltre des données vers un serveur tiers, ou
+une chaîne qui ressemble à un secret.
+
+**Mitigations :** `analyser_reponse()` dans `apps/chatbot/security.py` contrôle chaque réponse
+avant qu'elle soit montrée ou stockée. Si un contrôle échoue, la réponse est remplacée par un
+message neutre qui redirige vers les services, et la réponse brute n'est jamais enregistrée.
+
+| Contrôle | Ce qui est refusé |
+| --- | --- |
+| Canari | Le code aléatoire `SOD-…` placé dans le prompt système, tiré à chaque démarrage. S'il ressort, le prompt a fuité, quelle que soit la formulation de la demande. |
+| Phrase du prompt | Une phrase de 40 caractères ou plus du prompt système, recopiée (comparaison après normalisation). |
+| Image Markdown | Toute image `![…](…)`, vecteur classique d'exfiltration. |
+| Lien externe | Un lien hors de la liste `DOMAINES_AUTORISES` (OWASP, ANSSI, CNIL, DGSSI). Un domaine ressemblant comme `owasp.org.attaquant.example` est refusé. |
+| Secret | Clé Groq, clés de type Stripe ou Hyperswitch, secret de webhook, clé AWS, jeton JWT, clé privée. |
+
+## Détection et blocage des attaques répétées
+
+Chaque message refusé, en entrée ou en sortie, est enregistré dans `MessageRefuse`
+(utilisateur, raison, date, sans le contenu). Il incrémente aussi le compteur Prometheus
+`secondemand_chatbot_refus_total{raison=…}`, qu'on peut afficher dans Grafana.
+
+Après **5 refus en une heure**, l'utilisateur reçoit HTTP 429 (`Retry-After: 3600`) et ne peut
+plus appeler le modèle. Le blocage ne touche que lui. Un pic du compteur est un signal
+d'attaque à traiter selon `INCIDENT_RESPONSE.md`.
 
 ## LLM08 — Excessive Agency
 
