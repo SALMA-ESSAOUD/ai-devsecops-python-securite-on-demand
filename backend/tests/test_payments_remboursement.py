@@ -22,6 +22,7 @@ from apps.payments.services import maj_remboursement_depuis_webhook
 pytestmark = pytest.mark.django_db
 
 REMBOURSER = "apps.payments.services.hyperswitch_client.rembourser"
+LIRE_REMBOURSEMENT = "apps.payments.services.hyperswitch_client.lire_remboursement"
 INCONNU = "00000000-0000-4000-8000-000000000000"
 
 
@@ -182,8 +183,68 @@ def test_statut_mis_a_jour_par_webhook(admin, commande_payee):
     remboursement = Remboursement.objects.get(commande=commande_payee)
     assert remboursement.statut == StatutRemboursement.EN_COURS
 
-    maj_remboursement_depuis_webhook(
-        json.loads('{"refund_id": "ref_123", "status": "succeeded"}')
-    )
+    with patch(LIRE_REMBOURSEMENT, return_value=_reponse_ok()) as mock_lire:
+        maj_remboursement_depuis_webhook(
+            json.loads('{"refund_id": "ref_123", "status": "succeeded"}')
+        )
+    mock_lire.assert_called_once_with("ref_123")
     remboursement.refresh_from_db()
     assert remboursement.statut == StatutRemboursement.REUSSI
+
+
+def test_webhook_remboursement_relu_par_api(admin, commande_payee):
+    """Vuln-08 : le corps d'un webhook refund_* ne fait pas foi. Avec la clé de
+    signature volée, un faux « échec » ne rouvre pas le remboursement."""
+    with patch(REMBOURSER, return_value=_reponse_ok()):
+        _api(admin).post(_url(commande_payee.pk), {"motif": "Retour"}, format="json")
+
+    with patch(LIRE_REMBOURSEMENT, return_value=_reponse_ok(statut="succeeded")):
+        maj_remboursement_depuis_webhook({"refund_id": "ref_123", "status": "failed"})
+    remboursement = Remboursement.objects.get(commande=commande_payee)
+    assert remboursement.statut == StatutRemboursement.REUSSI
+
+    with patch(REMBOURSER) as mock_rembourser:
+        rep = _api(admin).post(
+            _url(commande_payee.pk), {"motif": "Retour"}, format="json"
+        )
+    assert rep.status_code == 409
+    mock_rembourser.assert_not_called()
+
+
+def test_webhook_remboursement_inconnu_sans_appel_api():
+    with patch(LIRE_REMBOURSEMENT) as mock_lire:
+        maj_remboursement_depuis_webhook(
+            {"refund_id": "ref_inconnu", "status": "failed"}
+        )
+    mock_lire.assert_not_called()
+
+
+def test_webhook_remboursement_api_injoignable_503(admin, commande_payee):
+    import hashlib
+    import hmac
+    import secrets
+
+    from django.conf import settings
+
+    from apps.payments.models import ProcessedPaymentEvent
+
+    settings.HYPERSWITCH_WEBHOOK_KEY = "cle-webhook-" + secrets.token_hex(24)
+    with patch(REMBOURSER, return_value=_reponse_ok(statut="pending")):
+        _api(admin).post(_url(commande_payee.pk), {"motif": "Retour"}, format="json")
+    payload = json.dumps({
+        "event_id": "evt_refund_1", "event_type": "refund_succeeded",
+        "content": {"type": "refund_details",
+                    "object": {"refund_id": "ref_123", "status": "succeeded"}},
+    }).encode()
+    signature = hmac.new(
+        settings.HYPERSWITCH_WEBHOOK_KEY.encode(), payload, hashlib.sha512
+    ).hexdigest()
+    with patch(LIRE_REMBOURSEMENT, side_effect=HyperswitchError("panne")):
+        rep = APIClient().post(
+            "/api/payments/webhook/", data=payload, content_type="application/json",
+            HTTP_X_WEBHOOK_SIGNATURE_512=signature,
+        )
+    assert rep.status_code == 503
+    assert not ProcessedPaymentEvent.objects.filter(event_id="evt_refund_1").exists()
+    remboursement = Remboursement.objects.get(commande=commande_payee)
+    assert remboursement.statut == StatutRemboursement.EN_COURS

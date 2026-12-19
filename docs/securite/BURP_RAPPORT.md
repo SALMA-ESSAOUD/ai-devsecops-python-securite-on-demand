@@ -144,7 +144,8 @@ Les anciens tests 14 à 17 (webhook Stripe) sont remplacés par leurs équivalen
 503 (Hyperswitch répond 404 à la relecture, traitée comme une panne) et non `{"status":"ignored"}` comme l'indique
 `PAIEMENT_HYPERSWITCH.md` §6. Aucune livraison n'a lieu et l'événement n'est pas enregistré. Seul effet : un vrai
 webhook mal formé de ce type serait renvoyé par Hyperswitch au lieu d'être écarté. Correction possible (P2) :
-distinguer 404 des autres erreurs dans `hyperswitch_client` et répondre `ignored`.
+distinguer 404 des autres erreurs dans `hyperswitch_client` et répondre `ignored`. **Corrigé** dans
+`fix/p2-paiement-revue-dast` (`ObjetInconnu`) : le test 29 et le test 31 répondent désormais `{"status":"ignored"}`.
 
 ### 2.6 Authentification
 
@@ -243,7 +244,7 @@ distinguer 404 des autres erreurs dans `hyperswitch_client` et répondre `ignore
 | **Menace STRIDE** | Information disclosure (mineure) |
 | **Recommandation** | Lever `NotFound()` sans message, comme `Introuvable404Mixin`. |
 | **Propriétaire proposé** | P2 (`apps/payments`) |
-| **Statut** | Ouvert (toujours reproduit le 2026-12-19, test 3b) |
+| **Statut** | Corrigé dans `fix/p2-paiement-revue-dast` : `objet_ou_404` et `Introuvable404Mixin` répondent `Non trouvé.` (tests unitaires ajoutés) |
 
 ### Vuln-06 : `STRIPE_WEBHOOK_SECRET` (et les clés Stripe) non transmis au backend par `docker-compose.yml`
 
@@ -283,7 +284,7 @@ distinguer 404 des autres erreurs dans `hyperswitch_client` et répondre `ignore
 | **Menace STRIDE** | Tampering — T19, T22 (suppose la clé de signature compromise, T21) |
 | **Recommandation** | Relire le remboursement par `GET /refunds/{refund_id}` avant de changer son statut, comme pour les paiements. |
 | **Propriétaire proposé** | P2 (`apps/payments`) |
-| **Statut** | Ouvert |
+| **Statut** | Corrigé dans `fix/p2-paiement-revue-dast` : `maj_remboursement_depuis_webhook` relit le remboursement par `GET /refunds/{id}` (503 si l'API est injoignable, événement non enregistré) |
 
 ---
 
@@ -295,9 +296,9 @@ distinguer 404 des autres erreurs dans `hyperswitch_client` et répondre `ignore
 | Vuln-02 | Cache Redis partagé pour le rate limiting | P4 | Avant la démo 4.4 | À créer |
 | Vuln-03 | Créer `/app/stockage_rapports` dans le Dockerfile avant le `chown` | P4, P3 | Avant la démo 4.4 | À créer |
 | Vuln-04 | Corrigé sur `main` (message générique, détail dans le journal) | P2 | Fait | — |
-| Vuln-05 | `NotFound()` générique dans `apps/payments` | P2 | Avec Vuln-04 | — |
+| Vuln-05 | `NotFound()` générique dans `apps/payments` | P2 | Fait (`fix/p2-paiement-revue-dast`) | — |
 | Vuln-06 | Sans objet (Hyperswitch) ; 10, 16, 17, §5 rejoués le 2026-12-19 | — | Fait | — |
-| Vuln-08 | Relire le remboursement par l'API avant de changer son statut | P2 | Avant la démo 4.4 | — |
+| Vuln-08 | Relire le remboursement par l'API avant de changer son statut | P2 | Fait (`fix/p2-paiement-revue-dast`) | — |
 | Vuln-07 | Jeton intermédiaire `mfa_required`, JWT délivrés seulement après `/api/auth/mfa/verifier/` : relire et fusionner la PR `feat/p1-mfa-verrouillage-supervision` (6e15015), puis rejouer le test 23 | P1 | Avant la démo 4.4 | PR existante |
 
 ---

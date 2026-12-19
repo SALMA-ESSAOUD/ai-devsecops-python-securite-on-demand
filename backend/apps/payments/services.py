@@ -55,7 +55,12 @@ def paiement_confirme_par_api(payment_id: str) -> tuple[Commande, dict] | None:
     HyperswitchError si l'API est injoignable (le webhook répond alors 503
     pour que Hyperswitch réessaie plus tard).
     """
-    paiement = hyperswitch_client.lire_paiement(payment_id)
+    try:
+        paiement = hyperswitch_client.lire_paiement(payment_id)
+    except hyperswitch_client.ObjetInconnu:
+        # Paiement inconnu de Hyperswitch : faux avis, pas une panne.
+        logger.warning("Paiement %s inconnu de Hyperswitch.", payment_id[:64])
+        return None
 
     if paiement.get("status") != STATUT_PAIEMENT_REUSSI:
         logger.warning(
@@ -237,10 +242,25 @@ def _rembourser(commande_id, admin, motif, request) -> Remboursement:
 
 
 def maj_remboursement_depuis_webhook(refund: dict) -> None:
-    """Met à jour le statut d'un remboursement à partir d'un webhook signé."""
+    """Met à jour le statut d'un remboursement après un webhook signé.
+
+    Comme pour les paiements, le corps du webhook ne fait pas foi : le statut
+    est relu par l'API Hyperswitch (sinon, avec la clé de signature volée, un
+    remboursement réussi pourrait être déclaré en échec puis redemandé).
+    Lève HyperswitchError si l'API est injoignable (le webhook répond 503).
+    """
     refund_id = refund.get("refund_id")
-    statut = _STATUTS_REMBOURSEMENT.get(refund.get("status"))
-    if not refund_id or statut is None:
+    if not isinstance(refund_id, str) or not refund_id:
+        return
+    if not Remboursement.objects.filter(reference_remboursement=refund_id).exists():
+        return
+    try:
+        lu = hyperswitch_client.lire_remboursement(refund_id)
+    except hyperswitch_client.ObjetInconnu:
+        logger.warning("Remboursement %s inconnu de Hyperswitch.", refund_id[:64])
+        return
+    statut = _STATUTS_REMBOURSEMENT.get(lu.get("status"))
+    if statut is None or lu.get("refund_id", refund_id) != refund_id:
         return
     Remboursement.objects.filter(reference_remboursement=refund_id).update(
         statut=statut

@@ -151,11 +151,11 @@ En-tête : `X-Webhook-Signature-512` = HMAC-SHA512 hexadécimal du corps brut av
 | 15b | Signé avec une autre clé | 400 | 400 ✅ |
 | 16 | Signature valide d'un corps, envoyée avec un corps modifié (`payment_failed` → `payment_succeeded`) | 400 | 400 ✅ |
 | 17 | Même événement signé envoyé deux fois | 2e appel → `{"status":"already_processed"}` | ✅ |
-| 29 | `payment_succeeded` signé avec la **vraie** clé, `payment_id` inconnu de Hyperswitch | Aucune livraison | 503 `Vérification du paiement impossible.`, commande en attente ✅ |
+| 29 | `payment_succeeded` signé avec la **vraie** clé, `payment_id` inconnu de Hyperswitch | `{"status":"ignored"}`, aucune livraison | ✅ (503 avant le correctif O-1) |
 | 30 | `payment_succeeded` signé avec la vraie clé, citant un vrai paiement non confirmé et une autre commande | `{"status":"ignored"}`, commande en attente (Q31) | ✅ |
-| 31 | `payment_succeeded` signé, `payment_id` = `../refunds` | Refusé, aucun appel hors `/payments/{id}` | 503 ✅ |
+| 31 | `payment_succeeded` signé, `payment_id` = `../refunds` | `ignored`, aucun appel hors `/payments/{id}` | ✅ (503 avant le correctif O-1) |
 | 32 | Corps JSON tronqué, correctement signé | 400 `Payload invalide.` | 400 ✅ |
-| 33 | `refund_failed` signé avec un `refund_id` inconnu | 200 sans effet | 200 ✅ (voir Vuln-08) |
+| 33 | `refund_failed` signé avec un `refund_id` inconnu | 200 sans effet ; un `refund_id` connu est relu par `GET /refunds/{id}` | 200 ✅ (Vuln-08 corrigée) |
 
 ### 3.4 Remboursement administrateur (T22)
 
