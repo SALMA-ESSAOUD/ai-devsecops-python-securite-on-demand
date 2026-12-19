@@ -25,23 +25,30 @@ server {
     # dans chaque location ci-dessous ; ne pas en retirer un seul.
     #
     # Empêche les navigateurs de deviner le Content-Type (sniffing MIME).
+    add_header X-Content-Type-Options "nosniff" always;
     # Interdit l’affichage dans une iframe (protection clickjacking).
+    add_header X-Frame-Options "DENY" always;
     # Limite les informations envoyées dans le Referer aux cross-origins.
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
     # Désactive les API du navigateur dont l'application n'a pas besoin.
     # payment reste autorisé pour nous et pour l'iframe du SDK Hyperswitch
     # (Payment Request API éventuelle du SDK).
+    add_header Permissions-Policy "accelerometer=(), autoplay=(), camera=(), encrypted-media=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(self \"${HYPERSWITCH_SDK_URL}\"), picture-in-picture=(), usb=()" always;
     # Isole notre fenêtre des fenêtres cross-origin, tout en laissant les
     # popups que NOUS ouvrons nous parler : nécessaire si le 3-D Secure
     # du SDK Hyperswitch ouvre une popup (same-origin strict la couperait).
+    add_header Cross-Origin-Opener-Policy "same-origin-allow-popups" always;
     # COEP volontairement en unsafe-none : require-corp (ou credentialless)
     # bloquerait l'iframe cross-origin du SDK Hyperswitch, qui n'envoie pas
     # d'en-tête Cross-Origin-Resource-Policy. À durcir le jour où le SDK
     # sera servi depuis notre propre origine. L'alerte ZAP « COEP absent »
     # devient un choix documenté, pas un oubli.
+    add_header Cross-Origin-Embedder-Policy "unsafe-none" always;
     # Nos réponses ne doivent être chargées que par notre propre origine.
     # Sans effet sur le webhook Hyperswitch (appel serveur à serveur, les
     # en-têtes navigateur y sont ignorés) ni sur l'iframe du SDK (chargée
     # depuis l'origine du SDK, pas depuis la nôtre).
+    add_header Cross-Origin-Resource-Policy "same-origin" always;
 
     # ── API Django : proxy vers le service backend ───────────────────────────
     location /api/ {
@@ -82,9 +89,15 @@ server {
     }
 
     # ── Front-end React : proxy vers le service web ──────────────────────────
-    # PROTOCOLE 6.5 V6 — en-tetes de securite retires (serveur + location /), ne pas merger.
     location / {
         # Bloc d'en-têtes répété (voir l'avertissement ci-dessus).
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Permissions-Policy "accelerometer=(), autoplay=(), camera=(), encrypted-media=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(self \"${HYPERSWITCH_SDK_URL}\"), picture-in-picture=(), usb=()" always;
+        add_header Cross-Origin-Opener-Policy "same-origin-allow-popups" always;
+        add_header Cross-Origin-Embedder-Policy "unsafe-none" always;
+        add_header Cross-Origin-Resource-Policy "same-origin" always;
         # CSP de la page de paiement (TP2, partie 4) : seul le SDK Hyperswitch
         # peut charger des scripts et des iframes ; les appels réseau ne vont
         # qu'à notre API et à l'API Hyperswitch. Un script injecté depuis un
@@ -102,6 +115,7 @@ server {
         # cela, la page de paiement perdrait sa mise en forme. Le risque
         # résiduel est faible (un attribut style ne peut pas exécuter de
         # script) et il disparaîtra si le front passe à des classes CSS.
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self' ${HYPERSWITCH_SDK_URL}; frame-src ${HYPERSWITCH_SDK_URL}; connect-src 'self' ${HYPERSWITCH_API_URL} ${HYPERSWITCH_SDK_URL}; img-src 'self' data: ${HYPERSWITCH_SDK_URL}; style-src 'self' ${HYPERSWITCH_SDK_URL}; style-src-attr 'unsafe-inline'; font-src 'self' data: ${HYPERSWITCH_SDK_URL}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
 
         proxy_pass         $amont_web;
         proxy_set_header   Host              $host;
