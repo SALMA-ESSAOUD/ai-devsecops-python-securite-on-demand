@@ -9,10 +9,15 @@ RUN npm ci --ignore-scripts
 
 # Copier le reste du code et construire.
 COPY . .
-# Clé publique Stripe (pk_...) : publique par nature, lue par Vite au build.
-# Vide en local tant qu'aucune clé de test n'est fournie dans .env.
-ARG VITE_STRIPE_PUBLISHABLE_KEY=""
-ENV VITE_STRIPE_PUBLISHABLE_KEY=$VITE_STRIPE_PUBLISHABLE_KEY
+# Paiement Hyperswitch (TP2) : clé publique (pk_...), publique par nature,
+# et adresses du SDK et de l'API vues par le navigateur, lues par Vite au
+# build. Clé vide = la page de paiement affiche « non configuré ».
+ARG VITE_HYPERSWITCH_PUBLISHABLE_KEY=""
+ARG VITE_HYPERSWITCH_SDK_URL="http://localhost:9050"
+ARG VITE_HYPERSWITCH_API_URL="http://localhost:8080"
+ENV VITE_HYPERSWITCH_PUBLISHABLE_KEY=$VITE_HYPERSWITCH_PUBLISHABLE_KEY \
+    VITE_HYPERSWITCH_SDK_URL=$VITE_HYPERSWITCH_SDK_URL \
+    VITE_HYPERSWITCH_API_URL=$VITE_HYPERSWITCH_API_URL
 RUN npm run build
 
 # ── Étape 2 : image de production (nginx non root) ───────────────────────────
