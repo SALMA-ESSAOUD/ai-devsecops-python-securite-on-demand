@@ -57,7 +57,15 @@ server {
         add_header X-Frame-Options "DENY" always;
         add_header Referrer-Policy "strict-origin-when-cross-origin" always;
         add_header Permissions-Policy "accelerometer=(), autoplay=(), camera=(), encrypted-media=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(self \"${HYPERSWITCH_SDK_URL}\"), picture-in-picture=(), usb=()" always;
-        add_header Cross-Origin-Opener-Policy "same-origin-allow-popups" always;
+        # Pas de Cross-Origin-Opener-Policy ici : Django (SecurityMiddleware,
+        # SECURE_CROSS_ORIGIN_OPENER_POLICY par défaut) envoie déjà
+        # « same-origin » sur toutes les réponses /api/. Si nginx ajoutait
+        # « same-origin-allow-popups », le navigateur recevrait deux en-têtes
+        # COOP contradictoires et pourrait ignorer les deux (signalé par
+        # Imane après le scan ZAP du 19 déc. 2026). Sur l'API JSON, la valeur
+        # stricte de Django est la bonne : aucune popup n'y est ouverte.
+        # Les pages (location /) gardent « same-origin-allow-popups » pour
+        # le 3-D Secure du SDK Hyperswitch.
         add_header Cross-Origin-Embedder-Policy "unsafe-none" always;
         add_header Cross-Origin-Resource-Policy "same-origin" always;
         # CSP d'API JSON (avertissement ZAP « CSP absente sur /api/ ») :
