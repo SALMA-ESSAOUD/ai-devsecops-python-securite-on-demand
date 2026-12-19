@@ -24,10 +24,12 @@ from apps.audit.models import ActionType, Result
 from apps.audit.utils import log_action
 from apps.common.introuvable import Introuvable404Mixin, objet_ou_404
 from apps.missions.models import Commande, EtatCommande
-from apps.payments import hyperswitch_client
+from apps.payments import antifraude, hyperswitch_client
+from apps.payments.metrics import paiement_antifraude_total
 from apps.payments.models import Recu, record_payment_event
 from apps.payments.serializers import CreatePaymentIntentSerializer, RecuSerializer
 from apps.payments.services import (
+    client_de_la_commande,
     maj_remboursement_depuis_webhook,
     mark_commande_paid,
     paiement_confirme_par_api,
@@ -38,6 +40,9 @@ logger = logging.getLogger(__name__)
 
 EVENEMENT_PAIEMENT_REUSSI = "payment_succeeded"
 EVENEMENT_PAIEMENT_ECHOUE = "payment_failed"
+MESSAGE_ANTIFRAUDE = (
+    "Trop de tentatives de paiement. Réessayez plus tard ou contactez le support."
+)
 
 
 class CreatePaymentIntentView(APIView):
@@ -57,6 +62,27 @@ class CreatePaymentIntentView(APIView):
             return Response(
                 {"detail": "Cette commande ne peut pas être payée."},
                 status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        refus = antifraude.raison_du_refus(request.user)
+        if refus:
+            raison, attente = refus
+            paiement_antifraude_total.labels(raison=raison).inc()
+            log_action(
+                request=request,
+                action=ActionType.PAIEMENT_INITIE,
+                actor=request.user,
+                target_type="commande",
+                target_id=str(commande.id),
+                result=Result.ECHEC,
+                detail=f"anti-fraude : {raison}",
+            )
+            # Même message dans les deux cas : ne pas indiquer au fraudeur
+            # quelle limite il a atteinte.
+            return Response(
+                {"detail": MESSAGE_ANTIFRAUDE},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+                headers={"Retry-After": str(int(attente.total_seconds()))},
             )
 
         try:
@@ -182,6 +208,8 @@ class HyperswitchWebhookView(APIView):
             log_action(
                 request=request,
                 action=ActionType.PAIEMENT_ECHEC,
+                # Rattaché au client de la commande pour l'anti-fraude.
+                actor=client_de_la_commande(objet),
                 target_type="paiement",
                 target_id=str(objet.get("payment_id", ""))[:64],
                 result=Result.ECHEC,

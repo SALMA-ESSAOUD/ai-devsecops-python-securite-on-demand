@@ -47,6 +47,20 @@ def _uuid_valide(valeur) -> bool:
     return True
 
 
+def client_de_la_commande(objet: dict):
+    """Client de la commande citée dans ``metadata.commande_id``, ou None.
+
+    Sert seulement à rattacher un paiement refusé au compte du client pour
+    l'anti-fraude (journal d'audit) : jamais à changer l'état d'une commande.
+    """
+    metadata = objet.get("metadata")
+    commande_id = metadata.get("commande_id") if isinstance(metadata, dict) else None
+    if not commande_id or not _uuid_valide(commande_id):
+        return None
+    commande = Commande.objects.select_related("client").filter(pk=commande_id).first()
+    return commande.client if commande else None
+
+
 def paiement_confirme_par_api(payment_id: str) -> tuple[Commande, dict] | None:
     """Relit le paiement et retourne (commande, paiement) s'il est cohérent.
 
