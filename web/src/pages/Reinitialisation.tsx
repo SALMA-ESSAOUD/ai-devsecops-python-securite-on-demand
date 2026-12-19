@@ -32,7 +32,7 @@ export default function Reinitialisation() {
 
   return (
     <main style={styles.page}>
-      <div style={styles.carte}>
+      <div className="sod-verre" style={styles.carte}>
         <h1 style={styles.titre}>Mot de passe oublié</h1>
 
         {envoye ? (
@@ -85,18 +85,21 @@ const styles: Record<string, React.CSSProperties> = {
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    background: "#f5f5f5",
+    background: "transparent",
+    padding: "1rem",
     fontFamily: "sans-serif",
   },
   carte: {
-    background: "#fff",
-    borderRadius: 8,
+    background: "rgba(255, 255, 255, 0.96)",
+    color: "#1e293b",
+    border: "1px solid rgba(34, 211, 238, 0.35)",
+    borderRadius: 16,
     padding: "2rem",
     width: "100%",
     maxWidth: 420,
-    boxShadow: "0 2px 8px rgba(0,0,0,0.1)",
+    boxShadow: "0 20px 50px rgba(2, 8, 23, 0.6), 0 0 40px rgba(34, 211, 238, 0.12)",
   },
-  titre: { marginTop: 0, marginBottom: "1rem", fontSize: "1.5rem" },
+  titre: { color: "#0f172a", marginTop: 0, marginBottom: "1rem", fontSize: "1.5rem" },
   succes: {
     background: "#e8f5e9",
     color: "#27ae60",
@@ -117,8 +120,9 @@ const styles: Record<string, React.CSSProperties> = {
   bouton: {
     width: "100%",
     padding: "0.75rem",
-    background: "#2c3e50",
+    background: "linear-gradient(135deg, #0891b2 0%, #2563eb 100%)",
     color: "#fff",
+    fontWeight: 600,
     border: "none",
     borderRadius: 4,
     fontSize: "1rem",

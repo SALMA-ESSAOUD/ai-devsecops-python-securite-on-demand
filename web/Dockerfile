@@ -9,6 +9,10 @@ RUN npm ci --ignore-scripts
 
 # Copier le reste du code et construire.
 COPY . .
+# Clé publique Stripe (pk_...) : publique par nature, lue par Vite au build.
+# Vide en local tant qu'aucune clé de test n'est fournie dans .env.
+ARG VITE_STRIPE_PUBLISHABLE_KEY=""
+ENV VITE_STRIPE_PUBLISHABLE_KEY=$VITE_STRIPE_PUBLISHABLE_KEY
 RUN npm run build
 
 # ── Étape 2 : image de production (nginx non root) ───────────────────────────
@@ -46,11 +50,11 @@ EXPOSE 8080
 
 # Santé de l'application (Checkov CKV_DOCKER_2) : la page d'accueil
 # doit répondre. wget est fourni par BusyBox dans l'image Alpine.
-# Correctif test local 6 déc. : dans ce conteneur, nginx écoute
-# sur le port 80, pas 8080 (8080, c'est seulement le port vu de
-# l'extérieur, par le nginx frontal). Avec 8080, le conteneur
-# restait "unhealthy" dans docker ps, alors que le site marchait.
+# nginx écoute sur 8080 en IPv4 dans ce conteneur (web/nginx.conf, non
+# root). "localhost" se résout d'abord en ::1 (IPv6), où rien n'écoute :
+# le test vise donc 127.0.0.1:8080. Avec localhost:80, le conteneur restait
+# "unhealthy" dans docker ps alors que le site répondait.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD wget -q -O /dev/null http://localhost:80/ || exit 1
+    CMD wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1
 
 CMD ["nginx", "-g", "daemon off;"]

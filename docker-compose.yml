@@ -35,6 +35,14 @@ services:
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1,backend}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       RAPPORTS_STOCKAGE_DIR: /app/stockage_rapports
+      # Clés de chiffrement des rapports (ENF-S08). Vides en dev : une clé de
+      # développement est dérivée ; en production, absentes = dépôt refusé.
+      RAPPORTS_CLES: ${RAPPORTS_CLES:-}
+      RAPPORTS_CLE_ACTIVE: ${RAPPORTS_CLE_ACTIVE:-}
+      # Paiements Stripe (P2) : clés de test en local, vides = paiement désactivé.
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
     volumes:
       # Rapports chiffrés (ENF-S08) : volume persistant, sinon les rapports
       # déposés disparaissent à chaque redémarrage du conteneur backend.
@@ -52,6 +60,8 @@ services:
     build:
       context: ./web
       dockerfile: Dockerfile
+      args:
+        VITE_STRIPE_PUBLISHABLE_KEY: ${VITE_STRIPE_PUBLISHABLE_KEY:-}
     restart: unless-stopped
     depends_on:
       - backend

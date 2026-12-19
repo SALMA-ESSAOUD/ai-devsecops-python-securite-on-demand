@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiFetch, clearTokens, getAccessToken } from "../api";
+import { Alerte, Page } from "../missions/ui";
 
 interface Alertes {
   echecs_authentification: number;
@@ -53,23 +54,22 @@ export default function Dashboard() {
   }, [navigate]);
 
   if (erreur) return (
-    <main style={styles.page}>
-      <p role="alert" style={styles.erreur}>{erreur}</p>
-    </main>
+    <Page titre="Tableau de bord" espace="admin">
+      <Alerte message={erreur} />
+    </Page>
   );
 
-  if (!data) return <main style={styles.page}><p>Chargement…</p></main>;
+  if (!data) return <Page titre="Tableau de bord" espace="admin"><p>Chargement…</p></Page>;
 
   return (
-    <main style={styles.page}>
-      <div style={styles.container}>
-        <h1 style={styles.titre}>Tableau de bord — Administration</h1>
+    <Page titre="Tableau de bord" espace="admin">
+      <div>
         <p style={styles.periode}>Données des dernières {data.periode}</p>
 
         {/* Alertes */}
         <section style={styles.section}>
           <h2 style={styles.sectionTitre}>Alertes de sécurité</h2>
-          <div style={styles.cartes}>
+          <div className="sod-grille" style={styles.cartes}>
             <div style={{
               ...styles.carte,
               borderLeft: `4px solid ${data.alertes.echecs_authentification > 5 ? "#c0392b" : "#27ae60"}`,
@@ -159,31 +159,19 @@ export default function Dashboard() {
           )}
         </section>
       </div>
-    </main>
+    </Page>
   );
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  page: {
-    minHeight: "100vh",
-    background: "#f5f5f5",
-    fontFamily: "sans-serif",
-    padding: "2rem",
-  },
-  container: { maxWidth: 1000, margin: "0 auto" },
-  titre: { marginTop: 0, fontSize: "1.75rem", color: "#2c3e50" },
-  periode: { color: "#666", marginBottom: "2rem" },
-  erreur: {
-    background: "#fde8e8",
-    color: "#c0392b",
-    padding: "0.75rem",
-    borderRadius: 4,
-  },
+  periode: { color: "#94a3b8", marginBottom: "2rem" },
   section: { marginBottom: "2rem" },
-  sectionTitre: { fontSize: "1.1rem", color: "#2c3e50", marginBottom: "1rem" },
+  sectionTitre: { fontSize: "1.1rem", color: "#e2e8f0", marginBottom: "1rem" },
   cartes: { display: "flex", gap: "1rem", flexWrap: "wrap" },
   carte: {
-    background: "#fff",
+    background: "rgba(255, 255, 255, 0.96)",
+    color: "#1e293b",
+    border: "1px solid rgba(34, 211, 238, 0.35)",
     borderRadius: 8,
     padding: "1rem 1.5rem",
     minWidth: 160,
@@ -194,6 +182,7 @@ const styles: Record<string, React.CSSProperties> = {
   tableau: {
     width: "100%",
     borderCollapse: "collapse",
+    color: "#1e293b",
     background: "#fff",
     borderRadius: 8,
     overflow: "hidden",
