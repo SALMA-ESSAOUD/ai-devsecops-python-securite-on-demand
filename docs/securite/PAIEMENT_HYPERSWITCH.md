@@ -195,7 +195,7 @@ Le routage se configure uniquement dans le Control Center (**Connectors → Paym
 | Périmètre PCI DSS étendu | Pas de formulaire direct : SAQ A | T18 |
 | Faux avis de paiement | HMAC-SHA512, anti-rejeu, relecture par l'API | T04, T19 |
 | Montant falsifié | Montant et devise lus dans la commande | T20 |
-| Test de cartes volées | `card_testing_guard_config` | T23 |
+| Test de cartes volées | `card_testing_guard_config` (par carte et par IP) · anti-fraude applicatif par compte (`apps/payments/antifraude.py`) : 10 créations de paiement par heure, blocage 24 h après 5 paiements refusés, HTTP 429 et compteur `secondemand_paiement_antifraude_total` | T23 |
 | Panne d'un processeur | Routage Hyperswitch, 503 et renvoi du webhook | T24 |
 | Vol de la clé API secrète | Clé côté serveur, rotation | T21 |
 | Remboursement abusif | Admin seulement, un par commande, audit | T22 |
