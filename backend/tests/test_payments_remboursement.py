@@ -130,6 +130,30 @@ def test_anonyme_ne_peut_pas_rembourser(commande_payee):
     assert rep.status_code == 401
 
 
+def test_admin_desactive_ne_peut_plus_rembourser(admin, commande_payee):
+    """
+    Départ d'un employé (T27) : désactiver le compte coupe tout de suite
+    l'accès, même avec un jeton d'accès encore valide, et le refresh token
+    ne permet plus d'en obtenir un nouveau.
+    """
+    refresh = RefreshToken.for_user(admin)
+    api = APIClient()
+    api.credentials(HTTP_AUTHORIZATION=f"Bearer {refresh.access_token}")
+    admin.is_active = False
+    admin.save()
+
+    with patch(REMBOURSER) as mock_rembourser:
+        rep = api.post(_url(commande_payee.pk), {"motif": "Parti"}, format="json")
+    assert rep.status_code == 401
+    mock_rembourser.assert_not_called()
+
+    rep = APIClient().post(
+        "/api/auth/refresh/", {"refresh": str(refresh)}, format="json"
+    )
+    assert rep.status_code == 401
+    assert "access" not in rep.data
+
+
 def test_commande_non_payee_refusee(admin, client_user):
     commande = Commande.objects.creer(
         client=client_user,
