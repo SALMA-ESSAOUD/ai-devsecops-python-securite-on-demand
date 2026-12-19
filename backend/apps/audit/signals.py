@@ -37,6 +37,10 @@ def on_user_login_failed(sender, request, credentials, **kwargs):
         action=ActionType.ECHEC_CONNEXION,
         actor=None,
         target_type="email",
-        target_id=str(credentials.get("username", ""))[:128],
+        # USERNAME_FIELD est "email" : SimpleJWT passe donc l'identifiant sous
+        # la clé "email" (l'admin Django sous "username").
+        target_id=str(
+            credentials.get("email") or credentials.get("username") or ""
+        ).strip().lower()[:128],
         result=Result.ECHEC,
     )

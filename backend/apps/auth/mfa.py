@@ -4,13 +4,15 @@ Vues MFA TOTP (tâche 2.7) — EF-03.
 Endpoints :
   POST /api/auth/mfa/activer/      — génère le secret TOTP et renvoie le QR code
   POST /api/auth/mfa/confirmer/    — valide le premier code et active le MFA
-  POST /api/auth/mfa/verifier/     — vérifie un code TOTP lors de la connexion
+  POST /api/auth/mfa/verifier/     — vérifie un code TOTP (session déjà ouverte)
+  POST /api/auth/mfa/connexion/    — 2e étape de connexion : ticket + code → JWT
   POST /api/auth/mfa/desactiver/   — désactive le MFA (mot de passe requis)
 
 Flux :
   1. L'utilisateur appelle /activer/ → reçoit un QR code base64 à scanner.
   2. Il saisit le premier code dans /confirmer/ → le device est confirmé.
-  3. À chaque connexion, /verifier/ est appelé avec le code TOTP.
+  3. À chaque connexion, /connexion/ renvoie un ticket MFA (5 min) au lieu
+     des JWT ; /mfa/connexion/ échange ticket + code TOTP contre les JWT.
 
 Sécurité :
   - MFA obligatoire pour l'admin (ENF requis).
@@ -18,19 +20,84 @@ Sécurité :
   - Le QR code est généré en mémoire, jamais stocké.
 """
 import base64
+import hashlib
 import io
 from typing import ClassVar
 
 import qrcode
 import qrcode.image.svg
+from django.contrib.auth import get_user_model
+from django.core import signing
 from django_otp.plugins.otp_totp.models import TOTPDevice
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.audit.metrics import auth_login_total
 from apps.audit.models import ActionType, Result
 from apps.audit.utils import log_action
+
+from . import verrouillage
+
+# ── Ticket MFA (entre le mot de passe et le code TOTP) ────────────────────────
+
+_SEL_TICKET = "secondemand.auth.mfa-connexion"
+DUREE_TICKET_SECONDES = 5 * 60
+
+
+def mfa_active(user) -> bool:
+    return TOTPDevice.objects.filter(user=user, confirmed=True).exists()
+
+
+def _empreinte_mdp(user) -> str:
+    # Le ticket devient invalide si le mot de passe change entre-temps.
+    return hashlib.sha256(user.password.encode()).hexdigest()[:16]
+
+
+def emettre_ticket_mfa(user) -> str:
+    """Ticket signé (HMAC, SECRET_KEY), valable 5 min. Il ne donne accès à
+    aucune ressource : il prouve seulement que le mot de passe a été validé."""
+    return signing.dumps(
+        {"uid": str(user.pk), "h": _empreinte_mdp(user)}, salt=_SEL_TICKET
+    )
+
+
+def lire_ticket_mfa(ticket: str):
+    """Renvoie l'utilisateur du ticket, ou None si invalide ou expiré."""
+    try:
+        data = signing.loads(
+            ticket, salt=_SEL_TICKET, max_age=DUREE_TICKET_SECONDES
+        )
+        user = get_user_model().objects.get(pk=data["uid"], is_active=True)
+    except (signing.BadSignature, KeyError, ValueError, TypeError):
+        return None
+    except get_user_model().DoesNotExist:
+        return None
+    if data.get("h") != _empreinte_mdp(user):
+        return None
+    return user
+
+
+def reponse_compte_verrouille(request, identifiant: str) -> Response:
+    log_action(
+        request=request,
+        action=ActionType.ECHEC_CONNEXION,
+        actor=None,
+        target_type="email",
+        target_id=str(identifiant)[:128],
+        result=Result.ECHEC,
+        detail="compte temporairement verrouillé",
+    )
+    auth_login_total.labels(result="verrouille").inc()
+    return Response(
+        {
+            "detail": (
+                "Trop de tentatives. Réessayez dans 15 minutes."
+            )
+        },
+        status=status.HTTP_429_TOO_MANY_REQUESTS,
+    )
 
 
 def _get_or_create_device(user) -> TOTPDevice:

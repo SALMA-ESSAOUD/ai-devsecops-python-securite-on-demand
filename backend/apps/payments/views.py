@@ -135,6 +135,15 @@ class HyperswitchWebhookView(APIView):
             verify_webhook_signature(payload, signature)
         except InvalidWebhookSignature as exc:
             logger.warning("Webhook refusé : %s", exc)
+            # Webhook forgé ou secret erroné : journalisé et compté pour
+            # l'alerte « anomalie de paiement » (supervision, P1, T17).
+            log_action(
+                request=request,
+                action=ActionType.PAIEMENT_ECHEC,
+                target_type="webhook",
+                result=Result.ECHEC,
+                detail="signature webhook invalide",
+            )
             return Response(
                 {"detail": "Signature invalide."},
                 status=status.HTTP_400_BAD_REQUEST,
@@ -170,6 +179,14 @@ class HyperswitchWebhookView(APIView):
 
         if event_type == EVENEMENT_PAIEMENT_ECHOUE:
             logger.warning("Paiement échoué : %s", objet.get("payment_id"))
+            log_action(
+                request=request,
+                action=ActionType.PAIEMENT_ECHEC,
+                target_type="paiement",
+                target_id=str(objet.get("payment_id", ""))[:64],
+                result=Result.ECHEC,
+                detail="paiement refusé par Hyperswitch",
+            )
 
         return Response({"status": "ok"}, status=status.HTTP_200_OK)
 

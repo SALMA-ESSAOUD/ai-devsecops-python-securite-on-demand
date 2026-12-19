@@ -94,6 +94,14 @@ export async function apiConnexion(email: string, password: string) {
   });
 }
 
+export async function apiConnexionMfa(mfaJeton: string, code: string) {
+  return fetch(`${BASE}/auth/mfa/connexion/`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mfa_jeton: mfaJeton, code }),
+  });
+}
+
 export async function apiDeconnexion() {
   const refresh = getRefreshToken();
   return apiFetch("/auth/deconnexion/", {
