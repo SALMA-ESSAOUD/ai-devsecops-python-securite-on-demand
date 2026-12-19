@@ -18,7 +18,7 @@ from apps.accounts.models import User
 from apps.audit.models import ActionType, AuditLog
 from apps.catalogue.models import Offre
 from apps.missions.models import Commande, EtatCommande
-from apps.payments.hyperswitch_client import HyperswitchError
+from apps.payments.hyperswitch_client import HyperswitchError, ObjetInconnu
 from apps.payments.models import ProcessedPaymentEvent, Recu
 
 pytestmark = pytest.mark.django_db
@@ -176,6 +176,8 @@ def test_creation_paiement_commande_d_un_autre_client(commande, autre_user):
             URL_CREATE, {"commande_id": str(commande.id)}, format="json"
         )
     assert response.status_code == 404
+    # Message générique : le nom du modèle n'apparaît pas (campagne Burp, Vuln-05).
+    assert response.data == {"detail": "Non trouvé."}
     mock_creer.assert_not_called()
 
 
@@ -305,3 +307,43 @@ def test_webhook_paiement_echoue_ne_paie_pas(commande):
     mock_lire.assert_not_called()
     commande.refresh_from_db()
     assert commande.etat == EtatCommande.EN_ATTENTE_PAIEMENT
+
+
+@pytest.mark.parametrize(
+    "erreur",
+    [ObjetInconnu("404"), None],
+    ids=["paiement-inconnu", "identifiant-invalide"],
+)
+def test_webhook_paiement_inconnu_ignore(commande, erreur):
+    """Campagne paiement, O-1 : un faux avis citant un paiement inconnu de
+    Hyperswitch (ou un identifiant hors liste blanche) est ignoré, pas 503."""
+    if erreur is None:
+        payload = _evenement(commande.id, payment_id="../refunds")
+        response = _webhook(payload, _signer(payload))
+    else:
+        payload = _evenement(commande.id, payment_id="pay_inexistant")
+        with patch(LIRE, side_effect=erreur):
+            response = _webhook(payload, _signer(payload))
+    assert response.status_code == 200
+    assert response.data == {"status": "ignored"}
+    commande.refresh_from_db()
+    assert commande.etat == EtatCommande.EN_ATTENTE_PAIEMENT
+    assert not Recu.objects.filter(commande=commande).exists()
+
+
+def test_recu_d_un_autre_client_message_generique(commande, autre_user):
+    commande.marquer_payee()
+    recu = Recu.objects.create(
+        commande=commande,
+        user=commande.client,
+        montant_centimes=commande.montant_centimes,
+        devise=commande.devise,
+        reference_paiement="pay_test",
+    )
+    other = APIClient()
+    other.credentials(
+        HTTP_AUTHORIZATION=f"Bearer {RefreshToken.for_user(autre_user).access_token}"
+    )
+    response = other.get(f"/api/payments/recus/{recu.id}/")
+    assert response.status_code == 404
+    assert response.data == {"detail": "Non trouvé."}

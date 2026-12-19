@@ -13,7 +13,6 @@ import json
 import logging
 from typing import ClassVar
 
-from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.generics import ListAPIView, RetrieveAPIView
 from rest_framework.pagination import PageNumberPagination
@@ -23,6 +22,7 @@ from rest_framework.views import APIView
 
 from apps.audit.models import ActionType, Result
 from apps.audit.utils import log_action
+from apps.common.introuvable import Introuvable404Mixin, objet_ou_404
 from apps.missions.models import Commande, EtatCommande
 from apps.payments import hyperswitch_client
 from apps.payments.models import Recu, record_payment_event
@@ -49,7 +49,7 @@ class CreatePaymentIntentView(APIView):
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         commande_id = serializer.validated_data["commande_id"]
-        commande = get_object_or_404(
+        commande = objet_ou_404(
             Commande.objects.du_client(request.user), pk=commande_id
         )
 
@@ -154,13 +154,22 @@ class HyperswitchWebhookView(APIView):
         if event_type == EVENEMENT_PAIEMENT_REUSSI:
             return self._paiement_reussi(event_id, event_type, objet)
 
+        if event_type.startswith("refund_"):
+            # Statut relu par l'API avant d'enregistrer l'événement : en cas
+            # de panne (503), le renvoi de Hyperswitch sera traité.
+            try:
+                maj_remboursement_depuis_webhook(objet)
+            except hyperswitch_client.HyperswitchError:
+                return Response(
+                    {"detail": "Vérification du remboursement impossible."},
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                )
+
         if not record_payment_event(event_id, event_type):
             return Response({"status": "already_processed"}, status=status.HTTP_200_OK)
 
         if event_type == EVENEMENT_PAIEMENT_ECHOUE:
             logger.warning("Paiement échoué : %s", objet.get("payment_id"))
-        elif event_type.startswith("refund_"):
-            maj_remboursement_depuis_webhook(objet)
 
         return Response({"status": "ok"}, status=status.HTTP_200_OK)
 
@@ -213,7 +222,7 @@ class RecuListView(ListAPIView):
         return Recu.objects.filter(user=self.request.user)
 
 
-class RecuDetailView(RetrieveAPIView):
+class RecuDetailView(Introuvable404Mixin, RetrieveAPIView):
     permission_classes: ClassVar[list] = [IsAuthenticated]
     serializer_class = RecuSerializer
     lookup_field = "id"

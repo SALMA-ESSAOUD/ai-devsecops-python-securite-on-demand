@@ -29,6 +29,11 @@ class HyperswitchError(Exception):
     """Échec d'un appel à l'API Hyperswitch (réseau, refus, réponse invalide)."""
 
 
+class ObjetInconnu(HyperswitchError):
+    """Paiement ou remboursement que Hyperswitch ne connaît pas (404), ou
+    identifiant hors liste blanche : ce n'est pas une panne, inutile de réessayer."""
+
+
 def _url(chemin: str) -> str:
     base = settings.HYPERSWITCH_BASE_URL.rstrip("/")
     if not base.startswith(("http://", "https://")):
@@ -38,7 +43,7 @@ def _url(chemin: str) -> str:
 
 def _identifiant(valeur: str) -> str:
     if not isinstance(valeur, str) or not _IDENTIFIANT.match(valeur):
-        raise HyperswitchError("Identifiant Hyperswitch invalide.")
+        raise ObjetInconnu("Identifiant Hyperswitch invalide.")
     return valeur
 
 
@@ -61,6 +66,9 @@ def _appel(methode: str, chemin: str, corps: dict | None = None) -> dict:
                        type(exc).__name__)
         raise HyperswitchError("Service de paiement injoignable.") from exc
 
+    if reponse.status_code == 404:
+        logger.warning("Hyperswitch %s %s -> HTTP 404", methode, chemin)
+        raise ObjetInconnu("Objet inconnu du service de paiement.")
     if not 200 <= reponse.status_code < 300:
         # Le corps peut contenir des détails internes : journal serveur seulement.
         logger.warning("Hyperswitch %s %s -> HTTP %s", methode, chemin,
@@ -100,6 +108,11 @@ def creer_paiement(
 def lire_paiement(payment_id: str) -> dict:
     """GET /payments/{id} : source de vérité sur le statut d'un paiement."""
     return _appel("GET", f"/payments/{_identifiant(payment_id)}")
+
+
+def lire_remboursement(refund_id: str) -> dict:
+    """GET /refunds/{id} : source de vérité sur le statut d'un remboursement."""
+    return _appel("GET", f"/refunds/{_identifiant(refund_id)}")
 
 
 def rembourser(*, payment_id: str, montant_centimes: int, motif: str) -> dict:

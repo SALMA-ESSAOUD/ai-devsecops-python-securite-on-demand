@@ -334,8 +334,8 @@ def main() -> int:
     code, txt = http(app, "POST", wh, brut=inconnu, entetes={"X-Webhook-Signature-512": signer(cle_webhook, inconnu)})
     c.noter(29, "payment_succeeded signé (vraie clé) pour un payment_id inconnu de Hyperswitch",
             "aucune livraison (commande en attente)", code, txt,
-            "Conforme" if code in (200, 503) and "ok" not in txt.replace("Vérification", "") else "Non conforme",
-            "503 = Hyperswitch répond 404 à la relecture ; l'événement n'est pas enregistré")
+            "Conforme" if code == 200 and "ignored" in txt else "Non conforme",
+            "Hyperswitch répond 404 à la relecture (ObjetInconnu) : avis ignoré, pas de 503")
     code, txt = http(app, "POST", wh, brut=faux, entetes={"X-Webhook-Signature-512": signer(cle_webhook, faux)})
     c.noter(30, "payment_succeeded signé (vraie clé) citant un vrai paiement NON confirmé et une autre commande",
             '{"status":"ignored"}, commande en attente', code, txt,
@@ -343,8 +343,8 @@ def main() -> int:
             "la relecture par l'API donne requires_payment_method et commande_id de la commande « montant »")
     trav = evenement("payment_succeeded", {"payment_id": "../refunds", "status": "succeeded"})
     code, txt = http(app, "POST", wh, brut=trav, entetes={"X-Webhook-Signature-512": signer(cle_webhook, trav)})
-    c.noter(31, 'payment_succeeded signé avec payment_id "../refunds"', "refusé sans appel hors /payments/{id}",
-            code, txt, "Conforme" if code in (400, 503) else "Non conforme",
+    c.noter(31, 'payment_succeeded signé avec payment_id "../refunds"', "ignoré, sans appel hors /payments/{id}",
+            code, txt, "Conforme" if code == 200 and "ignored" in txt else "Non conforme",
             "liste blanche [A-Za-z0-9_-] dans hyperswitch_client._identifiant")
     casse = b'{"event_id": "evt_x", "event_type": '
     c.test(32, "POST", wh, "400 (corps signé mais illisible)", {400}, brut=casse,
@@ -352,7 +352,7 @@ def main() -> int:
     ref = evenement("refund_failed", {"refund_id": "ref_inexistant", "status": "failed"})
     c.test(33, "POST", wh, "200 sans effet (refund_id inconnu)", {200}, brut=ref,
            entetes={"X-Webhook-Signature-512": signer(cle_webhook, ref)},
-           note="les webhooks refund_* ne sont pas relus par l'API (voir Vuln-08)")
+           note="refund_id inconnu en base : aucun appel à l'API ; sinon statut relu par GET /refunds/{id}")
 
     # ── 3.4 Remboursement administrateur ─────────────────────────────────────
     print("3.4 Remboursement :")
