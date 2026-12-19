@@ -53,6 +53,21 @@ Content, Sec-Fetch-* manquants (en-têtes envoyés par le navigateur, pas par le
 Le scan baseline et le scan authentifié de `dast.yml` visent la VM de staging de P4 (Salma Essaoud). Le scan
 authentifié est actif (milliers de requêtes, comptes créés) : à lancer seulement après accord de P4, VM allumée.
 
-- Date :
-- Résultat :
-- Rapports (artifacts) : `zap-baseline-report`, `zap-authenticated-report`
+- **Date :** 2026-12-19, [exécution 50491963867](https://github.com/SALMA-ESSAOUD/ai-devsecops-python-securite-on-demand/actions/runs/50491963867), lancée à la main sur `main` (commit `e91ae4f`) après accord de P4
+- **Cible :** `http://56.228.156.249:8080` (SecOnDemand avec l'overlay Hyperswitch ; API Hyperswitch déplacée sur 8090)
+- **Rapports (artifacts) :** `zap-baseline-report`, `zap-authenticated-report`
+
+| Scan | URL | FAIL | WARN | PASS |
+|---|:-:|:-:|:-:|:-:|
+| Baseline (passif) | 6 | 0 | 7 | — |
+| Complet authentifié (actif, JWT du compte `zap@test.local`) | 10 | 0 | 6 | 137 |
+
+Mêmes constats qu'en local : Z-2 (`style-src 'unsafe-inline'`), Z-3 (pas de CSP sur `/api/`), Z-5 (`Server: nginx/1.31.11`),
+Z-6 (Permissions-Policy) et Z-7 (COOP, COEP, CORP). Aucune injection ni fuite d'erreur. Une seule alerte nouvelle :
+
+| # | Alerte ZAP | Risque ZAP | Où | Analyse | Verdict |
+|---|---|---|---|---|---|
+| Z-9 | Bypassing 403 [40038] | Medium | `/assets%20/` (200) alors que `/assets/` répond 403 | Rejoué à la main : la réponse 200 fait 396 octets et c'est la page `index.html` de la SPA (repli `try_files`), pas le listage du dossier. Rien de protégé n'est servi. | **Faux positif** |
+
+Limite : le spider ne voit que les pages du site (SPA) ; le scan d'API à partir du schéma OpenAPI n'est fait qu'en local,
+car `/api/schema/` n'est routé qu'en développement. La couverture des routes `/api/` est donc celle des scans locaux ci-dessus.
