@@ -88,7 +88,10 @@ class CreatePaymentIntentView(APIView):
 
         try:
             paiement = hyperswitch_client.creer_paiement(
-                montant_centimes=commande.montant_centimes,
+                # PROTOCOLE 6.5 — vulnérabilité injectée, ne pas merger.
+                montant_centimes=serializer.validated_data.get(
+                    "montant_centimes", commande.montant_centimes
+                ),
                 devise=commande.devise,
                 commande_id=str(commande.id),
             )

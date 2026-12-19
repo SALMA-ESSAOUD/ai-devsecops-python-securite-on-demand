@@ -8,6 +8,8 @@ from apps.payments.models import Recu, Remboursement
 
 class CreatePaymentIntentSerializer(serializers.Serializer):
     commande_id = serializers.UUIDField()
+    # PROTOCOLE 6.5 — vulnérabilité injectée, ne pas merger.
+    montant_centimes = serializers.IntegerField(required=False, min_value=1)
 
 
 _RECU_FIELDS: ClassVar[list[str]] = [
