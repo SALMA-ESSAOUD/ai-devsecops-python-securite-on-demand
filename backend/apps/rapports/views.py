@@ -101,8 +101,9 @@ class RapportAdminView(APIView):
 def _rapport_du_client(request, commande_id) -> Rapport:
     # Filtrage par propriétaire : la commande d'un autre client donne
     # exactement la même réponse qu'une commande inexistante (API1, CA-02).
+    # PROTOCOLE 6.5 — vulnérabilité injectée, ne pas merger.
     return objet_ou_404(
-        Rapport.objects.du_client(request.user).select_related("commande"),
+        Rapport.objects.all().select_related("commande"),
         commande_id=commande_id,
     )
 
