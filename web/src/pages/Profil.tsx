@@ -65,7 +65,7 @@ export default function Profil() {
       {!erreur && !utilisateur && <p>Chargement…</p>}
       {utilisateur && (
         <div style={{ display: "grid", gap: "1rem" }}>
-          <div style={ui.grille}>
+          <div className="sod-grille" style={ui.grille}>
             {RACCOURCIS[utilisateur.role].map((r) => (
               <Link key={r.to} to={r.to} style={{ ...ui.carte, textDecoration: "none", color: "inherit" }}>
                 <h2 style={ui.carteTitre}>{r.titre} →</h2>

@@ -69,7 +69,7 @@ export default function Dashboard() {
         {/* Alertes */}
         <section style={styles.section}>
           <h2 style={styles.sectionTitre}>Alertes de sécurité</h2>
-          <div style={styles.cartes}>
+          <div className="sod-grille" style={styles.cartes}>
             <div style={{
               ...styles.carte,
               borderLeft: `4px solid ${data.alertes.echecs_authentification > 5 ? "#c0392b" : "#27ae60"}`,
@@ -164,12 +164,14 @@ export default function Dashboard() {
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  periode: { color: "#666", marginBottom: "2rem" },
+  periode: { color: "#94a3b8", marginBottom: "2rem" },
   section: { marginBottom: "2rem" },
-  sectionTitre: { fontSize: "1.1rem", color: "#2c3e50", marginBottom: "1rem" },
+  sectionTitre: { fontSize: "1.1rem", color: "#e2e8f0", marginBottom: "1rem" },
   cartes: { display: "flex", gap: "1rem", flexWrap: "wrap" },
   carte: {
-    background: "#fff",
+    background: "rgba(255, 255, 255, 0.96)",
+    color: "#1e293b",
+    border: "1px solid rgba(34, 211, 238, 0.35)",
     borderRadius: 8,
     padding: "1rem 1.5rem",
     minWidth: 160,
@@ -180,6 +182,7 @@ const styles: Record<string, React.CSSProperties> = {
   tableau: {
     width: "100%",
     borderCollapse: "collapse",
+    color: "#1e293b",
     background: "#fff",
     borderRadius: 8,
     overflow: "hidden",

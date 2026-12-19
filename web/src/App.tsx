@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import ChatWidget from "./components/ChatWidget";
+import FondCyber from "./components/FondCyber";
 import { getAccessToken } from "./api";
 import { useRoleConnecte } from "./missions/ui";
 import Connexion from "./pages/Connexion";
@@ -31,6 +32,7 @@ function Accueil() {
 export default function App() {
   return (
     <BrowserRouter>
+      <FondCyber />
       <Routes>
         <Route path="/" element={<Accueil />} />
         <Route path="/inscription" element={<Inscription />} />

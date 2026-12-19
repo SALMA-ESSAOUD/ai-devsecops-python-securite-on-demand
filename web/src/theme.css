@@ -1,0 +1,232 @@
+/*
+ * Thème global SecOnDemand : ambiance « centre de sécurité » (SOC).
+ * Fond bleu nuit animé (voir components/FondCyber.tsx), cartes claires
+ * lisibles par-dessus, accents cyan / vert et animations d'entrée.
+ * Les styles en ligne des pages restent prioritaires : ce fichier ne fait
+ * que poser le décor, les couleurs de base et les animations.
+ */
+
+:root {
+  --sod-nuit: #050b1a;
+  --sod-nuit-2: #0b1730;
+  --sod-cyan: #22d3ee;
+  --sod-vert: #34d399;
+  --sod-violet: #818cf8;
+  --sod-rouge: #f43f5e;
+  --sod-texte-clair: #e2e8f0;
+  --sod-texte-doux: #94a3b8;
+  --sod-encre: #1e293b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  background: radial-gradient(1200px 800px at 75% 20%, #12264d 0%, var(--sod-nuit-2) 40%, var(--sod-nuit) 100%);
+  background-attachment: fixed;
+  color: var(--sod-texte-clair);
+  font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+}
+
+/* Liens : cyan foncé, lisible dans les cartes claires (les liens posés sur
+   le fond sombre ont leur propre couleur en ligne). */
+a {
+  color: #0e7490;
+}
+
+/* Champs de saisie : toujours clairs, car ils sont dans des cartes claires. */
+input,
+select,
+textarea {
+  background-color: #fff;
+  color: #0f172a;
+}
+
+::selection {
+  background: rgba(34, 211, 238, 0.35);
+}
+
+/* ── Animations d'entrée ─────────────────────────────────────────────────── */
+
+@keyframes sod-entree {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes sod-apparition {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sod-halo {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(34, 211, 238, 0);
+  }
+  50% {
+    box-shadow: 0 0 22px 2px rgba(34, 211, 238, 0.35);
+  }
+}
+
+@keyframes sod-bouclier {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 2px rgba(34, 211, 238, 0.6));
+    transform: translateY(0);
+  }
+  50% {
+    filter: drop-shadow(0 0 8px rgba(52, 211, 153, 0.9));
+    transform: translateY(-1px);
+  }
+}
+
+@keyframes sod-balayage {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* Contenu des pages : chaque bloc arrive l'un après l'autre. */
+.sod-contenu > * {
+  animation: sod-entree 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.sod-contenu > *:nth-child(2) { animation-delay: 0.06s; }
+.sod-contenu > *:nth-child(3) { animation-delay: 0.12s; }
+.sod-contenu > *:nth-child(4) { animation-delay: 0.18s; }
+.sod-contenu > *:nth-child(5) { animation-delay: 0.24s; }
+.sod-contenu > *:nth-child(n + 6) { animation-delay: 0.3s; }
+
+/* Cartes d'une grille : apparition en cascade puis effet 3D au survol. */
+.sod-grille > * {
+  animation: sod-entree 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  transition: transform 0.35s ease, box-shadow 0.35s ease;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.sod-grille > *:nth-child(2) { animation-delay: 0.08s; }
+.sod-grille > *:nth-child(3) { animation-delay: 0.16s; }
+.sod-grille > *:nth-child(4) { animation-delay: 0.24s; }
+.sod-grille > *:nth-child(5) { animation-delay: 0.32s; }
+.sod-grille > *:nth-child(n + 6) { animation-delay: 0.4s; }
+
+.sod-grille > *:hover {
+  transform: perspective(900px) rotateX(5deg) rotateY(-4deg) translateY(-6px);
+  box-shadow:
+    0 18px 40px rgba(2, 8, 23, 0.55),
+    0 0 0 1px rgba(34, 211, 238, 0.55),
+    0 0 28px rgba(34, 211, 238, 0.25) !important;
+}
+
+/* Carte « verre » des pages d'authentification. */
+.sod-verre {
+  animation: sod-entree 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* Boutons : légère élévation et lueur au survol. */
+button,
+.sod-bouton {
+  transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+button:not(:disabled):hover,
+.sod-bouton:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+  box-shadow: 0 6px 20px rgba(34, 211, 238, 0.35);
+}
+button:not(:disabled):active {
+  transform: translateY(0);
+}
+button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* Champs : halo cyan à la saisie. */
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--sod-cyan) !important;
+  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.25);
+}
+
+/* Lignes de tableau : surbrillance douce. */
+tbody tr {
+  transition: background-color 0.2s ease;
+}
+tbody tr:hover {
+  background-color: rgba(34, 211, 238, 0.08);
+}
+
+/* Liens de navigation : soulignement lumineux animé. */
+.sod-nav a {
+  position: relative;
+  transition: color 0.2s ease;
+}
+.sod-nav a:hover {
+  color: #fff !important;
+}
+
+/* Logo : bouclier qui « respire ». */
+.sod-bouclier {
+  animation: sod-bouclier 3.2s ease-in-out infinite;
+}
+
+/* Titre de page : reflet qui balaie le texte. */
+.sod-titre {
+  background-size: 200% auto;
+  animation: sod-balayage 9s linear infinite, sod-apparition 0.6s ease both;
+}
+
+/* Accessibilité : pas d'animation si l'utilisateur l'a demandé. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  .sod-grille > *:hover {
+    transform: none;
+  }
+}
+
+/* Impression (reçus) : fond blanc, pas de décor. */
+@media print {
+  body {
+    background: #fff !important;
+    color: #000;
+  }
+  canvas,
+  nav {
+    display: none !important;
+  }
+}

@@ -23,7 +23,7 @@ export default function Catalogue() {
       {erreur && <Alerte message={erreur} />}
       {!offres && !erreur && <p>Chargement…</p>}
       {offres && offres.length === 0 && <p>Aucune prestation disponible.</p>}
-      <div style={styles.grille}>
+      <div className="sod-grille" style={styles.grille}>
         {offres?.map((o) => (
           <article key={o.id} style={{ ...styles.carte, display: "flex", flexDirection: "column" }}>
             <h2 style={styles.carteTitre}>{o.intitule}</h2>

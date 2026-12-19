@@ -132,7 +132,9 @@ export default function MFA() {
 
 const styles: Record<string, React.CSSProperties> = {
   carte: {
-    background: "#fff",
+    background: "rgba(255, 255, 255, 0.96)",
+    color: "#1e293b",
+    border: "1px solid rgba(34, 211, 238, 0.35)",
     borderRadius: 8,
     padding: "2rem",
     width: "100%",
@@ -170,7 +172,7 @@ const styles: Record<string, React.CSSProperties> = {
   bouton: {
     width: "100%",
     padding: "0.75rem",
-    background: "#2c3e50",
+    background: "linear-gradient(135deg, #0891b2 0%, #2563eb 100%)",
     color: "#fff",
     border: "none",
     borderRadius: 4,

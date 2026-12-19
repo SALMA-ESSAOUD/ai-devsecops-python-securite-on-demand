@@ -201,8 +201,13 @@ export function Page({
   return (
     <main style={styles.page}>
       <div style={styles.conteneur}>
-        <nav style={styles.nav} aria-label="Navigation principale">
-          <Link to="/" style={styles.marque}>SecOnDemand</Link>
+        <nav className="sod-nav" style={styles.nav} aria-label="Navigation principale">
+          <Link to="/" style={styles.marque}>
+            <Bouclier />
+            <span>
+              Sec<span style={{ color: "#22d3ee" }}>On</span>Demand
+            </span>
+          </Link>
           {liens.map((l) => (
             <NavLink
               key={l.to}
@@ -214,10 +219,32 @@ export function Page({
             </NavLink>
           ))}
         </nav>
-        <h1 style={styles.titre}>{titre}</h1>
-        {children}
+        <h1 className="sod-titre" style={styles.titre}>{titre}</h1>
+        <div className="sod-contenu">{children}</div>
       </div>
     </main>
+  );
+}
+
+// Logo : bouclier avec coche, animé par theme.css (classe sod-bouclier).
+export function Bouclier({ taille = 26 }: { taille?: number }) {
+  return (
+    <svg className="sod-bouclier" width={taille} height={taille} viewBox="0 0 24 24" aria-hidden="true">
+      <defs>
+        <linearGradient id="sod-degrade-bouclier" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#22d3ee" />
+          <stop offset="1" stopColor="#34d399" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3Z"
+        fill="rgba(34,211,238,0.12)"
+        stroke="url(#sod-degrade-bouclier)"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <path d="m8.5 12 2.5 2.5 4.5-5" fill="none" stroke="#34d399" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
 
@@ -272,46 +299,84 @@ export function useRole(requis?: Role): { role: Role | null; pret: boolean } {
 // ── Styles (même charte que les pages existantes) ────────────────────────────
 
 export const styles: Record<string, CSSProperties> = {
-  page: { minHeight: "100vh", background: "#f5f5f5", fontFamily: "sans-serif", padding: "2rem" },
+  page: { minHeight: "100vh", background: "transparent", padding: "2rem", color: "#e2e8f0" },
   conteneur: { maxWidth: 1000, margin: "0 auto" },
   nav: {
     display: "flex",
     alignItems: "center",
+    flexWrap: "wrap",
     gap: "1.5rem",
     marginBottom: "2rem",
-    padding: "0.75rem 1.5rem",
-    background: "#fff",
-    borderRadius: 8,
-    boxShadow: "0 1px 4px rgba(0,0,0,0.1)",
+    padding: "0.8rem 1.5rem",
+    background: "rgba(11, 23, 48, 0.72)",
+    backdropFilter: "blur(10px)",
+    WebkitBackdropFilter: "blur(10px)",
+    border: "1px solid rgba(34, 211, 238, 0.25)",
+    borderRadius: 12,
+    boxShadow: "0 8px 30px rgba(2, 8, 23, 0.5)",
     fontSize: "0.95rem",
   },
-  marque: { fontWeight: 700, color: "#2c3e50", marginRight: "auto", textDecoration: "none" },
-  lienNav: { color: "#666", textDecoration: "none", paddingBottom: 2, borderBottom: "2px solid transparent" },
-  lienNavActif: { color: "#2c3e50", fontWeight: 600, borderBottom: "2px solid #2c3e50" },
-  titre: { marginTop: 0, fontSize: "1.75rem", color: "#2c3e50" },
-  sousTitre: { fontSize: "1.1rem", color: "#2c3e50", margin: "1.5rem 0 1rem" },
-  carteTitre: { marginTop: 0, fontSize: "1.15rem", color: "#2c3e50" },
-  lien: { color: "#2c3e50", fontWeight: 600 },
-  lienRetour: { color: "#2c3e50", textDecoration: "none", fontSize: "0.9rem" },
-  carte: { background: "#fff", borderRadius: 8, padding: "1.5rem", boxShadow: "0 1px 4px rgba(0,0,0,0.1)" },
-  grille: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "1rem" },
-  prix: { fontSize: "1.5rem", fontWeight: 700, color: "#2c3e50" },
-  petit: { fontSize: "0.85rem", color: "#666" },
+  marque: {
+    display: "flex",
+    alignItems: "center",
+    gap: "0.5rem",
+    fontWeight: 800,
+    letterSpacing: "0.02em",
+    color: "#f8fafc",
+    marginRight: "auto",
+    textDecoration: "none",
+    fontSize: "1.05rem",
+  },
+  lienNav: { color: "#94a3b8", textDecoration: "none", paddingBottom: 3, borderBottom: "2px solid transparent" },
+  lienNavActif: { color: "#f8fafc", fontWeight: 600, borderBottom: "2px solid #22d3ee" },
+  titre: {
+    marginTop: 0,
+    fontSize: "2rem",
+    fontWeight: 800,
+    backgroundImage: "linear-gradient(90deg, #f8fafc 0%, #22d3ee 35%, #34d399 50%, #22d3ee 65%, #f8fafc 100%)",
+    WebkitBackgroundClip: "text",
+    backgroundClip: "text",
+    color: "transparent",
+  },
+  sousTitre: { fontSize: "1.1rem", color: "#e2e8f0", margin: "1.5rem 0 1rem" },
+  carteTitre: { marginTop: 0, fontSize: "1.15rem", color: "#0f172a" },
+  lien: { color: "#0e7490", fontWeight: 600 },
+  lienRetour: { color: "#22d3ee", textDecoration: "none", fontSize: "0.9rem" },
+  carte: {
+    background: "rgba(255, 255, 255, 0.96)",
+    color: "#1e293b",
+    borderRadius: 12,
+    padding: "1.5rem",
+    border: "1px solid rgba(34, 211, 238, 0.35)",
+    boxShadow: "0 10px 30px rgba(2, 8, 23, 0.45)",
+  },
+  grille: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "1.25rem" },
+  prix: { fontSize: "1.5rem", fontWeight: 800, color: "#0f172a" },
+  petit: { fontSize: "0.85rem", color: "#64748b" },
   badge: { display: "inline-block", padding: "0.2rem 0.6rem", borderRadius: 12, fontSize: "0.8rem", fontWeight: 600, whiteSpace: "nowrap" },
-  erreur: { background: "#fde8e8", color: "#c0392b", padding: "0.75rem", borderRadius: 4, marginBottom: "1rem", fontSize: "0.9rem" },
-  succes: { background: "#e8f5e9", color: "#27ae60", padding: "0.75rem", borderRadius: 4, marginBottom: "1rem", fontSize: "0.9rem" },
+  erreur: { background: "#fde8e8", color: "#b91c1c", padding: "0.75rem", borderRadius: 8, marginBottom: "1rem", fontSize: "0.9rem", borderLeft: "4px solid #f43f5e" },
+  succes: { background: "#e8f5e9", color: "#047857", padding: "0.75rem", borderRadius: 8, marginBottom: "1rem", fontSize: "0.9rem", borderLeft: "4px solid #34d399" },
   champ: { marginBottom: "1rem" },
   label: { display: "block", marginBottom: 4, fontWeight: 600, fontSize: "0.9rem" },
-  input: { width: "100%", padding: "0.5rem", border: "1px solid #ccc", borderRadius: 4, fontSize: "1rem", boxSizing: "border-box" },
-  bouton: { padding: "0.75rem 1.5rem", background: "#2c3e50", color: "#fff", border: "none", borderRadius: 4, fontSize: "1rem", cursor: "pointer" },
-  boutonSecondaire: { padding: "0.75rem 1.5rem", background: "#fff", color: "#2c3e50", border: "1px solid #2c3e50", borderRadius: 4, fontSize: "1rem", cursor: "pointer" },
+  input: { width: "100%", padding: "0.55rem 0.7rem", border: "1px solid #cbd5e1", borderRadius: 8, fontSize: "1rem", boxSizing: "border-box", background: "#fff", color: "#0f172a" },
+  bouton: {
+    padding: "0.75rem 1.5rem",
+    background: "linear-gradient(135deg, #0891b2 0%, #2563eb 100%)",
+    color: "#fff",
+    border: "none",
+    borderRadius: 8,
+    fontSize: "1rem",
+    fontWeight: 600,
+    cursor: "pointer",
+  },
+  boutonSecondaire: { padding: "0.75rem 1.5rem", background: "#fff", color: "#0e7490", border: "1px solid #0891b2", borderRadius: 8, fontSize: "1rem", cursor: "pointer" },
   // Les tableaux défilent horizontalement sur petit écran au lieu de déborder.
-  defilement: { overflowX: "auto", borderRadius: 8, boxShadow: "0 1px 4px rgba(0,0,0,0.1)" },
-  tableau: { width: "100%", borderCollapse: "collapse", background: "#fff", borderRadius: 8, overflow: "hidden", boxShadow: "0 1px 4px rgba(0,0,0,0.1)" },
-  th: { textAlign: "left", padding: "0.75rem 1rem", background: "#2c3e50", color: "#fff", fontSize: "0.85rem" },
-  td: { padding: "0.6rem 1rem", borderBottom: "1px solid #eee", fontSize: "0.85rem" },
+  defilement: { overflowX: "auto", borderRadius: 12, boxShadow: "0 10px 30px rgba(2, 8, 23, 0.45)" },
+  tableau: { width: "100%", borderCollapse: "collapse", background: "rgba(255, 255, 255, 0.97)", color: "#1e293b", borderRadius: 12, overflow: "hidden", boxShadow: "0 10px 30px rgba(2, 8, 23, 0.45)" },
+  th: { textAlign: "left", padding: "0.75rem 1rem", background: "linear-gradient(90deg, #0b1730, #12264d)", color: "#a5f3fc", fontSize: "0.85rem", letterSpacing: "0.02em" },
+  td: { padding: "0.6rem 1rem", borderBottom: "1px solid #e2e8f0", fontSize: "0.85rem" },
   frise: { listStyle: "none", padding: 0, margin: 0, display: "grid", gap: "0.75rem" },
   etape: { display: "flex", alignItems: "center", gap: "0.75rem" },
   pastille: { width: 14, height: 14, borderRadius: "50%", flexShrink: 0 },
-  code: { fontFamily: "monospace", fontSize: "0.8rem", wordBreak: "break-all", background: "#f0f0f0", padding: "0.25rem 0.4rem", borderRadius: 4 },
+  code: { fontFamily: "monospace", fontSize: "0.8rem", wordBreak: "break-all", background: "#f1f5f9", padding: "0.25rem 0.4rem", borderRadius: 4 },
 };

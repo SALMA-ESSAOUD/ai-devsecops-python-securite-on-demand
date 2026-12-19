@@ -24,7 +24,8 @@ export default function DetailRecu() {
       style={{
         maxWidth: 600,
         background: "#fff",
-        borderRadius: 8,
+        color: "#1e293b",
+        borderRadius: 12,
         fontFamily: "serif",
         padding: 32,
         border: "1px solid #ccc",
