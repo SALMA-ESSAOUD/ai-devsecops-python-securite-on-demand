@@ -101,14 +101,9 @@ class LoginView(APIView):
         )
         if not serializer.is_valid():
             verrouillage.enregistrer_echec(email)
-            log_action(
-                request=request,
-                action=ActionType.ECHEC_CONNEXION,
-                actor=None,
-                target_type="email",
-                target_id=email[:128],
-                result=Result.ECHEC,
-            )
+            # Pas de log_action ici : authenticate() émet user_login_failed,
+            # déjà journalisé par apps/audit/signals.py (une seule entrée par
+            # échec, sinon compteurs et alertes seraient doublés).
             auth_login_total.labels(result="echec").inc()
             return Response(
                 serializer.errors, status=status.HTTP_400_BAD_REQUEST

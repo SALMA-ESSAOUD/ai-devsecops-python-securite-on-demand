@@ -10,9 +10,9 @@ Le compteur est indexé par l'email normalisé, qu'il existe ou non : un compte
 inexistant se comporte exactement comme un compte existant (pas d'énumération,
 T04). Les échecs du second facteur (code TOTP) comptent aussi.
 
-Limite connue : le cache par défaut (LocMemCache) est propre à chaque
-processus gunicorn. En production, un cache partagé (Redis) est requis pour
-que le compteur soit global.
+Le compteur vit dans le cache partagé (DatabaseCache, voir settings.CACHES) :
+il est commun à tous les workers gunicorn. Un cache en mémoire par processus
+le répartirait entre les workers et donnerait plus d'essais à l'attaquant.
 """
 import hashlib
 

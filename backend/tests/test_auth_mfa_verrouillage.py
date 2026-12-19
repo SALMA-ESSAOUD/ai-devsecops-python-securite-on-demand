@@ -229,3 +229,30 @@ def test_codes_totp_faux_comptent_dans_le_verrouillage(api, client_user):
     )
     assert rep.status_code == 429
     assert _connexion(api, client_user.email).status_code == 429
+
+
+def test_compteur_dans_le_cache_partage_entre_workers():
+    """Régression : avec LocMemCache, chaque worker gunicorn avait son propre
+    compteur et le verrouillage ne se déclenchait pas en production."""
+    from django.conf import settings
+    from django.db import connection
+
+    assert "locmem" not in settings.CACHES["default"]["BACKEND"].lower()
+    verrouillage.enregistrer_echec("partage@exemple.com")
+    table = settings.CACHES["default"]["LOCATION"]
+    with connection.cursor() as curseur:
+        curseur.execute(f"SELECT COUNT(*) FROM {table}")
+        assert curseur.fetchone()[0] >= 1
+
+
+@pytest.mark.parametrize("email", ["mfa_client@exemple.com", "inconnu@exemple.com"])
+def test_un_echec_une_seule_entree_d_audit(api, client_user, email):
+    """Régression : l'échec était journalisé par la vue ET par le signal
+    user_login_failed, ce qui doublait les compteurs et les alertes."""
+    _connexion(api, email, "Mauvais1")
+    assert (
+        AuditLog.objects.filter(
+            action=ActionType.ECHEC_CONNEXION, target_id=email
+        ).count()
+        == 1
+    )

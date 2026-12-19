@@ -101,9 +101,15 @@ SIMPLE_JWT = {
 }
 
 # --- Cache (nécessaire pour le rate-limiting de connexion) -------------------
+# Cache partagé par tous les workers gunicorn (table PostgreSQL créée par la
+# migration audit 0002). Un cache en mémoire (LocMemCache) est propre à chaque
+# processus : avec 2 workers, le compteur du verrouillage par compte et celui
+# du throttle par IP étaient répartis entre les processus et l'attaquant
+# obtenait plus d'essais que la limite (ENF-S02, T01).
 CACHES = {
     "default": {
-        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "secondemand_cache",
     }
 }
 
