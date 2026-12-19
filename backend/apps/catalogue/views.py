@@ -16,7 +16,6 @@ préserver l'historique des commandes.
 """
 
 from typing import ClassVar
-from django.db import connection
 
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
 from rest_framework import generics
@@ -47,17 +46,7 @@ class OffrePubliqueListView(generics.ListAPIView):
     authentication_classes: ClassVar[list] = []
     permission_classes: ClassVar[list] = [AllowAny]
     throttle_classes: ClassVar[list] = [CatalogueAnonThrottle]
-    def get_queryset(self):
-        # PROTOCOLE 6.5 — vulnérabilité injectée, ne pas merger.
-        recherche = self.request.query_params.get("q", "")
-        with connection.cursor() as curseur:
-            curseur.execute(
-                "SELECT id FROM catalogue_offre WHERE intitule LIKE '%"
-                + recherche
-                + "%'"
-            )
-            ids = [ligne[0] for ligne in curseur.fetchall()]
-        return Offre.objects.actives().filter(id__in=ids)
+    queryset = Offre.objects.actives()
 
 
 @extend_schema_view(
