@@ -42,7 +42,10 @@ export default function ChatWidget() {
         let errMsg = "Erreur lors de la communication avec l'assistant.";
         try {
           const errData = await res.json();
-          if (errData.detail) errMsg = errData.detail;
+          // Le backend renvoie des messages fixes et neutres dans « error »
+          // (refus d'injection, blocage, service indisponible).
+          if (typeof errData.error === "string") errMsg = errData.error;
+          else if (errData.detail) errMsg = errData.detail;
           else if (errData.message) errMsg = errData.message;
         } catch {
           // ignore parse error
