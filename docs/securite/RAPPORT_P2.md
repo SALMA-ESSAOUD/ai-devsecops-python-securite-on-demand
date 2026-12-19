@@ -40,10 +40,29 @@ La première version comptait 17 menaces. Le document a ensuite évolué avec le
 - **v0.4**, en fin de projet : j'ai relu chaque ligne pour que son statut corresponde aux tests réellement
   présents dans le dépôt, et non à ce qui était prévu au départ.
 
-Chaque menace est reliée à une protection et à un test dans `TRACEABILITY.md`. Aujourd'hui, **22 menaces sur 27
-ont un test automatisé** qui tourne à chaque pull request. Pour les cinq autres, la protection existe mais la
-preuve est incomplète, et c'est écrit : par exemple, la révocation de l'ancien jeton de rafraîchissement est
-configurée, mais aucun test ne vérifie encore qu'il est bien refusé.
+Chaque menace est reliée à une protection et à un test dans `TRACEABILITY.md`. Aujourd'hui, **24 menaces sur 27
+ont un test automatisé** qui tourne à chaque pull request.
+
+En fin de projet, il en manquait encore quatre faciles (T02, T13, T14, T27), et le modèle de menaces et le fichier
+de traçabilité ne listaient pas les mêmes menaces « partielles ». J'ai écrit les tests manquants et aligné les
+deux fichiers (version 0.5, PR 105). Par exemple, la rotation du jeton de rafraîchissement était configurée,
+mais rien ne prouvait que l'ancien jeton était vraiment refusé : maintenant, un test le rejoue et attend un 401.
+
+Le test de T13 (un flood de faux webhooks) a d'ailleurs révélé une vraie faille. Le webhook n'avait pas de limite
+de débit à lui : il héritait de la limite globale, 100 requêtes anonymes par jour et par adresse IP. Or tous les
+webhooks de Hyperswitch viennent de la même adresse. Au-delà d'une centaine de paiements dans la journée,
+Hyperswitch aurait reçu des erreurs 429 et les commandes seraient restées « en attente » alors que les clients
+avaient payé. Le webhook a maintenant sa propre limite, 300 par minute : un trafic normal passe largement, un
+flood est coupé.
+
+Les trois dernières menaces sont vérifiées à la main, et la raison est écrite :
+
+- **T18**, un script injecté dans la page de paiement : la protection (CSP et iframe) n'agit que dans un vrai
+  navigateur, que nos tests ne lancent pas ;
+- **T24**, la panne d'un processeur : le basculement se règle dans le Control Center et demande deux vrais
+  processeurs ;
+- **T26**, le vol d'un compte du Control Center : la protection est le SSO avec MFA de Keycloak, hors de notre
+  application (vérifiée pendant le TP3).
 
 Ce travail m'a surtout servi à choisir quoi tester. Quand j'ai préparé la campagne Burp, j'ai repris les menaces
 une par une, et chacune est devenue un ou plusieurs tests.
@@ -262,6 +281,7 @@ chaque statut dans le code actuel de `main` et, quand c'était possible, directe
 | Staging lancé avec `DEBUG = True` | Moyenne | Voir la page d'erreur de Django, la liste des routes et la documentation de l'API | Salma E. | **Ouverte**, trouvée le 19 décembre et signalée |
 | R-1 : remboursement impossible après un paiement fait dans le navigateur | Moyenne | Pas une attaque : les vrais clients ne peuvent pas être remboursés | Moi | **Corrigée** (PR 104) : BIN des cartes de test déclarés ; à appliquer aussi sur le staging |
 | C-1 : le chatbot affiche « Erreur lors de la communication » quand il bloque un message | Faible | Pas une attaque : le blocage fonctionne, mais le message n'est pas clair | Moi | **Corrigée** (PR 104) |
+| R-2 : webhook soumis à la limite globale de 100 requêtes par jour | Moyenne | Pas une attaque : au-delà d'une centaine de paiements par jour, les paiements ne sont plus confirmés | Moi | **Corrigée** (PR 105) : limite propre au webhook |
 
 Le dernier point mérite une explication. En revérifiant Z-4 pour ce rapport, la page renvoyée par le staging
 n'était pas une simple erreur 500 : c'était la page de débogage complète de Django. Le staging utilise donc les
@@ -362,7 +382,8 @@ vulnérabilité connue, ou si une dépendance npm a une vulnérabilité de nivea
 - **Rejouer les tests de connexion** 20, 20b et 23 pour prouver les corrections de la PR 48.
 - **Passer le staging en HTTPS** : il est servi en HTTP sur une adresse IP, sans certificat. Pour une démonstration
   c'est acceptable, mais pas en production.
-- **Tester la révocation du jeton de rafraîchissement** (T02 et T14).
+- **Automatiser T18** avec un test Playwright dans la CI, qui ouvrirait la page de paiement dans un vrai
+  navigateur et vérifierait qu'un script étranger est bloqué par la CSP.
 - **Automatiser une partie de la campagne Burp** : les tests de paiement sont déjà rejouables par script, mais il
   faut encore les lancer à la main.
 

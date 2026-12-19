@@ -161,7 +161,8 @@ l'écriture et absents des réponses. *Couvert* (`test_champs_proteges_refuses_a
 `test_affectation_massive_refusee`, `test_client_ne_peut_pas_modifier_son_role`).
 
 **API4, consommation de ressources sans limite.** Il y a des limites de débit pour les anonymes, les
-utilisateurs connectés, la connexion et le chatbot. Les listes sont paginées, la taille des fichiers est limitée,
+utilisateurs connectés, la connexion, le chatbot et le webhook de paiement. Ce dernier a sa propre limite depuis
+la PR 105 : la limite globale de 100 requêtes par jour aurait bloqué les vrais webhooks de Hyperswitch. Les listes sont paginées, la taille des fichiers est limitée,
 et le nombre de commandes en attente est plafonné. *Couvert.*
 
 **API5, autorisation au niveau des fonctions.** Un client ne peut appeler aucune fonction d'administration, et un
