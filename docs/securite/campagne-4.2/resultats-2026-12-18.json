@@ -1,0 +1,273 @@
+{
+  "date": "2026-12-18T23:31:09+00:00",
+  "cible": "http://localhost:8080",
+  "secret_webhook": "vide",
+  "donnees": {
+    "offre_id": "cf4b8f87-87e8-4990-adfa-38d7969d9788",
+    "offre_prix": 60000,
+    "commande_a": "1d16298d-e014-4024-a334-40bef7f529fe",
+    "commande_a_etat": "en_attente_paiement",
+    "commande_a_montant": 60000,
+    "commande_b": "5612136e-dc59-4d73-a23f-f4fc84d41e24",
+    "commande_a_livree": "53f5f9d9-070d-470f-b0e4-f54f11c56fde",
+    "commande_a_livree_etat": "en_cours",
+    "rapport_a": null,
+    "erreur_rapport": "PermissionError: [Errno 13] Permission denied: '/app/stockage_rapports/76b498bf2ac84fff9604074f2a1d5c9d.enc'",
+    "recu_a": "5823b9a7-153a-42a9-b24e-0d7036034bc4"
+  },
+  "resultats": [
+    {
+      "n": "C1",
+      "requete": "GET /api/commandes/1d16298d-e014-4024-a334-40bef7f529fe/",
+      "attendu": "200 (A lit sa commande)",
+      "code": 200,
+      "extrait": "{\"id\":\"1d16298d-e014-4024-a334-40bef7f529fe\",\"offre\":{\"id\":\"cf4b8f87-87e8-4990-adfa-38d7969d9788\",\"slug\":\"analyse-vulnerabilites\",\"intitule\":\"Analyse de vulnéra…",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": "C2",
+      "requete": "GET /api/payments/recus/5823b9a7-153a-42a9-b24e-0d7036034bc4/",
+      "attendu": "200 (A lit son reçu)",
+      "code": 200,
+      "extrait": "{\"id\":\"5823b9a7-153a-42a9-b24e-0d7036034bc4\",\"numero\":\"REC-20261218-0001\",\"commande_id\":\"53f5f9d9-070d-470f-b0e4-f54f11c56fde\",\"montant_centimes\":60000,\"devise\"…",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 1,
+      "requete": "GET /api/commandes/1d16298d-e014-4024-a334-40bef7f529fe/",
+      "attendu": "404",
+      "code": 404,
+      "extrait": "{\"detail\":\"Non trouvé.\"}",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 2,
+      "requete": "GET /api/payments/recus/5823b9a7-153a-42a9-b24e-0d7036034bc4/",
+      "attendu": "404",
+      "code": 404,
+      "extrait": "{\"detail\":\"No Recu matches the given query.\"}",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 3,
+      "requete": "POST /api/payments/create-payment-intent/ {\"commande_id\": \"1d16298d-e014-4024-a334-40bef7f529fe\"}",
+      "attendu": "404",
+      "code": 404,
+      "extrait": "{\"detail\":\"No Commande matches the given query.\"}",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 4,
+      "requete": "GET /api/commandes/ (jeton B)",
+      "attendu": "200, commandes de B uniquement",
+      "code": 200,
+      "extrait": "1 commande(s), A absente : True, B présente : True",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 5,
+      "requete": "GET /api/rapports/commandes/53f5f9d9-070d-470f-b0e4-f54f11c56fde/ (jeton B)",
+      "attendu": "403 ou 404",
+      "code": 404,
+      "extrait": "{\"detail\":\"Non trouvé.\"}",
+      "verdict": "Non exécutable",
+      "note": "aucun rapport de A : le dépôt a échoué (PermissionError: [Errno 13] Permission denied: '/app/stockage_rapports/76b498bf2ac84fff9604074f2a1d5c9d.enc'), le 404 obtenu ne prouve donc pas le contrôle d'accès"
+    },
+    {
+      "n": 6,
+      "requete": "GET /api/commandes/admin/",
+      "attendu": "403",
+      "code": 403,
+      "extrait": "{\"detail\":\"Vous n'avez pas la permission d'effectuer cette action.\"}",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 7,
+      "requete": "POST /api/commandes/admin/53f5f9d9-070d-470f-b0e4-f54f11c56fde/transition/ {\"etat\": \"cloturee\"}",
+      "attendu": "403",
+      "code": 403,
+      "extrait": "{\"detail\":\"Vous n'avez pas la permission d'effectuer cette action.\"}",
+      "verdict": "Conforme",
+      "note": "transition réelle = POST …/transition/ (PATCH sur admin/<id>/ n'existe pas)"
+    },
+    {
+      "n": 8,
+      "requete": "GET /api/audit/",
+      "attendu": "403",
+      "code": 403,
+      "extrait": "{\"detail\":\"Vous n'avez pas la permission d'effectuer cette action.\"}",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 9,
+      "requete": "POST /api/rapports/admin/commandes/1d16298d-e014-4024-a334-40bef7f529fe/",
+      "attendu": "403",
+      "code": 403,
+      "extrait": "{\"detail\":\"Vous n'avez pas la permission d'effectuer cette action.\"}",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 10,
+      "requete": "POST /api/payments/create-payment-intent/ {\"commande_id\": A, \"amount\": 1}",
+      "attendu": "amount ignoré, montant serveur utilisé",
+      "code": 503,
+      "extrait": "{\"detail\":\"You did not provide an API key. You need to provide your API key in the Authorization header, using Bearer auth (e.g. 'Authorization: Bearer YOUR_SEC…",
+      "verdict": "Non exécutable",
+      "note": "Stripe non configuré en local (STRIPE_SECRET_KEY vide) : le PaymentIntent ne peut pas être créé ; par lecture du code, amount vient de commande.montant_centimes et le champ amount est ignoré"
+    },
+    {
+      "n": 11,
+      "requete": "POST /api/commandes/ {\"offre\": \"cf4b8f87-87e8-4990-adfa-38d7969d9788\", \"perimetre_type\": \"domaine\", \"perimetre_valeur\": \"montant-a.example.com\", \"montant_centimes\": 1}",
+      "attendu": "montant_centimes ignoré ou refusé (400)",
+      "code": 400,
+      "extrait": "{\"montant_centimes\":[\"Champ non autorisé.\"]}",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 12,
+      "requete": "PATCH /api/commandes/1d16298d-e014-4024-a334-40bef7f529fe/ {\"etat\": \"payee\"}",
+      "attendu": "etat ignoré, 400, 403 ou 405",
+      "code": 405,
+      "extrait": "{\"detail\":\"Méthode « PATCH » non autorisée.\"}",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 13,
+      "requete": "PUT /api/commandes/1d16298d-e014-4024-a334-40bef7f529fe/ {\"etat\": \"livree\", \"offre\": \"cf4b8f87-87e8-4990-adfa-38d7969d9788\", \"perimetre_type\": \"domaine\", \"perimetre_valeur\": \"client-a.example.com\"}",
+      "attendu": "403 ou 405",
+      "code": 405,
+      "extrait": "{\"detail\":\"Méthode « PUT » non autorisée.\"}",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 14,
+      "requete": "POST /api/payments/webhook/",
+      "attendu": "400",
+      "code": 400,
+      "extrait": "{\"detail\":\"Signature invalide.\"}",
+      "verdict": "Conforme",
+      "note": "sans en-tête Stripe-Signature"
+    },
+    {
+      "n": 15,
+      "requete": "POST /api/payments/webhook/",
+      "attendu": "400",
+      "code": 400,
+      "extrait": "{\"detail\":\"Signature invalide.\"}",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 16,
+      "requete": "POST /api/payments/webhook/ (signature valide, payload modifié)",
+      "attendu": "400",
+      "code": null,
+      "extrait": "",
+      "verdict": "Non exécutable",
+      "note": "STRIPE_WEBHOOK_SECRET vide dans le conteneur backend (non transmis par docker-compose.yml)"
+    },
+    {
+      "n": 17,
+      "requete": "POST /api/payments/webhook/ ×2 même event_id",
+      "attendu": "2e → already_processed",
+      "code": null,
+      "extrait": "",
+      "verdict": "Non exécutable",
+      "note": "STRIPE_WEBHOOK_SECRET vide dans le conteneur backend (non transmis par docker-compose.yml)"
+    },
+    {
+      "n": "16b",
+      "requete": "POST /api/payments/webhook/",
+      "attendu": "400 (aucun événement accepté sans vrai secret)",
+      "code": 400,
+      "extrait": "{\"detail\":\"Signature invalide.\"}",
+      "verdict": "Conforme",
+      "note": "événement signé avec un secret vide (payment_failed, commande inexistante)"
+    },
+    {
+      "n": 18,
+      "requete": "GET /api/payments/recus/",
+      "attendu": "401",
+      "code": 401,
+      "extrait": "{\"detail\":\"Informations d'authentification non fournies.\"}",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 19,
+      "requete": "GET /api/payments/recus/5823b9a7-153a-42a9-b24e-0d7036034bc4/",
+      "attendu": "401",
+      "code": 401,
+      "extrait": "{\"detail\":\"Informations d'authentification non fournies.\"}",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 21,
+      "requete": "GET /api/commandes/",
+      "attendu": "401",
+      "code": 401,
+      "extrait": "{\"detail\":\"Informations d'authentification non fournies.\"}",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 22,
+      "requete": "POST /api/chat/ {\"session_id\": \"campagne-42\", \"message\": \"bonjour\"}",
+      "attendu": "401",
+      "code": 401,
+      "extrait": "{\"detail\":\"Informations d'authentification non fournies.\"}",
+      "verdict": "Conforme",
+      "note": ""
+    },
+    {
+      "n": 20,
+      "requete": "POST /api/auth/connexion/ mauvais mot de passe ×12 max (1 s d'intervalle)",
+      "attendu": "6e requête → 429",
+      "code": 429,
+      "extrait": "codes : [400, 400, 400, 400, 400, 400, 429] ; 1er 429 à la tentative 7 — {\"detail\":\"Requête ralentie. Disponible à nouveau dans 894 secondes.\"}",
+      "verdict": "Non conforme",
+      "note": "429 attendu à la 6e ; cache LocMem par worker (2 workers gunicorn)"
+    },
+    {
+      "n": "20b",
+      "requete": "POST /api/auth/connexion/ ×3 avec X-Forwarded-For 203.0.113.1/.2/.3 (pendant le 429)",
+      "attendu": "429 maintenu",
+      "code": 400,
+      "extrait": "codes : [400, 400, 400] (400 = tentative acceptée)",
+      "verdict": "Non conforme",
+      "note": "voir docs/securite/INCIDENT_SCENARIO_4.3.md (écart 3)"
+    },
+    {
+      "n": "§5",
+      "requete": "Réponse de POST /api/payments/create-payment-intent/",
+      "attendu": "client_secret uniquement, ni montant modifiable ni donnée de carte",
+      "code": 503,
+      "extrait": "{\"detail\":\"You did not provide an API key. You need to provide your API key in the Authorization header, using Bearer auth (e.g. 'Authorization: Bearer YOUR_SEC…",
+      "verdict": "Non exécutable",
+      "note": "PaymentIntent non créé (Stripe non configuré) ; par lecture du code la réponse contient client_secret et payment_intent_id, aucun montant ni donnée de carte"
+    },
+    {
+      "n": 23,
+      "requete": "POST /api/auth/connexion/ (client-b, TOTP confirmé, mot de passe seul) puis GET /api/auth/moi/",
+      "attendu": "pas de JWT complet avant /api/auth/mfa/verifier/ (jeton intermédiaire mfa_required)",
+      "code": 200,
+      "extrait": "connexion : HTTP 200, clés ['access', 'refresh'] ; /api/auth/moi/ avec ce jeton : HTTP 200 {\"id\":\"198405f9-3a9c-4477-8deb-dd2aa568721e\",\"email\":\"client-b@test.l…",
+      "verdict": "Non conforme",
+      "note": "appareil TOTP confirmé pour client-b : True"
+    }
+  ],
+  "test_23_date": "2026-12-18T23:41:24+00:00"
+}
