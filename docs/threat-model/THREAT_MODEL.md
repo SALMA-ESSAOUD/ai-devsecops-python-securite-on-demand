@@ -1,4 +1,4 @@
-# Modèle de menaces SecOnDemand — STRIDE v0.2
+# Modèle de menaces SecOnDemand — STRIDE v0.3
 
 ## 1. Périmètre et acteurs
 
@@ -73,6 +73,9 @@ Les flux de données suivants traversent le périmètre de l'application :
 | T22 | Élévation de privilège  | Remboursement                    | Remboursement par un non-administrateur, ou double remboursement d'une même commande (y compris par deux requêtes simultanées).                        | `EstAdministrateur` · verrou `SELECT … FOR UPDATE` · `Remboursement` OneToOne par commande (409) · journal d'audit succès et refus | Couvert  |
 | T23 | Déni de service         | Paiement par carte               | Test de cartes volées par un robot : nombreux essais rapides de petits montants (TP2 partie 8).                                                         | `card_testing_guard_config` du profil Hyperswitch (blocage carte + IP après 3 essais) · surveillance des échecs dans Analytics | Partiel  |
 | T24 | Déni de service         | Processeur de paiement           | Panne d'un processeur ou de l'API Hyperswitch.                                                                                                           | Routage entre processeurs dans Hyperswitch (Control Center) · 503 au webhook pour être renvoyé · message neutre au client | Partiel  |
+| T25 | Usurpation d'identité   | Compte administrateur SecOnDemand | Vol du mot de passe d'un administrateur (hameçonnage, réutilisation) : l'attaquant rembourse des commandes, change l'état des missions et lit tous les rapports. | Rôle admin jamais attribué par l'inscription (création en ligne de commande seulement) · journal d'audit des connexions et des remboursements · MFA TOTP disponible ; **MFA imposée à la connexion : PR 48 de P1 (ouverte)**, puis à rendre obligatoire pour le rôle admin | Partiel  |
+| T26 | Usurpation d'identité   | Control Center Hyperswitch       | Vol d'un compte d'employé du tableau de bord de paiement (ou mot de passe démo par défaut laissé actif) : consultation des transactions, remboursements, routage, création de clés API. | Port 9000 fermé sur le staging (accès par tunnel SSH) · mot de passe démo à changer · SSO OpenID Connect avec MFA chez le fournisseur d'identité, politique « SSO seul » et invitation préalable obligatoire (`allow_signup: false`), démontrés au TP3 | Partiel  |
+| T27 | Élévation de privilège  | Départ d'un employé              | Un employé parti garde l'accès : jeton ou session encore valides, compte oublié dans un des outils. | SecOnDemand : `is_active = False` refuse tout de suite le jeton d'accès (`JWTAuthentication`, `CHECK_USER_IS_ACTIVE`) et le refresh (`USER_AUTHENTICATION_RULE`) · Hyperswitch : désactivation chez le fournisseur d'identité (TP3) ; une session déjà ouverte dans le Control Center dure jusqu'à son expiration | Partiel  |
 
 ---
 
@@ -105,3 +108,4 @@ Les flux de données suivants traversent le périmètre de l'application :
 |------------|---------|--------|---------------------|
 | 2026-11-30 | 0.1     | P2     | Création initiale   |
 | 2026-12-19 | 0.2     | P2     | Passage de Stripe à Hyperswitch (TP2) : flux, T04, T13, nouvelles menaces T18 à T24 |
+| 2026-12-19 | 0.3     | P2     | Comptes d'employés (notions du TP3, SSO OpenID Connect) : T25 à T27 |
