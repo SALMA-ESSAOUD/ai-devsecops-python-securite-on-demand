@@ -150,11 +150,22 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# --- Paiements (Stripe) ------------------------------------------------
-STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
-STRIPE_PUBLISHABLE_KEY = os.environ.get("STRIPE_PUBLISHABLE_KEY", "")
-STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
-STRIPE_CURRENCY = os.environ.get("STRIPE_CURRENCY", "eur")
+# --- Paiements (orchestrateur Hyperswitch, TP2) -----------------------------
+# Adresse de l'API vue depuis le conteneur backend (réseau Docker
+# hyperswitch_router_net), et non localhost:8080 qui est l'adresse du navigateur.
+HYPERSWITCH_BASE_URL = os.environ.get(
+    "HYPERSWITCH_BASE_URL", "http://hyperswitch-server:8080"
+)
+# Clé API secrète (Control Center → Developers → API Keys) : serveur seulement.
+HYPERSWITCH_API_KEY = os.environ.get("HYPERSWITCH_API_KEY", "")
+# Profil (pro_…) auquel les paiements sont rattachés.
+HYPERSWITCH_PROFILE_ID = os.environ.get("HYPERSWITCH_PROFILE_ID", "")
+# Payment Response Hash Key : signe les webhooks en HMAC-SHA512.
+# Vide = tous les webhooks sont refusés (fail closed).
+HYPERSWITCH_WEBHOOK_KEY = os.environ.get("HYPERSWITCH_WEBHOOK_KEY", "")
+HYPERSWITCH_TIMEOUT_SECONDES = float(
+    os.environ.get("HYPERSWITCH_TIMEOUT_SECONDES", "10")
+)
 
 # --- Rapports de mission (EF-10, EF-11, ENF-S08) ----------------------------
 # Clés maîtres AES-256 : jamais dans le dépôt, injectées par l'environnement

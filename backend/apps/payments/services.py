@@ -1,83 +1,247 @@
 """
-Service de traitement des paiements Stripe confirmés (tâche 2.4).
+Services du module de paiement (orchestrateur Hyperswitch, TP2).
 
-mark_commande_paid est appelé uniquement depuis le webhook Stripe, après
-vérification de signature et déduplication via ProcessedStripeEvent.
+- paiement_confirme_par_api : relit le paiement auprès de Hyperswitch et
+  vérifie qu'il correspond bien à la commande (statut, montant, devise,
+  commande_id) avant toute livraison. Un webhook correctement signé ne suffit
+  donc pas : même avec la clé de signature volée, un faux avis de paiement
+  est refusé (TP2, Q31).
+- mark_commande_paid : marque la commande payée et émet le reçu (idempotent).
+- demander_remboursement : remboursement par un administrateur, au plus un
+  par commande, tracé dans le journal d'audit.
 """
+
 import logging
 from uuid import UUID
 
+from django.db import IntegrityError, transaction
+
+from apps.audit.models import ActionType, Result
+from apps.audit.utils import log_action
 from apps.missions.models import Commande, EtatCommande, TransitionInterdite
-from apps.payments.models import Recu
+from apps.payments import hyperswitch_client
+from apps.payments.models import Recu, Remboursement, StatutRemboursement
 
 logger = logging.getLogger(__name__)
 
+# Statut final d'un paiement réussi chez Hyperswitch.
+STATUT_PAIEMENT_REUSSI = "succeeded"
+# Statuts d'un remboursement chez Hyperswitch.
+_STATUTS_REMBOURSEMENT = {
+    "succeeded": StatutRemboursement.REUSSI,
+    "failure": StatutRemboursement.ECHEC,
+    "failed": StatutRemboursement.ECHEC,
+    "transaction_failure": StatutRemboursement.ECHEC,
+}
 
-def mark_commande_paid(
-    commande_id: str,
-    payment_intent_id: str = "",
-    montant_recu: int | None = None,
-    devise_recue: str | None = None,
-) -> None:
-    """Marque une commande comme payée à partir de son identifiant UUID.
 
-    Idempotent : si la commande est déjà à l'état PAYEE, rien n'est fait.
-    Défense en profondeur : si l'événement Stripe indique le montant et la
-    devise encaissés, ils doivent correspondre exactement à ceux de la
-    commande (fixés côté serveur), sinon la commande reste impayée.
-    Les erreurs (format invalide, commande introuvable, transition refusée)
-    sont loguées en WARNING sans lever d'exception, pour ne pas provoquer
-    de réponse 5xx vers Stripe.
-    """
+class RemboursementImpossible(Exception):
+    """Commande non remboursable (non payée, déjà remboursée…)."""
+
+
+def _uuid_valide(valeur) -> bool:
     try:
-        UUID(commande_id)
+        UUID(str(valeur))
     except ValueError:
-        logger.warning("mark_commande_paid: UUID invalide %r", commande_id)
-        return
+        return False
+    return True
 
-    try:
-        commande = Commande.objects.get(pk=commande_id)
-    except Commande.DoesNotExist:
-        logger.warning("mark_commande_paid: commande introuvable %r", commande_id)
-        return
 
+def paiement_confirme_par_api(payment_id: str) -> tuple[Commande, dict] | None:
+    """Relit le paiement et retourne (commande, paiement) s'il est cohérent.
+
+    Retourne None si le paiement n'est pas réussi ou ne correspond pas à une
+    commande en attente de ce montant et de cette devise. Lève
+    HyperswitchError si l'API est injoignable (le webhook répond alors 503
+    pour que Hyperswitch réessaie plus tard).
+    """
+    paiement = hyperswitch_client.lire_paiement(payment_id)
+
+    if paiement.get("status") != STATUT_PAIEMENT_REUSSI:
+        logger.warning(
+            "Paiement %s non réussi selon l'API : %r",
+            payment_id,
+            paiement.get("status"),
+        )
+        return None
+
+    metadata = paiement.get("metadata") or {}
+    commande_id = metadata.get("commande_id") if isinstance(metadata, dict) else None
+    if not commande_id or not _uuid_valide(commande_id):
+        logger.warning("Paiement %s sans commande_id valide.", payment_id)
+        return None
+
+    commande = Commande.objects.filter(pk=commande_id).first()
+    if commande is None:
+        logger.warning(
+            "Paiement %s : commande %s introuvable.", payment_id, commande_id
+        )
+        return None
+
+    if (
+        paiement.get("amount") != commande.montant_centimes
+        or str(paiement.get("currency", "")).lower() != commande.devise.lower()
+    ):
+        logger.warning(
+            "Paiement %s : montant ou devise différents de la commande %s.",
+            payment_id,
+            commande_id,
+        )
+        return None
+    return commande, paiement
+
+
+def mark_commande_paid(commande: Commande, payment_id: str) -> None:
+    """Marque une commande comme payée et émet son reçu.
+
+    Idempotent : si la commande est déjà payée, rien n'est fait. Une
+    transition refusée est loguée sans lever d'exception, pour ne pas
+    provoquer de réponse 5xx (et des renvois inutiles) vers Hyperswitch.
+    """
     if commande.etat == EtatCommande.PAYEE:
-        return
-
-    if montant_recu is not None and montant_recu != commande.montant_centimes:
-        logger.warning(
-            "mark_commande_paid: montant incohérent pour %s (reçu %s, attendu %s)",
-            commande_id,
-            montant_recu,
-            commande.montant_centimes,
-        )
-        return
-    if devise_recue is not None and devise_recue.lower() != commande.devise.lower():
-        logger.warning(
-            "mark_commande_paid: devise incohérente pour %s (reçue %r, attendue %r)",
-            commande_id,
-            devise_recue,
-            commande.devise,
-        )
         return
 
     try:
         commande.marquer_payee()
     except TransitionInterdite as exc:
         logger.warning(
-            "mark_commande_paid: transition refusée pour %s — %s", commande_id, exc
+            "mark_commande_paid: transition refusée pour %s — %s", commande.pk, exc
         )
         return
 
-    # Transition réussie — émettre le reçu
-    # reference_stripe stocke le payment_intent_id Stripe (pi_...) si fourni,
-    # sinon l'ID de commande comme fallback.
     Recu.objects.get_or_create(
         commande=commande,
         defaults={
             "user": commande.client,
             "montant_centimes": commande.montant_centimes,
             "devise": commande.devise,
-            "reference_stripe": payment_intent_id or commande_id,
+            "reference_paiement": payment_id,
         },
+    )
+    log_action(
+        request=None,
+        action=ActionType.PAIEMENT_CONFIRME,
+        actor=None,
+        target_type="commande",
+        target_id=str(commande.pk),
+        result=Result.SUCCES,
+        detail=f"Hyperswitch {payment_id}",
+    )
+
+
+def demander_remboursement(
+    *, commande_id, admin, motif: str, request=None
+) -> Remboursement:
+    """Rembourse intégralement une commande payée, au plus une fois.
+
+    Le verrou SELECT … FOR UPDATE sur la commande sérialise deux demandes
+    simultanées ; la contrainte OneToOne de Remboursement empêche dans tous
+    les cas un second remboursement. Un remboursement en échec peut être
+    retenté (même ligne, mise à jour).
+    """
+    try:
+        return _rembourser(commande_id, admin, motif, request)
+    except RemboursementImpossible as exc:
+        # Journalisé hors de la transaction annulée, pour garder la trace.
+        log_action(
+            request=request,
+            action=ActionType.REMBOURSEMENT,
+            actor=admin,
+            target_type="commande",
+            target_id=str(commande_id),
+            result=Result.ECHEC,
+            detail=f"Refusé : {exc}",
+        )
+        raise
+
+
+def _rembourser(commande_id, admin, motif, request) -> Remboursement:
+    with transaction.atomic():
+        commande = Commande.objects.select_for_update().get(pk=commande_id)
+        recu = Recu.objects.filter(commande=commande).first()
+        if recu is None:
+            raise RemboursementImpossible("Cette commande n'a pas été payée.")
+
+        remboursement = Remboursement.objects.filter(commande=commande).first()
+        if (
+            remboursement is not None
+            and remboursement.statut != StatutRemboursement.ECHEC
+        ):
+            raise RemboursementImpossible("Cette commande a déjà été remboursée.")
+
+        try:
+            if remboursement is None:
+                remboursement = Remboursement.objects.create(
+                    commande=commande,
+                    montant_centimes=recu.montant_centimes,
+                    devise=recu.devise,
+                    motif=motif,
+                    demande_par=admin,
+                )
+            else:
+                remboursement.statut = StatutRemboursement.EN_COURS
+                remboursement.motif = motif
+                remboursement.demande_par = admin
+                remboursement.save()
+        except IntegrityError as exc:  # pragma: no cover - protégé par le verrou
+            raise RemboursementImpossible(
+                "Cette commande a déjà été remboursée."
+            ) from exc
+
+        erreur = None
+        try:
+            reponse = hyperswitch_client.rembourser(
+                payment_id=recu.reference_paiement,
+                montant_centimes=recu.montant_centimes,
+                motif=motif,
+            )
+        except hyperswitch_client.HyperswitchError as exc:
+            # On sort du bloc atomique sans lever d'exception, sinon l'état
+            # ECHEC et la trace d'audit seraient annulés avec la transaction.
+            erreur = exc
+            remboursement.statut = StatutRemboursement.ECHEC
+            remboursement.save(update_fields=["statut", "maj_le"])
+        else:
+            remboursement.reference_remboursement = str(reponse.get("refund_id", ""))[
+                :255
+            ]
+            remboursement.statut = _STATUTS_REMBOURSEMENT.get(
+                reponse.get("status"), StatutRemboursement.EN_COURS
+            )
+            remboursement.save(
+                update_fields=["reference_remboursement", "statut", "maj_le"]
+            )
+
+    if erreur is not None:
+        log_action(
+            request=request,
+            action=ActionType.REMBOURSEMENT,
+            actor=admin,
+            target_type="commande",
+            target_id=str(commande_id),
+            result=Result.ECHEC,
+            detail="Refus ou panne de Hyperswitch",
+        )
+        raise erreur
+
+    log_action(
+        request=request,
+        action=ActionType.REMBOURSEMENT,
+        actor=admin,
+        target_type="commande",
+        target_id=str(commande_id),
+        result=Result.SUCCES,
+        detail=f"{remboursement.reference_remboursement} ({remboursement.statut})",
+    )
+    return remboursement
+
+
+def maj_remboursement_depuis_webhook(refund: dict) -> None:
+    """Met à jour le statut d'un remboursement à partir d'un webhook signé."""
+    refund_id = refund.get("refund_id")
+    statut = _STATUTS_REMBOURSEMENT.get(refund.get("status"))
+    if not refund_id or statut is None:
+        return
+    Remboursement.objects.filter(reference_remboursement=refund_id).update(
+        statut=statut
     )

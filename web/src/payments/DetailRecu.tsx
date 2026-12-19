@@ -56,10 +56,10 @@ export default function DetailRecu() {
           </tr>
           <tr>
             <td style={{ padding: "8px 0", fontWeight: "bold" }}>
-              Référence Stripe
+              Référence du paiement
             </td>
             <td style={{ fontFamily: "monospace", fontSize: 13 }}>
-              {recu.reference_stripe}
+              {recu.reference_paiement}
             </td>
           </tr>
           <tr>

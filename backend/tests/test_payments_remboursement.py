@@ -1,0 +1,189 @@
+"""Remboursement par l'administrateur (TP2, partie 2, Q13).
+
+Règles vérifiées : réservé à l'administrateur, au plus un remboursement par
+commande, commande payée uniquement, trace d'audit, panne de Hyperswitch.
+"""
+
+import json
+from unittest.mock import patch
+
+import pytest
+from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import RefreshToken
+
+from apps.accounts.models import Role, User
+from apps.audit.models import ActionType, AuditLog, Result
+from apps.catalogue.models import Offre
+from apps.missions.models import Commande
+from apps.payments.hyperswitch_client import HyperswitchError
+from apps.payments.models import Recu, Remboursement, StatutRemboursement
+from apps.payments.services import maj_remboursement_depuis_webhook
+
+pytestmark = pytest.mark.django_db
+
+REMBOURSER = "apps.payments.services.hyperswitch_client.rembourser"
+INCONNU = "00000000-0000-4000-8000-000000000000"
+
+
+def _api(user=None):
+    api = APIClient()
+    if user is not None:
+        api.credentials(
+            HTTP_AUTHORIZATION=f"Bearer {RefreshToken.for_user(user).access_token}"
+        )
+    return api
+
+
+def _url(commande_id):
+    return f"/api/payments/admin/commandes/{commande_id}/remboursement/"
+
+
+@pytest.fixture
+def client_user():
+    return User.objects.create_user(email="client@test.com", password="Pass1234!")
+
+
+@pytest.fixture
+def admin():
+    return User.objects.create_user(
+        email="admin@test.com", password="AdminPass1", role=Role.ADMIN
+    )
+
+
+@pytest.fixture
+def commande_payee(client_user):
+    commande = Commande.objects.creer(
+        client=client_user,
+        offre=Offre.objects.get(slug="test-intrusion"),
+        perimetre_type="domaine",
+        perimetre_valeur="exemple-fictif.com",
+    )
+    commande.marquer_payee()
+    Recu.objects.create(
+        commande=commande,
+        user=client_user,
+        montant_centimes=commande.montant_centimes,
+        devise=commande.devise,
+        reference_paiement="pay_abc",
+    )
+    return commande
+
+
+def _reponse_ok(statut="succeeded"):
+    return {"refund_id": "ref_123", "payment_id": "pay_abc", "status": statut}
+
+
+@patch(REMBOURSER, return_value=_reponse_ok())
+def test_admin_rembourse(mock_rembourser, admin, commande_payee):
+    rep = _api(admin).post(
+        _url(commande_payee.pk), {"motif": "Retour client"}, format="json"
+    )
+
+    assert rep.status_code == 201, rep.data
+    assert rep.data["statut"] == StatutRemboursement.REUSSI
+    assert rep.data["reference_remboursement"] == "ref_123"
+    # Montant pris côté serveur (le reçu), jamais dans la requête.
+    mock_rembourser.assert_called_once_with(
+        payment_id="pay_abc",
+        montant_centimes=commande_payee.montant_centimes,
+        motif="Retour client",
+    )
+    log = AuditLog.objects.get(action=ActionType.REMBOURSEMENT)
+    assert log.result == Result.SUCCES
+    assert log.actor == admin
+
+
+@patch(REMBOURSER, return_value=_reponse_ok())
+def test_double_remboursement_refuse(mock_rembourser, admin, commande_payee):
+    api = _api(admin)
+    assert (
+        api.post(
+            _url(commande_payee.pk), {"motif": "Retour"}, format="json"
+        ).status_code
+        == 201
+    )
+    rep = api.post(_url(commande_payee.pk), {"motif": "Encore"}, format="json")
+
+    assert rep.status_code == 409
+    assert mock_rembourser.call_count == 1
+    assert Remboursement.objects.filter(commande=commande_payee).count() == 1
+    assert (
+        AuditLog.objects.filter(
+            action=ActionType.REMBOURSEMENT, result=Result.ECHEC
+        ).count()
+        == 1
+    )
+
+
+def test_client_ne_peut_pas_rembourser(client_user, commande_payee):
+    with patch(REMBOURSER) as mock_rembourser:
+        rep = _api(client_user).post(
+            _url(commande_payee.pk), {"motif": "Moi"}, format="json"
+        )
+    assert rep.status_code == 403
+    mock_rembourser.assert_not_called()
+
+
+def test_anonyme_ne_peut_pas_rembourser(commande_payee):
+    rep = _api().post(_url(commande_payee.pk), {"motif": "Anonyme"}, format="json")
+    assert rep.status_code == 401
+
+
+def test_commande_non_payee_refusee(admin, client_user):
+    commande = Commande.objects.creer(
+        client=client_user,
+        offre=Offre.objects.get(slug="test-intrusion"),
+        perimetre_type="domaine",
+        perimetre_valeur="exemple-fictif.com",
+    )
+    with patch(REMBOURSER) as mock_rembourser:
+        rep = _api(admin).post(_url(commande.pk), {"motif": "Rien"}, format="json")
+    assert rep.status_code == 409
+    mock_rembourser.assert_not_called()
+    assert AuditLog.objects.filter(
+        action=ActionType.REMBOURSEMENT, result=Result.ECHEC
+    ).exists()
+
+
+def test_commande_inconnue_404(admin):
+    rep = _api(admin).post(_url(INCONNU), {"motif": "Rien"}, format="json")
+    assert rep.status_code == 404
+
+
+@pytest.mark.parametrize("corps", [{}, {"motif": ""}, {"motif": "x" * 300}])
+def test_motif_obligatoire(admin, commande_payee, corps):
+    with patch(REMBOURSER) as mock_rembourser:
+        rep = _api(admin).post(_url(commande_payee.pk), corps, format="json")
+    assert rep.status_code == 400
+    mock_rembourser.assert_not_called()
+
+
+def test_panne_hyperswitch_puis_nouvel_essai(admin, commande_payee):
+    api = _api(admin)
+    with patch(REMBOURSER, side_effect=HyperswitchError("panne")):
+        rep = api.post(_url(commande_payee.pk), {"motif": "Retour"}, format="json")
+    assert rep.status_code == 503
+    remboursement = Remboursement.objects.get(commande=commande_payee)
+    assert remboursement.statut == StatutRemboursement.ECHEC
+    assert AuditLog.objects.filter(
+        action=ActionType.REMBOURSEMENT, result=Result.ECHEC
+    ).exists()
+
+    # Un remboursement en échec peut être retenté, sur la même ligne.
+    with patch(REMBOURSER, return_value=_reponse_ok()):
+        rep = api.post(_url(commande_payee.pk), {"motif": "Retour"}, format="json")
+    assert rep.status_code == 201
+    assert Remboursement.objects.filter(commande=commande_payee).count() == 1
+
+
+def test_statut_mis_a_jour_par_webhook(admin, commande_payee):
+    with patch(REMBOURSER, return_value=_reponse_ok(statut="pending")):
+        _api(admin).post(_url(commande_payee.pk), {"motif": "Retour"}, format="json")
+    remboursement = Remboursement.objects.get(commande=commande_payee)
+    assert remboursement.statut == StatutRemboursement.EN_COURS
+
+    maj_remboursement_depuis_webhook(
+        json.loads('{"refund_id": "ref_123", "status": "succeeded"}')
+    )
+    remboursement.refresh_from_db()
+    assert remboursement.statut == StatutRemboursement.REUSSI

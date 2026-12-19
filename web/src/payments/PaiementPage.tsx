@@ -1,47 +1,80 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { loadStripe } from "@stripe/stripe-js";
-import {
-  Elements,
-  PaymentElement,
-  useElements,
-  useStripe,
-} from "@stripe/react-stripe-js";
 import { estUuid, lireCommande, type Commande } from "../missions/api";
 import { Alerte, Page, styles } from "../missions/ui";
 import { creerPaymentIntent } from "./api";
+import {
+  chargerHyper,
+  hyperswitchConfigure,
+  type HyperInstance,
+  type HyperWidget,
+  type HyperWidgets,
+} from "./hyper";
 
-// Initialise Stripe une seule fois (hors du cycle de rendu).
-// La clé vient exclusivement de import.meta.env — jamais du code, jamais de logs.
-// Sans clé (environnement local non configuré), Stripe n'est pas chargé :
-// la page affiche un message clair au lieu d'une erreur dans la console.
-const cleStripe = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY as string | undefined;
-const stripeConfigure = Boolean(cleStripe && cleStripe.startsWith("pk_"));
-const stripePromise = stripeConfigure ? loadStripe(cleStripe as string) : null;
+// Statuts Hyperswitch qui signifient « paiement accepté » côté navigateur.
+// Ce n'est qu'une indication pour l'affichage : la commande n'est marquée
+// payée que par le webhook signé, après relecture du paiement par le serveur
+// (TP2, Q21 : ne jamais se fier à la seule page de retour).
+const STATUTS_ACCEPTES = new Set(["succeeded"]);
 
 // ── Formulaire de paiement (interne) ─────────────────────────────────────────
 
 function FormulairePaiement({
   commande,
+  clientSecret,
 }: {
   commande: Commande;
+  clientSecret: string;
 }) {
-  const stripe = useStripe();
-  const elements = useElements();
   const navigate = useNavigate();
+  const hyperRef = useRef<HyperInstance | null>(null);
+  const widgetsRef = useRef<HyperWidgets | null>(null);
+  const [pret, setPret] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoi, setEnvoi] = useState(false);
 
+  // Monte les champs de carte du SDK (iframe de l'origine Hyperswitch).
+  useEffect(() => {
+    let actif = true;
+    let widget: HyperWidget | null = null;
+    chargerHyper()
+      .then((hyper) => {
+        if (!actif) return;
+        const widgets = hyper.widgets({
+          clientSecret,
+          locale: "fr",
+          appearance: { theme: "midnight" },
+        });
+        const element = widgets.create("payment", { layout: "tabs" });
+        element.mount("#paiement-hyperswitch");
+        widget = element;
+        hyperRef.current = hyper;
+        widgetsRef.current = widgets;
+        setPret(true);
+      })
+      .catch((e: unknown) => {
+        if (!actif) return;
+        setErreur(e instanceof Error ? e.message : "Erreur de chargement.");
+      });
+    return () => {
+      actif = false;
+      widget?.unmount?.();
+    };
+  }, [clientSecret]);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!stripe || !elements || envoi) return;
+    const hyper = hyperRef.current;
+    const widgets = widgetsRef.current;
+    if (!hyper || !widgets || envoi) return;
     setErreur(null);
     setEnvoi(true);
     try {
-      const { error } = await stripe.confirmPayment({
-        elements,
+      const { error, status } = await hyper.confirmPayment({
+        widgets,
+        elements: widgets,
         confirmParams: {
-          // Redirection de retour depuis le 3DS si nécessaire.
+          // Retour après l'authentification 3-D Secure, si elle a lieu.
           return_url: `${window.location.origin}/missions/${commande.id}`,
         },
         redirect: "if_required",
@@ -51,9 +84,8 @@ function FormulairePaiement({
         setEnvoi(false);
         return;
       }
-      // Succès direct (pas de redirection 3DS).
       navigate(`/missions/${commande.id}`, {
-        state: { paiementReussi: true },
+        state: { paiementReussi: STATUTS_ACCEPTES.has(status ?? "") },
         replace: true,
       });
     } catch {
@@ -83,19 +115,19 @@ function FormulairePaiement({
       <div style={styles.carte}>
         <h2 style={styles.carteTitre}>Coordonnées de paiement</h2>
         <p style={{...styles.petit, marginBottom: "1rem"}}>
-          Vos données de carte sont traitées directement par Stripe et ne
-          transitent jamais par nos serveurs.
+          Vos données de carte sont saisies dans le module sécurisé de notre
+          prestataire de paiement (Hyperswitch) et ne transitent jamais par
+          nos serveurs.
         </p>
-        {/* PaymentElement gère les hosted fields Stripe — aucune donnée de carte
-            n'est manipulée par notre code (ENF-S, contrainte C2). */}
-        <div style={{marginBottom: "1rem"}}>
-          <PaymentElement />
-        </div>
+        {/* Les champs de carte sont dans une iframe du SDK Hyperswitch : aucune
+            donnée de carte n'est lisible par notre code (TP2, Q18-Q19, Q25). */}
+        <div id="paiement-hyperswitch" style={{marginBottom: "1rem", minHeight: "3rem"}} />
+        {!pret && !erreur && <p style={styles.petit}>Chargement du module de paiement…</p>}
         {erreur && <Alerte message={erreur} />}
         <button
           type="submit"
           style={styles.bouton}
-          disabled={!stripe || !elements || envoi}
+          disabled={!pret || envoi}
         >
           {envoi ? "Traitement…" : `Payer ${montantFormate}`}
         </button>
@@ -117,18 +149,18 @@ export default function PaiementPage() {
   const erreurAffichee = idValide ? erreur : "Identifiant de commande invalide.";
 
   useEffect(() => {
-    if (!idValide || !stripeConfigure) return;
+    if (!idValide || !hyperswitchConfigure) return;
     let actif = true;
-    // Charge la commande et crée le PaymentIntent en parallèle.
+    // Charge la commande et crée le paiement en parallèle.
     Promise.all([
       lireCommande(commandeId),
       creerPaymentIntent(commandeId),
     ])
-      .then(([cmd, intent]) => {
+      .then(([cmd, paiement]) => {
         if (!actif) return;
         setCommande(cmd);
-        // Ne pas logger le client_secret (contrainte C1).
-        setClientSecret(intent.client_secret);
+        // Ne jamais journaliser le client_secret (contrainte C1).
+        setClientSecret(paiement.client_secret);
       })
       .catch((e: unknown) => {
         if (!actif) return;
@@ -141,22 +173,13 @@ export default function PaiementPage() {
 
   return (
     <Page titre="Paiement">
-      {!stripeConfigure && (
-        <Alerte message="Le paiement en ligne n'est pas configuré sur cet environnement (clé Stripe absente). Contactez l'administrateur." />
+      {!hyperswitchConfigure && (
+        <Alerte message="Le paiement en ligne n'est pas configuré sur cet environnement (clé publique Hyperswitch absente). Contactez l'administrateur." />
       )}
-      {stripeConfigure && erreurAffichee && <Alerte message={erreurAffichee} />}
-      {stripeConfigure && !erreurAffichee && (!commande || !clientSecret) && <p>Chargement…</p>}
+      {hyperswitchConfigure && erreurAffichee && <Alerte message={erreurAffichee} />}
+      {hyperswitchConfigure && !erreurAffichee && (!commande || !clientSecret) && <p>Chargement…</p>}
       {commande && clientSecret && (
-        <Elements
-          stripe={stripePromise}
-          options={{
-            clientSecret,
-            locale: "fr",
-            appearance: { theme: "stripe" },
-          }}
-        >
-          <FormulairePaiement commande={commande} />
-        </Elements>
+        <FormulairePaiement commande={commande} clientSecret={clientSecret} />
       )}
     </Page>
   );
