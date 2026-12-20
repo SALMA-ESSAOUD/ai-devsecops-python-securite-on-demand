@@ -378,6 +378,8 @@ Les trois failles de connexion ont été corrigées par Hind (PR 48). J'ai rejou
 | 20b | 429 maintenu malgré `X-Forwarded-For` |
 | 23 | Aucun jeton sans le code MFA |
 
+![Test 20 rejoué dans Burp Intruder : 400 cinq fois, puis 429 à la 6e tentative](captures/burp-test-20.png)
+
 En refaisant un paiement complet dans le navigateur pour le rapport, j'ai trouvé deux problèmes que le script ne
 voyait pas :
 

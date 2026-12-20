@@ -258,6 +258,16 @@ J'ai mené deux campagnes :
 - **La campagne paiement** (19 décembre), après le passage à Hyperswitch, compte 34 contrôles. Tous étaient
   conformes.
 
+Le 20 décembre, j'ai refait dans Burp les tests les plus parlants, après les corrections. Dans Repeater, la
+commande d'un autre client répond 404, comme si elle n'existait pas : on ne peut même pas savoir qu'elle existe.
+Dans Intruder, neuf mauvais mots de passe d'affilée montrent la limite de connexion : 400 cinq fois, puis 429.
+
+| Test 1 (Repeater) : la commande d'un autre client répond 404 | Test 20 (Intruder) : 429 à la 6e tentative |
+| --- | --- |
+| ![Test 1](captures/burp-test-01.png) | ![Test 20](captures/burp-test-20.png) |
+| **Test 11 : le montant envoyé par le client est refusé** | **Test 20b : changer `X-Forwarded-For` ne débloque rien** |
+| ![Test 11](captures/burp-test-11.png) | ![Test 20b](captures/burp-test-20b.png) |
+
 | Le webhook modifié d'un seul champ est refusé (400) | Deux remboursements simultanés : le second reçoit 409 |
 | --- | --- |
 | ![Test 16](campagne-paiement/captures/test16-webhook-corps-modifie.jpg) | ![Test 41](campagne-paiement/captures/test41-reponse-409.jpg) |

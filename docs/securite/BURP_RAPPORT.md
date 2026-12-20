@@ -23,7 +23,8 @@
   `docs/securite/campagne-paiement/captures/` : test 16 (corps modifié, 400), test 30 (faux webhook signé, `ignored`),
   test 41 (deux remboursements simultanés : 201 et 409), test 45 (4 essais de carte, blocage `IR_16`).
   Les jetons JWT et `client_secret` des requêtes ne figurent sur aucune capture.
-- [ ] **Captures Burp à joindre par Imane** (Repeater : tests 1, 3, 11, 15 ; Intruder : tests 20 et 20b)
+- [x] **Captures Burp Repeater et Intruder** (2026-12-20, stack locale, après la PR 48) : tests 1, 3, 11 et 15
+  (Repeater, section 2.1), test 20 (Intruder) et 20b (Repeater), section 2.6. Les jetons JWT de test sont masqués.
 
 ---
 
@@ -66,6 +67,14 @@ reçus par le client B viennent bien du contrôle d'accès et non d'identifiants
 | 3 | `POST /api/payments/create-payment-intent/` sur la commande A avec le jeton B | 404 `No Commande matches the given query.` | ☒ Oui ☐ Non | Idem (Vuln-05) |
 | 4 | `GET /api/commandes/` avec le jeton B | 200, 1 commande (celle de B), aucune de A | ☒ Oui ☐ Non | |
 | 5 | `GET /api/rapports/commandes/{A}/` avec le jeton B | 404 | ☐ Oui ☐ Non — **non exécutable** | Aucun rapport n'a pu être déposé (Vuln-03) : le 404 ne prouve pas le contrôle d'accès |
+
+Captures Burp Repeater du 2026-12-20 (jetons masqués) :
+
+| Test 1 : la commande d'un autre client répond 404 | Test 3 : payer la commande d'un autre client répond 404 |
+| --- | --- |
+| ![Test 1](captures/burp-test-01.png) | ![Test 3](captures/burp-test-03.png) |
+| **Test 11 : le montant envoyé par le client est refusé (400)** | **Test 15 : un faux webhook est refusé (400)** |
+| ![Test 11](captures/burp-test-11.png) | ![Test 15](captures/burp-test-15.png) |
 
 ### 2.2 Escalade de privilège
 
@@ -174,6 +183,16 @@ distinguer 404 des autres erreurs dans `hyperswitch_client` et répondre `ignore
 Lors du rejeu complet de la campagne le même soir, le script a noté le test 20 « non conforme » (429 à la 5e
 tentative de la boucle) : c'est un faux négatif du script, car la connexion du test 23, jouée juste avant, avait
 déjà consommé un essai sur la même adresse IP. Le rejeu isolé ci-dessus, cache vidé, donne bien le 429 à la 6e.
+
+**Test 20 dans Burp Intruder** : la requête 0 est la requête d'origine, puis 4 mauvais mots de passe donnent 400.
+La 6e tentative (`faux5`) reçoit `429 Too Many Requests` avec `Retry-After`.
+
+![Test 20 : Intruder, 429 à la 6e tentative](captures/burp-test-20.png)
+
+**Test 20b dans Burp Repeater** : pendant le blocage, la même connexion avec `X-Forwarded-For: 203.0.113.3`
+reçoit toujours 429. Changer l'en-tête ne remet plus le compteur à zéro.
+
+![Test 20b : X-Forwarded-For ne contourne plus la limite](captures/burp-test-20b.png)
 
 ### 2.7 Checklist finale (§5 du plan)
 
