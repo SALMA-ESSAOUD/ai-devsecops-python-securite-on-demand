@@ -83,9 +83,10 @@ Règles :
   connexion, MFA, réinitialisation), catalogue en lecture, health,
   webhook de paiement et schéma OpenAPI.
 - MFA TOTP : la connexion d'un compte qui l'a activée se fait en deux
-  étapes ; un administrateur sans MFA est redirigé vers sa configuration
-  (limite connue : ce renvoi est appliqué par l'interface, l'API admin
-  ne l'exige pas encore).
+  étapes. Pour un administrateur elle est obligatoire et exigée par l'API :
+  sans appareil TOTP confirmé, toute fonction d'administration répond 403
+  (`EstAdministrateur`, PR #112) ; son jeton ne sert qu'à configurer la MFA.
+  Un nouvel administrateur configure sa MFA dès sa création.
 - Comptes désactivés (`is_active = False`) : jeton d'accès et refresh
   refusés immédiatement.
 - Jetons : accès 15 minutes, refresh 7 jours avec rotation et liste noire.
