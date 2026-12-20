@@ -22,6 +22,7 @@ from apps.missions.models import (
     EtatCommande,
     TransitionInterdite,
 )
+from tests.outils_mfa import avec_mfa
 
 pytestmark = pytest.mark.django_db
 
@@ -54,9 +55,9 @@ def client_b():
 
 @pytest.fixture
 def admin():
-    return User.objects.create_user(
+    return avec_mfa(User.objects.create_user(
         email="admin@exemple.com", password="AdminPass1", role=Role.ADMIN
-    )
+    ))
 
 
 def _creer(client, offre, valeur="exemple-fictif.com", type_="domaine"):

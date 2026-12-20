@@ -1,15 +1,10 @@
 """Permission réservée aux administrateurs de la plateforme."""
-from rest_framework.permissions import BasePermission
 
-from apps.accounts.models import Role
+from apps.common.permissions import EstAdministrateur
 
 
-class IsAdmin(BasePermission):
-    """Accorde l'accès uniquement aux utilisateurs avec le rôle admin."""
-
-    def has_permission(self, request, view):
-        return bool(
-            request.user
-            and request.user.is_authenticated
-            and request.user.role == Role.ADMIN
-        )
+class IsAdmin(EstAdministrateur):
+    """Accorde l'accès uniquement aux administrateurs actifs ayant activé la
+    MFA. Alias historique de ``EstAdministrateur`` : une seule règle pour
+    toutes les fonctions d'administration (audit, tableau de bord, catalogue,
+    missions, rapports, remboursements)."""

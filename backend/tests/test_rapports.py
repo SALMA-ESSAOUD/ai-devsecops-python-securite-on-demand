@@ -25,6 +25,7 @@ from apps.missions.models import Commande, EtatCommande
 from apps.rapports import chiffrement
 from apps.rapports.models import JetonTelechargement, Rapport
 from apps.rapports.validation import valider_pdf
+from tests.outils_mfa import avec_mfa
 
 pytestmark = pytest.mark.django_db
 
@@ -71,9 +72,9 @@ def client_b():
 
 @pytest.fixture
 def admin():
-    return User.objects.create_user(
+    return avec_mfa(User.objects.create_user(
         email="admin@exemple.com", password="AdminPass1", role=Role.ADMIN
-    )
+    ))
 
 
 def _commande_en_cours(client, admin):

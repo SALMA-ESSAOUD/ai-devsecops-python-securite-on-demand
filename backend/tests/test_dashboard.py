@@ -8,6 +8,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts.models import Role, User
 from apps.audit.models import ActionType, AuditLog, Result
+from tests.outils_mfa import avec_mfa
 
 DASHBOARD_URL = "/api/audit/dashboard/"
 
@@ -19,9 +20,9 @@ def api_client():
 
 @pytest.fixture
 def admin(db):
-    return User.objects.create_superuser(
+    return avec_mfa(User.objects.create_superuser(
         email="admin@exemple.com", password="Admin1234"
-    )
+    ))
 
 
 @pytest.fixture

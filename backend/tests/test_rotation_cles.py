@@ -20,6 +20,7 @@ from apps.catalogue.models import Offre
 from apps.missions.models import Commande, EtatCommande
 from apps.rapports.models import Rapport
 from apps.rapports.services import deposer_rapport, lire_rapport
+from tests.outils_mfa import avec_mfa
 
 pytestmark = pytest.mark.django_db
 
@@ -37,9 +38,9 @@ def _cle_v1(settings, tmp_path):
 
 @pytest.fixture
 def admin():
-    return User.objects.create_user(
+    return avec_mfa(User.objects.create_user(
         email="admin@exemple.com", password="AdminPass1", role=Role.ADMIN
-    )
+    ))
 
 
 def _rapport(admin, n=0):

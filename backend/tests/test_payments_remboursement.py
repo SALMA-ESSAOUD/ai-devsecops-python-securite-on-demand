@@ -18,6 +18,7 @@ from apps.missions.models import Commande
 from apps.payments.hyperswitch_client import HyperswitchError
 from apps.payments.models import Recu, Remboursement, StatutRemboursement
 from apps.payments.services import maj_remboursement_depuis_webhook
+from tests.outils_mfa import avec_mfa
 
 pytestmark = pytest.mark.django_db
 
@@ -46,9 +47,9 @@ def client_user():
 
 @pytest.fixture
 def admin():
-    return User.objects.create_user(
+    return avec_mfa(User.objects.create_user(
         email="admin@test.com", password="AdminPass1", role=Role.ADMIN
-    )
+    ))
 
 
 @pytest.fixture

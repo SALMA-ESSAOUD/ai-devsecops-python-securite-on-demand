@@ -9,9 +9,9 @@ Couvre :
 - La pagination est active
 - Un client ne peut pas accéder au journal
 """
-import pytest
 from typing import ClassVar
 
+import pytest
 from rest_framework import status
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -19,6 +19,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from apps.accounts.models import Role, User
 from apps.audit.models import ActionType, AuditLog, Result
 from apps.audit.utils import log_action
+from tests.outils_mfa import avec_mfa
 
 AUDIT_URL = "/api/audit/"
 
@@ -39,9 +40,9 @@ def client_user(db):
 
 @pytest.fixture
 def admin_user(db):
-    return User.objects.create_superuser(
+    return avec_mfa(User.objects.create_superuser(
         email="admin@exemple.com", password="Motdepasse1"
-    )
+    ))
 
 
 @pytest.fixture

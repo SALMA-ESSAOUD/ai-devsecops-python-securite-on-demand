@@ -29,6 +29,7 @@ from apps.audit.models import ActionType, AuditLog, Result
 from apps.catalogue.models import Offre
 from apps.missions.models import Commande, EtatCommande
 from apps.payments.models import Recu
+from tests.outils_mfa import avec_mfa
 
 pytestmark = pytest.mark.django_db
 
@@ -122,9 +123,9 @@ def client_b():
 
 @pytest.fixture
 def admin():
-    return User.objects.create_user(
+    return avec_mfa(User.objects.create_user(
         email="admin@exemple.com", password="AdminPass1", role=Role.ADMIN
-    )
+    ))
 
 
 @pytest.fixture

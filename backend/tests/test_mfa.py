@@ -94,10 +94,10 @@ def test_confirmer_bon_code(client_auth, utilisateur):
         user=utilisateur, name="test", confirmed=False
     )
     # Génère le vrai code TOTP
+    import hashlib
+    import hmac
     import struct
     import time
-    import hmac
-    import hashlib
     counter = int(time.time()) // 30
     key = device.bin_key
     msg = struct.pack(">Q", counter)
