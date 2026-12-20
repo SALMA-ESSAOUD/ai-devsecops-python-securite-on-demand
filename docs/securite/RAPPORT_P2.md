@@ -36,7 +36,8 @@ La première version comptait 17 menaces. Le document a ensuite évolué avec le
   un robot qui teste des cartes volées, la panne d'un processeur...
 - **v0.3**, inspirée du TP3 sur la gestion des identités : j'ai ajouté les comptes des employés. T25 couvre le vol
   d'un compte admin, T26 le vol d'un compte du Control Center de Hyperswitch, et T27 un employé parti qui garde
-  ses accès.
+  ses accès. Pour T25, Hind a ensuite rendu la MFA obligatoire côté serveur pour toute fonction admin (PR 112) :
+  un mot de passe admin volé ne suffit plus pour rembourser une commande.
 - **v0.4**, en fin de projet : j'ai relu chaque ligne pour que son statut corresponde aux tests réellement
   présents dans le dépôt, et non à ce qui était prévu au départ.
 

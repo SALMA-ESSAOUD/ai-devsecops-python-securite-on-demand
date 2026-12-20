@@ -8,7 +8,9 @@ La veille, je lance la stack locale avec Hyperswitch (`PAIEMENT_HYPERSWITCH.md`,
 paiement de test passe de bout en bout. J'ouvre à l'avance :
 
 - l'application, connectée avec le compte client de test, dans un premier onglet ;
-- l'espace administrateur, dans une fenêtre privée ;
+- l'espace administrateur, dans une fenêtre privée, avec un compte admin **dont la MFA est déjà activée**.
+  Depuis la PR 112 de Hind, toute fonction admin (remboursement, tableau de bord) répond 403 sans MFA confirmée.
+  Je garde l'application d'authentification sur mon téléphone pour le code TOTP ;
 - Burp, avec un webhook déjà capturé dans le Repeater ;
 - GitHub, connecté, sur la PR 102 et sur le dernier run de `dast.yml` ;
 - ce document, pour les captures de secours si quelque chose ne répond pas.

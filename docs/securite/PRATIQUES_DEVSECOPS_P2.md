@@ -434,7 +434,10 @@ publié.
 
 ### IAM, gestion des identités et des accès (contributrice)
 
-- Le remboursement est réservé aux administrateurs.
+- Le remboursement est réservé aux administrateurs. Depuis la PR 112 de Hind (T25), un administrateur doit aussi
+  avoir confirmé sa MFA : sinon toute fonction admin, remboursement compris, répond 403, même avec un mot de passe
+  volé. J'ai adapté mes scripts de campagne en conséquence (PR 113) ; la campagne paiement relancée reste à 34
+  contrôles conformes sur 34.
 - Un compte désactivé perd tout de suite son jeton d'accès et son jeton de rafraîchissement (T27, prouvé par un
   test).
 - Pour les employés, j'ai ajouté au modèle de menaces trois cas tirés du TP3 :
