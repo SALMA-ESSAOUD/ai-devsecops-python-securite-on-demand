@@ -299,8 +299,17 @@ Un dernier point reste à régler sur le staging : la page de paiement y charge 
 `localhost`. Le paiement n'y marche donc qu'à travers un tunnel SSH, pas pour un visiteur qui ouvre l'adresse
 publique. Ce n'est pas une faille, mais une configuration à adapter avant de montrer le staging à quelqu'un.
 
-Les failles de connexion (Vuln-01, 02 et 07) sont corrigées dans le code, mais je n'ai pas encore rejoué les tests
-20, 20b et 23 pour le prouver. C'est la première chose à faire avant une mise en production.
+Pour les failles de connexion (Vuln-01, 02 et 07), corrigées par Hind dans la PR 48, j'ai rejoué les tests 20, 20b
+et 23 le 20 décembre. Huit mauvais mots de passe d'affilée donnent `400` cinq fois, puis `429` à la sixième
+tentative : la limite de 5 essais est exacte, alors qu'avant elle laissait passer un essai de plus. Changer
+l'en-tête `X-Forwarded-For` pendant le blocage ne sert plus à rien : la réponse reste `429`. Enfin, un compte
+qui a activé le MFA ne reçoit plus de jetons avec son seul mot de passe, seulement un jeton intermédiaire qui
+attend le code TOTP.
+
+Un détail m'a appris quelque chose : lors du rejeu complet de la campagne, mon script a d'abord marqué le test 20
+« non conforme », avec un `429` dès la cinquième tentative. En regardant de près, la connexion du test 23, jouée
+juste avant, avait déjà consommé un essai sur la même adresse. Le blocage était donc exact, c'est mon script qui
+comptait mal. Rejoué seul, le test donne bien le `429` à la sixième tentative.
 
 ## 6. L'IA dans le projet
 
@@ -388,7 +397,6 @@ vulnérabilité connue, ou si une dépendance npm a une vulnérabilité de nivea
 
 - **Adapter le staging** pour que le formulaire de carte soit chargé depuis son adresse publique, et non depuis
   `localhost`.
-- **Rejouer les tests de connexion** 20, 20b et 23 pour prouver les corrections de la PR 48.
 - **Passer le staging en HTTPS** : il est servi en HTTP sur une adresse IP, sans certificat. Pour une démonstration
   c'est acceptable, mais pas en production.
 - **Automatiser T18** avec un test Playwright dans la CI, qui ouvrirait la page de paiement dans un vrai

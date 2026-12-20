@@ -163,6 +163,18 @@ distinguer 404 des autres erreurs dans `hyperswitch_client` et répondre `ignore
 | 22 | `POST /api/chat/` sans jeton | 401 | ☒ Oui ☐ Non | |
 | 23 | Connexion par mot de passe seul d'un compte au TOTP confirmé (`client-b`), puis `GET /api/auth/moi/` | 200 avec `access` et `refresh` ; `/api/auth/moi/` → 200 | ☐ Oui ☒ Non | MFA contourné (Vuln-07) |
 
+**Rejeu du 2026-12-20 (après la PR 48)**, stack locale, cache vidé avant le test 20 :
+
+| N° | Résultat | Conforme | Note |
+|----|----------|----------|------|
+| 20 | `[400, 400, 400, 400, 400, 429, 429, 429]` : 429 à la **6e** | ☒ Oui ☐ Non | Compteur partagé entre workers : la limite de 5 essais par 15 min est exacte (Vuln-02 corrigée) |
+| 20b | `[429, 429, 429]` avec `X-Forwarded-For` 203.0.113.1/.2/.3 | ☒ Oui ☐ Non | L'en-tête ne permet plus de contourner la limite (Vuln-01 corrigée) |
+| 23 | Connexion de `client-b` (TOTP confirmé) par mot de passe seul : 200 avec seulement `mfa_requis` et `mfa_jeton`, aucun `access` ni `refresh` | ☒ Oui ☐ Non | Les jetons ne sont délivrés qu'après le code TOTP (Vuln-07 corrigée) |
+
+Lors du rejeu complet de la campagne le même soir, le script a noté le test 20 « non conforme » (429 à la 5e
+tentative de la boucle) : c'est un faux négatif du script, car la connexion du test 23, jouée juste avant, avait
+déjà consommé un essai sur la même adresse IP. Le rejeu isolé ci-dessus, cache vidé, donne bien le 429 à la 6e.
+
 ### 2.7 Checklist finale (§5 du plan)
 
 | Point | Résultat |
@@ -193,7 +205,7 @@ distinguer 404 des autres erreurs dans `hyperswitch_client` et répondre `ignore
 | **Cause exacte** | `NUM_PROXIES` n'est pas réglé dans `REST_FRAMEWORK` (`backend/config/settings/base.py`), et `infra/nginx/nginx.conf.template` (lignes 23 et 33) transmet `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`, qui ajoute l'IP réelle à la valeur envoyée par le client au lieu de la remplacer. |
 | **Recommandation** | `NUM_PROXIES = 1` dans `REST_FRAMEWORK`, ou `proxy_set_header X-Forwarded-For $remote_addr;` dans nginx. La PR P1 de verrouillage par compte (commit `6e15015`, non fusionnée) atténue ce point. Le correctif de revue `fix/p2-securite-revue` (PR ouverte) **ne traite pas** ce point : il ne modifie ni nginx, ni les settings, ni `apps/auth`. |
 | **Propriétaire proposé** | P4 (nginx, settings), P1 (`apps/auth`) |
-| **Statut** | Corrigé dans le code (PR 48, fusionnée) : `NUM_PROXIES = 1` dans `REST_FRAMEWORK` et verrouillage par compte. Test 20b à rejouer pour le confirmer. |
+| **Statut** | Corrigé dans le code (PR 48, fusionnée) : `NUM_PROXIES = 1` dans `REST_FRAMEWORK` et verrouillage par compte. Confirmé par le test 20b, rejoué le 2026-12-20. |
 
 ### Vuln-02 : Rate limit de connexion réparti par worker gunicorn
 
@@ -207,7 +219,7 @@ distinguer 404 des autres erreurs dans `hyperswitch_client` et répondre `ignore
 | **Menace STRIDE** | T01 |
 | **Recommandation** | Cache partagé (Redis) pour le rate limiting. |
 | **Propriétaire proposé** | P4 (`config/settings`, infra) |
-| **Statut** | Corrigé dans le code (PR 48, fusionnée) : cache partagé en base (`DatabaseCache`). Test 20 à rejouer pour le confirmer. |
+| **Statut** | Corrigé dans le code (PR 48, fusionnée) : cache partagé en base (`DatabaseCache`). Confirmé par le test 20, rejoué le 2026-12-20. |
 
 ### Vuln-03 : Dépôt de rapport impossible dans la stack `docker compose` (volume non inscriptible)
 
@@ -274,7 +286,7 @@ distinguer 404 des autres erreurs dans `hyperswitch_client` et répondre `ignore
 | **Menace STRIDE** | Usurpation (Spoofing) — T01, T02 |
 | **Recommandation** | Quand un appareil TOTP confirmé existe, renvoyer un jeton intermédiaire `mfa_required` (courte durée, inutilisable sur l'API) et ne délivrer `access` / `refresh` qu'après `POST /api/auth/mfa/verifier/`. La PR P1 `feat/p1-mfa-verrouillage-supervision` (commit `6e15015`, non fusionnée) traite ce point. |
 | **Propriétaire proposé** | P1 (`apps/auth`) |
-| **Statut** | Corrigé dans le code (PR 48, fusionnée) : les jetons ne sont délivrés qu'après le code TOTP. Test 23 à rejouer pour le confirmer. |
+| **Statut** | Corrigé dans le code (PR 48, fusionnée) : les jetons ne sont délivrés qu'après le code TOTP. Confirmé par le test 23, rejoué le 2026-12-20. |
 
 ### Vuln-08 : Webhooks de remboursement crus sur la seule signature
 
@@ -296,14 +308,14 @@ distinguer 404 des autres erreurs dans `hyperswitch_client` et répondre `ignore
 
 | Vuln | Action | Responsable | Délai | Issue GitHub |
 |------|--------|-------------|-------|--------------|
-| Vuln-01 | `NUM_PROXIES = 1` et verrouillage par compte | P4, P1 | Corrigé dans le code (PR 48, fusionnée) ; test 20b à rejouer | PR 48 |
-| Vuln-02 | Cache partagé pour le rate limiting (`DatabaseCache`) | P4 | Corrigé dans le code (PR 48, fusionnée) ; test 20 à rejouer | PR 48 |
+| Vuln-01 | `NUM_PROXIES = 1` et verrouillage par compte | P4, P1 | Corrigé (PR 48) ; test 20b rejoué le 2026-12-20 | PR 48 |
+| Vuln-02 | Cache partagé pour le rate limiting (`DatabaseCache`) | P4 | Corrigé (PR 48) ; test 20 rejoué le 2026-12-20 | PR 48 |
 | Vuln-03 | Créer `/app/stockage_rapports` dans le Dockerfile avant le `chown` | P4, P3 | Corrigé sur le staging (2026-12-20) | P4 |
 | Vuln-04 | Corrigé sur `main` (message générique, détail dans le journal) | P2 | Fait | — |
 | Vuln-05 | `NotFound()` générique dans `apps/payments` | P2 | Fait (PR 94) | — |
 | Vuln-06 | Sans objet (Hyperswitch) ; 10, 16, 17, §5 rejoués le 2026-12-19 | — | Fait | — |
 | Vuln-08 | Relire le remboursement par l'API avant de changer son statut | P2 | Fait (PR 94) | — |
-| Vuln-07 | Jeton intermédiaire `mfa_required`, JWT délivrés seulement après `/api/auth/mfa/verifier/` : fusionné (PR 48) ; test 23 à rejouer | P1 | Corrigé dans le code | PR 48 |
+| Vuln-07 | Jeton intermédiaire `mfa_required`, JWT délivrés seulement après `/api/auth/mfa/verifier/` : fusionné (PR 48) ; test 23 rejoué le 2026-12-20 | P1 | Corrigé | PR 48 |
 
 ---
 
@@ -322,7 +334,7 @@ points d'information côté paiement (Vuln-05, Vuln-08), à traiter par P2.
 **Prochaine étape :** ☒ 4.3 Scénario incident (fait, PR `feature/4.3-execution`) ☐ 4.4 Démonstration d'efficacité
 
 Mise à jour du 2026-12-19 au soir : les trois failles d'authentification (Vuln-01, 02 et 07) sont corrigées dans
-le code par la PR 48, fusionnée sur `main`. Les tests 20, 20b et 23 restent à rejouer pour en apporter la preuve.
+le code par la PR 48, fusionnée sur `main`. Les tests 20, 20b et 23, rejoués le 2026-12-20, le confirment.
 Vuln-03 est toujours ouverte. Vuln-05 et Vuln-08 sont corrigées (PR 94). En refaisant un paiement complet dans le
 navigateur, j'ai trouvé un nouveau point, R-1 : un paiement fait avec le formulaire du SDK ne peut pas être
 remboursé, car le type de carte n'est pas enregistré (`Missing required param: payment_method_type`). La

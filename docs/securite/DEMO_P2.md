@@ -93,7 +93,7 @@ conseille et l'humain décide. »
 « Le paiement de SecOnDemand ne voit jamais une carte bancaire. Il ne fait confiance ni au navigateur ni au
 webhook, et il a été attaqué avec Burp et ZAP avant d'être livré. Toutes les failles trouvées ont été
 corrigées, y compris celles que j'ai découvertes en préparant cette démo, comme le remboursement d'un paiement
-fait dans le navigateur. Une seule preuve manque encore : rejouer trois tests Burp sur la connexion. »
+fait dans le navigateur. »
 
 ## Les questions qu'on peut me poser
 
@@ -116,8 +116,8 @@ code.
 
 **« Qu'est-ce que Burp a trouvé de plus grave ? »**
 Le MFA n'était pas imposé à la connexion, et on pouvait contourner la limite de tentatives en changeant un en-tête.
-Les deux sont corrigés dans le code par la PR de Hind. Je dois encore rejouer les tests pour le confirmer sur une
-application qui tourne.
+Les deux sont corrigés par la PR de Hind, et j'ai rejoué les tests le 20 décembre pour le prouver : le blocage
+tombe à la sixième tentative et ne se contourne plus avec un en-tête, et sans le code MFA on n'obtient aucun jeton.
 
 **« Quelle est la principale faiblesse aujourd'hui ? »**
 Le staging tourne en HTTP et en mode développement. Je l'ai trouvé en revérifiant une alerte, et je l'ai signalé.

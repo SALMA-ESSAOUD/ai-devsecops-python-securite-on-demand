@@ -104,8 +104,8 @@ plus graves. Aujourd'hui :
 *Preuves :* `test_auth.py`, `test_auth_mfa_verrouillage.py`, `test_mfa.py`, `test_reinitialisation.py` et
 `test_admin_desactive_ne_peut_plus_rembourser`.
 
-**Statut : couvert dans le code.** Les tests Burp 20, 20b et 23 doivent encore être rejoués pour confirmer les
-corrections de la PR 48 sur une application qui tourne.
+**Statut : couvert.** Les tests Burp 20, 20b et 23, rejoués le 20 décembre, confirment les corrections de la
+PR 48 : `429` à la sixième tentative, pas de contournement par `X-Forwarded-For`, pas de jetons sans le code MFA.
 
 ### A08. Intégrité des logiciels et des données
 
@@ -200,7 +200,7 @@ Groq est filtrée avant d'être affichée. *Couvert.*
 | A04 Cryptographie | Partiel | HTTPS sur le staging |
 | A05 Injection | Couvert | — |
 | A06 Conception | Couvert | — |
-| A07 Authentification | Couvert | Rejouer les tests Burp 20, 20b et 23 |
+| A07 Authentification | Couvert | — |
 | A08 Intégrité | Couvert | — |
 | A09 Journalisation | Couvert | — |
 | A10 Situations exceptionnelles | Couvert | — |
