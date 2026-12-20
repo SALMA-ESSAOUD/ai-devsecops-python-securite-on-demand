@@ -1,0 +1,47 @@
+name: CSP navigateur (T18)
+
+# Propriétaire : P2. Menace T18 du modèle de menaces : script injecté dans
+# la page de paiement. Le test ouvre une page dans Chromium avec la CSP lue
+# dans infra/nginx/nginx.conf.template et vérifie qu'un script injecté ne
+# peut ni s'exécuter ni envoyer de données, alors que le SDK Hyperswitch
+# reste autorisé. Il bloque la PR si la CSP est affaiblie.
+on:
+  pull_request:
+    paths:
+      - "infra/nginx/**"
+      - "tests-navigateur/**"
+      - ".github/workflows/csp-navigateur.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra/nginx/**"
+      - "tests-navigateur/**"
+
+permissions:
+  contents: read
+
+jobs:
+  csp:
+    name: CSP de la page de paiement (Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: tests-navigateur/requirements.txt
+
+      - name: Installer pytest et Playwright
+        run: |
+          pip install -r tests-navigateur/requirements.txt
+          python -m playwright install --with-deps chromium
+
+      - name: Test T18
+        run: pytest tests-navigateur -v -p no:cacheprovider
