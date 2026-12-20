@@ -101,7 +101,7 @@ tourne donc avec `DEBUG = True`. La cause probable est que le `.env` de la VM a 
 
 | # | Constat | Gravité | Responsable | Statut |
 | --- | --- | --- | --- | --- |
-| Z-10 | Page de débogage Django publique : liste de toutes les routes, une partie de la configuration (`DATABASES` sans mot de passe, `ALLOWED_HOSTS`). Les clés (`SECRET_KEY`, `HYPERSWITCH_*`, `GROQ_*`) sont masquées par Django. `/api/schema/swagger-ui/` répond 200. | Moyenne (T08, OWASP A02) | P4 (`.env` de la VM : `config.settings.prod`) | Ouvert, signalé le 2026-12-19 |
+| Z-10 | Page de débogage Django publique : liste de toutes les routes, une partie de la configuration (`DATABASES` sans mot de passe, `ALLOWED_HOSTS`). Les clés (`SECRET_KEY`, `HYPERSWITCH_*`, `GROQ_*`) sont masquées par Django. `/api/schema/swagger-ui/` répond 200. | Moyenne (T08, OWASP A02) | P4 (`.env` de la VM : `config.settings.prod`) | Corrigé le 2026-12-20 (réglages de production, revérifié de l'extérieur) |
 
 Ni le scan de base ni le scan authentifié ne l'ont relevé : ils n'ont pas envoyé de `POST` sans barre finale sur le
 staging. C'est en relisant à la main une alerte déjà connue que je l'ai vu.
