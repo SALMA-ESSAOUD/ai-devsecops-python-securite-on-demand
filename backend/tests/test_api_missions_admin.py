@@ -15,6 +15,7 @@ from apps.accounts.models import Role, User
 from apps.audit.models import ActionType, AuditLog, Result
 from apps.catalogue.models import Offre
 from apps.missions.models import Commande, EtatCommande
+from tests.outils_mfa import avec_mfa
 
 pytestmark = pytest.mark.django_db
 
@@ -44,9 +45,9 @@ def client_a():
 
 @pytest.fixture
 def admin():
-    return User.objects.create_user(
+    return avec_mfa(User.objects.create_user(
         email="admin@exemple.com", password="AdminPass1", role=Role.ADMIN
-    )
+    ))
 
 
 def _commande(client, valeur="cible.com"):

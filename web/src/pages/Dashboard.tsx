@@ -46,7 +46,13 @@ export default function Dashboard() {
     apiFetch("/audit/dashboard/")
       .then(async (res) => {
         if (res.status === 401) { clearTokens(); navigate("/connexion"); return; }
-        if (res.status === 403) { setErreur("Accès réservé aux administrateurs."); return; }
+        if (res.status === 403) {
+          // Message du serveur (ex. MFA obligatoire pour un administrateur),
+          // affiché comme texte par React, jamais interprété en HTML.
+          const corps = await res.json().catch(() => ({}));
+          setErreur(typeof corps.detail === "string" ? corps.detail : "Accès réservé aux administrateurs.");
+          return;
+        }
         if (!res.ok) throw new Error("Erreur serveur");
         setData((await res.json()) as DashboardData);
       })

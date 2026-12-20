@@ -79,6 +79,72 @@ def test_admin_sans_mfa_doit_le_configurer(api, admin):
     assert rep.data["mfa_configuration_requise"] is True
 
 
+# ── MFA admin exigée par l'API (T25) ─────────────────────────────────────────
+
+UUID_QUELCONQUE = "00000000-0000-4000-8000-000000000000"
+FONCTIONS_ADMIN = [
+    ("get", "/api/audit/"),
+    ("get", "/api/audit/dashboard/"),
+    ("get", "/api/catalogue/admin/offres/"),
+    ("get", "/api/commandes/admin/"),
+    ("get", f"/api/rapports/admin/commandes/{UUID_QUELCONQUE}/"),
+    ("post", f"/api/payments/admin/commandes/{UUID_QUELCONQUE}/remboursement/"),
+]
+
+
+def _jeton_apres_mot_de_passe(api, user):
+    rep = _connexion(api, user.email)
+    assert rep.status_code == 200 and "access" in rep.data
+    api.credentials(HTTP_AUTHORIZATION=f"Bearer {rep.data['access']}")
+
+
+@pytest.mark.parametrize(("methode", "url"), FONCTIONS_ADMIN)
+def test_admin_sans_mfa_refuse_sur_toute_fonction_admin(api, admin, methode, url):
+    """Avant : le renvoi vers /mfa n'était fait que par l'interface ; un mot
+    de passe volé suffisait pour appeler l'API d'administration."""
+    _jeton_apres_mot_de_passe(api, admin)
+    rep = getattr(api, methode)(url, {}, format="json")
+    assert rep.status_code == 403
+    assert "deux facteurs" in rep.data["detail"]
+
+
+@pytest.mark.parametrize(("methode", "url"), FONCTIONS_ADMIN)
+def test_admin_avec_mfa_passe_le_controle(api, admin, methode, url):
+    _activer_mfa(admin)
+    api.force_authenticate(admin)
+    rep = getattr(api, methode)(url, {}, format="json")
+    assert rep.status_code != 403
+
+
+def test_admin_sans_mfa_garde_l_acces_a_la_configuration_mfa(api, admin):
+    """Le jeton obtenu par mot de passe sert à configurer la MFA, puis les
+    fonctions admin s'ouvrent sans nouvelle connexion."""
+    _jeton_apres_mot_de_passe(api, admin)
+    assert api.get("/api/auth/moi/").status_code == 200
+    assert api.post("/api/auth/mfa/activer/").status_code == 200
+    device = TOTPDevice.objects.get(user=admin)
+    rep = api.post("/api/auth/mfa/confirmer/", {"code": _code(device)}, format="json")
+    assert rep.status_code == 200
+    assert api.get("/api/audit/").status_code == 200
+
+
+def test_client_refuse_sans_message_mfa(api, client_user):
+    """Un client reste refusé avec le message standard : on ne lui suggère
+    pas qu'activer la MFA ouvrirait l'administration."""
+    _jeton_apres_mot_de_passe(api, client_user)
+    rep = api.get("/api/audit/")
+    assert rep.status_code == 403
+    assert "deux facteurs" not in rep.data["detail"]
+
+
+def test_admin_desactive_refuse_meme_avec_mfa(api, admin):
+    _activer_mfa(admin)
+    admin.is_active = False
+    admin.save()
+    api.force_authenticate(admin)
+    assert api.get("/api/audit/").status_code == 403
+
+
 # ── Connexion avec MFA ────────────────────────────────────────────────────────
 
 

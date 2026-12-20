@@ -23,6 +23,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts.models import Role, User
 from apps.audit.models import ActionType, AuditLog, Result
+from tests.outils_mfa import avec_mfa
 
 # ── Fixtures ──────────────────────────────────────────────────────────────────
 
@@ -48,9 +49,9 @@ def client_b(db):
 
 @pytest.fixture
 def admin(db):
-    return User.objects.create_user(
+    return avec_mfa(User.objects.create_user(
         email="admin@exemple.com", password="AdminPass1", role=Role.ADMIN
-    )
+    ))
 
 
 @pytest.fixture
