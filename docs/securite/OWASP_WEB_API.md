@@ -40,9 +40,10 @@ développement. nginx ajoute les en-têtes de sécurité : CSP, `X-Frame-Options
 `Permissions-Policy`, COOP et CORP. Seul nginx est exposé, la base de données ne l'est pas. ZAP, Checkov et Trivy
 vérifient la configuration à chaque passage.
 
-**Statut : partiel.** En revérifiant le staging le 19 décembre, j'ai constaté qu'il tourne avec les réglages de
-développement (`DEBUG = True`). La page d'erreur de Django et la documentation Swagger y sont publiques. Les clés
-restent masquées, mais la liste des routes est visible. C'est signalé à Salma Essaoud, qui gère la VM.
+**Statut : couvert.** En revérifiant le staging le 19 décembre, j'ai constaté qu'il tournait avec les réglages
+de développement (`DEBUG = True`) : la page d'erreur de Django et la documentation Swagger y étaient publiques.
+Salma Essaoud l'a passé en réglages de production dans la nuit, et je l'ai revérifié le 20 décembre : 404 neutres,
+Swagger masqué.
 
 ### A03. Chaîne d'approvisionnement logicielle
 
@@ -134,8 +135,8 @@ Nouvelle catégorie en 2025 : que se passe-t-il quand quelque chose tourne mal ?
 - une configuration de chiffrement invalide empêche le démarrage plutôt que de stocker des rapports en clair ;
 - si Groq tombe, le chatbot et le tri IA affichent un message et continuent.
 
-**Statut : partiel.** Un POST sans « / » final provoque encore une erreur 500 (Z-4), et sur le staging cette
-erreur affiche la page de débogage (voir A02).
+**Statut : couvert.** Un POST sans « / » final provoquait une erreur 500 (Z-4). Depuis le 20 décembre, il est
+redirigé proprement (301).
 
 Autre cas trouvé en refaisant un paiement dans le navigateur le 19 décembre (R-1) : Hyperswitch refuse de
 rembourser un paiement fait avec le formulaire du SDK, car le type de carte n'a pas été enregistré. L'erreur est
@@ -178,11 +179,10 @@ l'anti-fraude, le verrou du remboursement et les liens de rapport à usage uniqu
 que nous utilisons pour un appel, le `payment_id`, est vérifié contre une liste blanche de caractères. *Couvert.*
 
 **API8, mauvaise configuration.** Voir A02. Schemathesis vérifie en plus, à chaque pull request, que l'API respecte
-son contrat. *Partiel, à cause du staging en mode développement.*
+son contrat. *Couvert* (staging en réglages de production depuis le 20 décembre).
 
 **API9, inventaire des API.** Le schéma OpenAPI est généré automatiquement à partir du code, donc toujours à jour.
-La documentation est cachée en production, et Schemathesis teste chaque route déclarée. *Couvert dans le code,
-mais la documentation est publique sur le staging pour la même raison.*
+La documentation est cachée en production, et Schemathesis teste chaque route déclarée. *Couvert.*
 
 **API10, consommation non sûre d'API tierces.** Nous ne faisons pas confiance aux réponses de nos fournisseurs. Une
 réponse de Hyperswitch est revalidée : montant, devise et identifiant de commande au bon format. Une réponse de
@@ -195,7 +195,7 @@ Groq est filtrée avant d'être affichée. *Couvert.*
 | Risque | Statut | Ce qui reste à faire |
 | --- | --- | --- |
 | A01 Contrôle d'accès | Couvert | — |
-| A02 Configuration | Partiel | Passer le staging en réglages de production |
+| A02 Configuration | Couvert | — |
 | A03 Chaîne d'approvisionnement | Couvert | — |
 | A04 Cryptographie | Partiel | HTTPS sur le staging |
 | A05 Injection | Couvert | — |
@@ -203,5 +203,5 @@ Groq est filtrée avant d'être affichée. *Couvert.*
 | A07 Authentification | Couvert | Rejouer les tests Burp 20, 20b et 23 |
 | A08 Intégrité | Couvert | — |
 | A09 Journalisation | Couvert | — |
-| A10 Situations exceptionnelles | Partiel | Corriger le 500 sur un POST sans « / » (Z-4) ; lancer le script SQL de R-1 sur le staging |
-| API1 à API10 | 8 couverts, 2 partiels | Mêmes points que A02 |
+| A10 Situations exceptionnelles | Couvert | — |
+| API1 à API10 | 10 couverts | — |

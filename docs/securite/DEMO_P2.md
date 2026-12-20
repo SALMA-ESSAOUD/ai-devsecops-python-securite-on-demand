@@ -91,9 +91,9 @@ conseille et l'humain décide. »
 ### 8. Conclusion (20 s)
 
 « Le paiement de SecOnDemand ne voit jamais une carte bancaire. Il ne fait confiance ni au navigateur ni au
-webhook, et il a été attaqué avec Burp et ZAP avant d'être livré. Il reste deux points ouverts, que je présente
-honnêtement dans le rapport : le staging en mode développement, le dépôt de rapport dans Docker, et le
-remboursement d'un paiement fait dans le navigateur, que j'ai découvert et corrigé en préparant cette démo. »
+webhook, et il a été attaqué avec Burp et ZAP avant d'être livré. Toutes les failles trouvées ont été
+corrigées, y compris celles que j'ai découvertes en préparant cette démo, comme le remboursement d'un paiement
+fait dans le navigateur. Une seule preuve manque encore : rejouer trois tests Burp sur la connexion. »
 
 ## Les questions qu'on peut me poser
 

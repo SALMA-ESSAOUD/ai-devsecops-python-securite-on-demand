@@ -269,7 +269,7 @@ chaque statut dans le code actuel de `main` et, quand c'était possible, directe
 | Vuln-07 : MFA facultatif | Élevée | Se connecter avec le seul mot de passe, même si la victime avait activé le MFA | Hind (P1) | **Corrigée** : les jetons ne sont délivrés qu'après le code (PR 48) |
 | Vuln-01 : blocage contournable par `X-Forwarded-For` | Élevée | Continuer à deviner des mots de passe en changeant un en-tête | Hind, Salma E. | **Corrigée** : `NUM_PROXIES = 1` et verrouillage par compte après 5 échecs (PR 48) |
 | Vuln-02 : compteur réparti par processus | Moyenne | Obtenir plus d'essais que la limite | Hind, Salma E. | **Corrigée** : cache partagé en base (PR 48) |
-| Vuln-03 : dépôt de rapport impossible dans Docker | Moyenne | Pas une attaque, mais une fonction métier cassée | Salma E., Salma B. | **Ouverte** : le Dockerfile ne crée toujours pas le dossier de stockage |
+| Vuln-03 : dépôt de rapport impossible dans Docker | Moyenne | Pas une attaque, mais une fonction métier cassée | Salma E., Salma B. | **Corrigée** le 20 décembre : dossier inscriptible sur le staging (confirmé par Salma E.) |
 | Vuln-04 : message d'erreur de Stripe renvoyé au client | Faible | Lire des détails internes | Moi | **Corrigée** : message neutre, détail dans les journaux |
 | Vuln-05 : 404 qui nomment les modèles | Info | Rien d'exploitable, mais un message incohérent | Moi | **Corrigée** (PR 94) |
 | Vuln-06 : clés Stripe absentes de Docker | Info | Le webhook ne pouvait pas être testé | — | **Sans objet** : Stripe a été retiré |
@@ -277,9 +277,9 @@ chaque statut dans le code actuel de `main` et, quand c'était possible, directe
 | O-1 : faux avis sur un paiement inconnu | Info | Provoquer des erreurs 503 en boucle | Moi | **Corrigée** : l'avis est ignoré (PR 94) |
 | Z-2, Z-3, Z-5, Z-6, Z-7 : en-têtes nginx | Moyenne à faible | Faciliter d'autres attaques (version du serveur, absence de CSP sur l'API...) | Salma E. | **Corrigées**, vérifiées sur le staging |
 | Z-1 et Z-9 | — | — | Moi | **Faux positifs**, vérifiés à la main |
-| Z-4 : erreur 500 sur un POST sans « / » final | Faible | Provoquer des erreurs serveur | Salma E. | **Ouverte**, revérifiée sur le staging le 19 décembre |
-| Staging lancé avec `DEBUG = True` | Moyenne | Voir la page d'erreur de Django, la liste des routes et la documentation de l'API | Salma E. | **Ouverte**, trouvée le 19 décembre et signalée |
-| R-1 : remboursement impossible après un paiement fait dans le navigateur | Moyenne | Pas une attaque : les vrais clients ne peuvent pas être remboursés | Moi | **Corrigée** (PR 104) : BIN des cartes de test déclarés ; à appliquer aussi sur le staging |
+| Z-4 : erreur 500 sur un POST sans « / » final | Faible | Provoquer des erreurs serveur | Salma E. | **Corrigée** le 20 décembre : redirection 301 vers l'adresse avec « / », revérifiée de l'extérieur le 20 décembre |
+| Staging lancé avec `DEBUG = True` | Moyenne | Voir la page d'erreur de Django, la liste des routes et la documentation de l'API | Salma E. | **Corrigée** le 20 décembre : réglages de production, 404 neutres, Swagger masqué ; revérifiée de l'extérieur le 20 décembre |
+| R-1 : remboursement impossible après un paiement fait dans le navigateur | Moyenne | Pas une attaque : les vrais clients ne peuvent pas être remboursés | Moi | **Corrigée** (PR 104) : BIN des cartes de test déclarés, script lancé sur le staging le 20 décembre |
 | C-1 : le chatbot affiche « Erreur lors de la communication » quand il bloque un message | Faible | Pas une attaque : le blocage fonctionne, mais le message n'est pas clair | Moi | **Corrigée** (PR 104) |
 | R-2 : webhook soumis à la limite globale de 100 requêtes par jour | Moyenne | Pas une attaque : au-delà d'une centaine de paiements par jour, les paiements ne sont plus confirmés | Moi | **Corrigée** (PR 105) : limite propre au webhook |
 
@@ -289,6 +289,15 @@ réglages de développement, sans doute parce que le fichier `.env` de la machin
 Les clés secrètes restent masquées par Django, mais la liste des routes et une partie de la configuration sont
 visibles. Ni ZAP ni mes campagnes ne l'avaient vu, car ils ne testaient pas cette adresse précise. J'en retiens
 qu'un scan automatique ne remplace pas une relecture humaine de l'environnement.
+
+Salma Essaoud a corrigé les trois points du staging dans la nuit du 19 au 20 décembre. Je les ai revérifiés de
+l'extérieur : une adresse inconnue renvoie un 404 sans détail, le POST sans « / » est redirigé (301) au lieu de
+planter, la documentation Swagger n'est plus publique, et un faux webhook est toujours refusé (400). Elle a aussi
+lancé le script des cartes de test (R-1) et rendu le dossier des rapports inscriptible (Vuln-03).
+
+Un dernier point reste à régler sur le staging : la page de paiement y charge le formulaire de carte depuis
+`localhost`. Le paiement n'y marche donc qu'à travers un tunnel SSH, pas pour un visiteur qui ouvre l'adresse
+publique. Ce n'est pas une faille, mais une configuration à adapter avant de montrer le staging à quelqu'un.
 
 Les failles de connexion (Vuln-01, 02 et 07) sont corrigées dans le code, mais je n'ai pas encore rejoué les tests
 20, 20b et 23 pour le prouver. C'est la première chose à faire avant une mise en production.
@@ -377,8 +386,8 @@ vulnérabilité connue, ou si une dépendance npm a une vulnérabilité de nivea
 
 ## 8. Limites et ce que je ferais ensuite
 
-- **Corriger les points ouverts** : `DEBUG` sur le staging, Vuln-03 et Z-4 sont signalés à Salma Essaoud ; R-1
-  et C-1 sont corrigés (PR 104), mais le script SQL de R-1 doit aussi être lancé sur le staging.
+- **Adapter le staging** pour que le formulaire de carte soit chargé depuis son adresse publique, et non depuis
+  `localhost`.
 - **Rejouer les tests de connexion** 20, 20b et 23 pour prouver les corrections de la PR 48.
 - **Passer le staging en HTTPS** : il est servi en HTTP sur une adresse IP, sans certificat. Pour une démonstration
   c'est acceptable, mais pas en production.

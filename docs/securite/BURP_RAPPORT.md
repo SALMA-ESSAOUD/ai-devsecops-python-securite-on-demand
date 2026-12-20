@@ -221,7 +221,7 @@ distinguer 404 des autres erreurs dans `hyperswitch_client` et répondre `ignore
 | **Menace STRIDE** | — (Denial of Service par mauvaise configuration) |
 | **Recommandation** | Créer `/app/stockage_rapports` dans le Dockerfile avant `chown -R appuser /app` (le volume hérite alors des droits), ou corriger les droits du volume existant. |
 | **Propriétaire proposé** | P4 (Docker / infra), P3 (`apps/rapports`) |
-| **Statut** | Ouvert : vérifié le 2026-12-19, le Dockerfile ne crée toujours pas `/app/stockage_rapports`. |
+| **Statut** | Corrigé sur le staging le 2026-12-20 : dossier inscriptible (confirmé par P4). |
 
 ### Vuln-04 : Message d'erreur Stripe renvoyé tel quel au client
 
@@ -298,7 +298,7 @@ distinguer 404 des autres erreurs dans `hyperswitch_client` et répondre `ignore
 |------|--------|-------------|-------|--------------|
 | Vuln-01 | `NUM_PROXIES = 1` et verrouillage par compte | P4, P1 | Corrigé dans le code (PR 48, fusionnée) ; test 20b à rejouer | PR 48 |
 | Vuln-02 | Cache partagé pour le rate limiting (`DatabaseCache`) | P4 | Corrigé dans le code (PR 48, fusionnée) ; test 20 à rejouer | PR 48 |
-| Vuln-03 | Créer `/app/stockage_rapports` dans le Dockerfile avant le `chown` | P4, P3 | **Ouvert** (revérifié le 2026-12-19) | Signalé à P4 |
+| Vuln-03 | Créer `/app/stockage_rapports` dans le Dockerfile avant le `chown` | P4, P3 | Corrigé sur le staging (2026-12-20) | P4 |
 | Vuln-04 | Corrigé sur `main` (message générique, détail dans le journal) | P2 | Fait | — |
 | Vuln-05 | `NotFound()` générique dans `apps/payments` | P2 | Fait (PR 94) | — |
 | Vuln-06 | Sans objet (Hyperswitch) ; 10, 16, 17, §5 rejoués le 2026-12-19 | — | Fait | — |

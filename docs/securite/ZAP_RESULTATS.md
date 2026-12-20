@@ -46,7 +46,7 @@ Content, Sec-Fetch-* manquants (en-têtes envoyés par le navigateur, pas par le
 | Z-1 | Aucune (faux positif) ; à marquer `IGNORE` pour `/api/commandes/` si l'alerte revient en CI | P2 | Analysé |
 | Z-2 | `'unsafe-inline'` retiré de `style-src` (limité à `style-src-attr`) | P4 | Corrigé (`91077c8`) |
 | Z-3, Z-5, Z-6, Z-7 | En-têtes nginx (CSP minimale sur `/api/`, `server_tokens off`, `Permissions-Policy`, `COOP`) | P4 | Corrigé (`91077c8`, vérifié sur le staging) ; COEP accepté |
-| Z-4 | 404 au lieu de 500 pour un POST sans barre finale | P4 | Ouvert |
+| Z-4 | 404 au lieu de 500 pour un POST sans barre finale | P4 | Corrigé (2026-12-20 : redirection 301) |
 
 ## Scan sur le staging (job `dast.yml`)
 
