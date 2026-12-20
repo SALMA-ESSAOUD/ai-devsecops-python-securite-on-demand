@@ -40,7 +40,7 @@ La première version comptait 17 menaces. Le document a ensuite évolué avec le
 - **v0.4**, en fin de projet : j'ai relu chaque ligne pour que son statut corresponde aux tests réellement
   présents dans le dépôt, et non à ce qui était prévu au départ.
 
-Chaque menace est reliée à une protection et à un test dans `TRACEABILITY.md`. Aujourd'hui, **24 menaces sur 27
+Chaque menace est reliée à une protection et à un test dans `TRACEABILITY.md`. Aujourd'hui, **25 menaces sur 27
 ont un test automatisé** qui tourne à chaque pull request.
 
 En fin de projet, il en manquait encore quatre faciles (T02, T13, T14, T27), et le modèle de menaces et le fichier
@@ -55,10 +55,15 @@ Hyperswitch aurait reçu des erreurs 429 et les commandes seraient restées « e
 avaient payé. Le webhook a maintenant sa propre limite, 300 par minute : un trafic normal passe largement, un
 flood est coupé.
 
-Les trois dernières menaces sont vérifiées à la main, et la raison est écrite :
+T18, un script injecté dans la page de paiement, était la plus délicate : la CSP n'agit que dans un vrai
+navigateur, que nos tests ne lançaient pas. J'ai écrit un test qui ouvre Chromium dans la CI (PR 110, modèle
+v0.6). Il sert une fausse page de paiement avec la vraie CSP, lue dans la configuration nginx, et trois origines :
+la nôtre, celle du SDK et celle d'un attaquant. Le SDK se charge, mais le script de l'attaquant ne s'exécute pas,
+et ses tentatives d'envoi (`fetch`, image, formulaire, iframe) échouent toutes : son serveur ne reçoit aucune
+requête. Si quelqu'un affaiblit la CSP, le test échoue, je l'ai vérifié.
 
-- **T18**, un script injecté dans la page de paiement : la protection (CSP et iframe) n'agit que dans un vrai
-  navigateur, que nos tests ne lancent pas ;
+Les deux dernières menaces sont vérifiées à la main, et la raison est écrite :
+
 - **T24**, la panne d'un processeur : le basculement se règle dans le Control Center et demande deux vrais
   processeurs ;
 - **T26**, le vol d'un compte du Control Center : la protection est le SSO avec MFA de Keycloak, hors de notre
@@ -399,8 +404,6 @@ vulnérabilité connue, ou si une dépendance npm a une vulnérabilité de nivea
   `localhost`.
 - **Passer le staging en HTTPS** : il est servi en HTTP sur une adresse IP, sans certificat. Pour une démonstration
   c'est acceptable, mais pas en production.
-- **Automatiser T18** avec un test Playwright dans la CI, qui ouvrirait la page de paiement dans un vrai
-  navigateur et vérifierait qu'un script étranger est bloqué par la CSP.
 - **Automatiser une partie de la campagne Burp** : les tests de paiement sont déjà rejouables par script, mais il
   faut encore les lancer à la main.
 

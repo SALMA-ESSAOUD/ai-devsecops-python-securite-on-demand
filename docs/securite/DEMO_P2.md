@@ -21,7 +21,7 @@ paiement de test passe de bout en bout. J'ouvre à l'avance :
 
 « Avant d'écrire le paiement, je me suis demandé ce qu'un attaquant pourrait tenter. Par exemple, la menace T20 :
 le client change le montant dans son navigateur. À chaque menace correspondent une protection dans le code et un
-test qui la prouve. Sur 27 menaces, 24 ont un test qui tourne à chaque pull request. »
+test qui la prouve. Sur 27 menaces, 25 ont un test qui tourne à chaque pull request. »
 
 ### 2. Un vrai paiement (1 min)
 

@@ -46,11 +46,11 @@ Je reviens sur chaque cas dans la pratique concernée.
 | --- | --- | --- | --- |
 | SAST | 1 | Utilisatrice | `sast.yml` (P3), passé sur toutes mes PR |
 | DAST | 1 | **Porteuse** | `dast.yml`, `ZAP_RESULTATS.md`, `BURP_RAPPORT.md` |
-| Tests de sécurité automatisés | 1 | **Porteuse** (paiement, chatbot, menaces) | 73 tests dans 7 fichiers |
+| Tests de sécurité automatisés | 1 | **Porteuse** (paiement, chatbot, menaces) | 75 tests dans 8 fichiers |
 | Scan de vulnérabilités | 1 | **Porteuse** | `sca.yml` (pip-audit, npm audit) |
 | Surveillance continue | 1 | Contributrice | Métriques Prometheus et journal d'audit du paiement |
 | Intégration continue | 1 | Contributrice | 3 workflows sur 12, 21 vérifications par PR |
-| Modélisation des menaces | 1 | **Porteuse** | `THREAT_MODEL.md` v0.5, `TRACEABILITY.md` |
+| Modélisation des menaces | 1 | **Porteuse** | `THREAT_MODEL.md` v0.6, 25 menaces sur 27 testées |
 | Shift left | 1 | **Porteuse** pour ma partie | Menaces écrites avant le code du paiement |
 | Collaboration | 1 | Contributrice | 36 PR fusionnées, relectures croisées |
 | Déploiement continu | 1 | Contributrice | Hyperswitch sur le staging (PR 91) |
@@ -146,6 +146,7 @@ modification peut la casser sans que personne ne le voie.
 | `test_payments_models.py` | 4 | Unicité des événements traités |
 | `test_menaces_automatisees.py` | 6 | T02, T13, T14 et T27 |
 | `test_chatbot.py` | 23 | Filtre d'entrée, contrôle de sortie, blocage après 5 refus |
+| `tests-navigateur/test_t18_csp_paiement.py` | 2 | T18 dans Chromium : la CSP bloque un script injecté et tout envoi de données |
 
 **Résultat.** Pendant le protocole 6.5 (PR 107), P4 a modifié la création du paiement pour lire le montant envoyé
 par le navigateur. Mon test `test_montant_envoye_par_le_client_ignore` a fait échouer la CI : le paiement valait
@@ -241,14 +242,17 @@ privilèges.
 - **v0.2** : passage de Stripe à Hyperswitch, menaces T18 à T24 ;
 - **v0.3** : comptes des employés, d'après le TP3 (T25 à T27) ;
 - **v0.4** : statuts revus d'après les tests réellement présents ;
-- **v0.5** : 4 tests ajoutés, et les deux fichiers alignés.
+- **v0.5** : 4 tests ajoutés, et les deux fichiers alignés ;
+- **v0.6** : T18 testée dans un navigateur (PR 110).
 
 `TRACEABILITY.md` relie chaque menace à sa protection et au nom exact du test qui la prouve.
 
-**Résultat.** 27 menaces, dont **24 couvertes par un test automatisé**. Les trois autres sont vérifiées à la main,
-avec la raison écrite :
+**Résultat.** 27 menaces, dont **25 couvertes par un test automatisé**. T18 était la plus délicate, car la CSP
+n'agit que dans un vrai navigateur. Un test ouvre maintenant Chromium dans la CI (workflow `csp-navigateur.yml`),
+avec la vraie CSP lue dans la configuration nginx. Il vérifie qu'un script injecté ne peut ni s'exécuter ni
+envoyer de données, alors que le SDK Hyperswitch passe. Les deux autres menaces sont vérifiées à la main, avec la
+raison écrite :
 
-- T18 : la CSP n'agit que dans un vrai navigateur ;
 - T24 : le basculement entre processeurs de paiement se règle dans le Control Center ;
 - T26 : la protection est le SSO de Keycloak, en dehors de notre application.
 
@@ -446,7 +450,7 @@ staging. Aujourd'hui, toutes les failles trouvées sont corrigées.
 
 Les en-têtes nginx, dont la CSP, sont à P4. Pour la page de paiement, la CSP n'autorise que nos fichiers et ceux
 de Hyperswitch : un script étranger ne peut ni être chargé ni envoyer de données ailleurs (T18). Je l'ai vérifié
-dans le navigateur pendant la campagne paiement (test 44). J'ai aussi trouvé que le staging tournait en mode debug, et vérifié qu'il était corrigé.
+dans le navigateur pendant la campagne paiement (test 44), puis automatisé dans la CI (PR 110). J'ai aussi trouvé que le staging tournait en mode debug, et vérifié qu'il était corrigé.
 
 ### Gestion de configuration (contributrice)
 
@@ -495,4 +499,5 @@ cette correspondance est tenue à la main : aucun outil ne vérifie la conformit
 Et dans ce qui est fait, deux limites restent :
 
 - le staging est servi en HTTP, sans certificat ;
-- trois menaces sur 27 sont vérifiées à la main et non par un test automatique (T18, T24, T26).
+- deux menaces sur 27 sont vérifiées à la main et non par un test automatique : T24 (la bascule vers un second
+  processeur est un réglage Hyperswitch) et T26 (SSO Keycloak, en dehors de l'application).
