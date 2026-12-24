@@ -121,7 +121,7 @@ ai-devsecops-python-securite-on-demand/
 │       └── nginx.conf              # Reverse proxy · X-Frame-Options · nosniff · Referrer-Policy
 │
 ├── docs/
-│   └── threat-model/               # Modèle de menaces STRIDE v1.0 (50 menaces · T01–T50)
+│   └── threat-model/               # Modèle de menaces STRIDE v0.7 (32 menaces · T01–T32)
 │
 ├── .github/
 │   ├── workflows/
@@ -235,32 +235,35 @@ push / pull_request
 
 ### Modèle de menaces
 
-Le modèle de menaces (méthode STRIDE, v1.0) est versionné dans [`docs/threat-model/`](docs/threat-model/).
+Le modèle de menaces (méthode STRIDE, v0.7) est versionné dans [`docs/threat-model/`](docs/threat-model/) : **32 menaces (T01 à T32)**, chacune reliée à sa contre-mesure et à son test dans la [matrice de traçabilité](docs/threat-model/TRACEABILITY.md).
 
-| Niveau | Critique | Élevé | Modéré | Faible | Total |
-|---|:---:|:---:|:---:|:---:|:---:|
-| Menaces | 3 | 17 | 28 | 2 | **50** |
+| Catégorie STRIDE | Usurpation | Falsification | Répudiation | Divulgation | Déni de service | Élévation de privilège | Total |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| Menaces | 7 | 8 | 1 | 8 | 4 | 4 | **32** |
 
-Les trois menaces critiques disposent chacune d'un **test automatisé bloquant** en CI :
+**29 menaces sont couvertes** par un test automatisé qui passe en CI ; 3 sont partielles : T24 (panne de Hyperswitch), T26 (compte du Control Center Hyperswitch) et T32 (télémétrie du SDK Hyperswitch).
+
+Exemples de menaces majeures et de leur test :
 
 | ID | Menace | Contre-mesure principale |
 |---|---|---|
-| T01 | Bourrage d'identifiants | Argon2 · 5 tentatives / 15 min · MFA |
-| T07 | Accès aux objets d'un autre client (BOLA) | Querysets filtrés par propriétaire · UUID |
-| T17 | Modification du montant du paiement | Montant calculé côté serveur uniquement |
+| T01 | Bourrage d'identifiants | Argon2 · verrouillage après 5 échecs pendant 15 min · limite par IP · MFA |
+| T11 | Accès aux objets d'un autre client (BOLA) | Querysets filtrés par propriétaire · UUID · même 404 pour l'objet d'autrui |
+| T17, T20 | Modification du montant du paiement | Montant et devise lus dans la commande, côté serveur uniquement |
+| T04, T19 | Faux webhook de paiement | Signature HMAC-SHA512 · anti-rejeu · paiement relu auprès de Hyperswitch |
 
 ### Décisions de sécurité de l'infrastructure
 
 | Décision | Menace couverte |
 |---|---|
-| `DEBUG=False` par défaut dans `base.py` | T15 — fuite d'informations techniques |
-| `SECRET_KEY` depuis l'env, erreur explicite si absente en prod | T05 — falsification JWT |
-| Conteneurs non root (UID 1001 / UID 101) | T34 — évasion de conteneur |
-| PostgreSQL sans port exposé à l'hôte | T32 — accès réseau direct à la DB |
-| Réseau Docker isolé `backend_net` | T32 — isolation DB / nginx |
-| En-têtes HTTP : `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` | T36 — mauvaise configuration |
-| Actions CI épinglées par SHA 40 caractères | T42 — compromission de workflow |
-| `CODEOWNERS` + template de PR | T43 — fusion de code non revu |
+| `DEBUG=False` par défaut dans `base.py` | T08 — fuite d'informations techniques |
+| `SECRET_KEY` depuis l'env, erreur explicite si absente en prod | T03 — falsification JWT |
+| PostgreSQL sans port exposé à l'hôte, réseau Docker isolé `backend_net` | T15 — accès direct à la base |
+| Actions CI épinglées par SHA 40 caractères | T16 — compromission de workflow |
+| CSP de la page de paiement, testée dans Chromium | T18 — script injecté dans la page de paiement |
+| Conteneurs non root (UID 1001 / UID 101) | Durcissement (vérifié par Checkov et Trivy) |
+| En-têtes HTTP : `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, COOP/CORP | Durcissement (contrôlé par ZAP) |
+| `CODEOWNERS` + template de PR | Revue obligatoire de toute modification |
 
 ---
 
@@ -268,7 +271,7 @@ Les trois menaces critiques disposent chacune d'un **test automatisé bloquant**
 
 1. Créer une branche depuis `main`
 2. Ouvrir une **pull request** — le template s'affiche automatiquement
-3. Remplir la **checklist de sécurité** et indiquer la menace concernée (T01–T50)
+3. Remplir la **checklist de sécurité** et indiquer la menace concernée (T01–T32)
 4. Le CI doit passer intégralement (lint + tests + build)
 5. La revue de `@SALMA-ESSAOUD` est requise (CODEOWNERS)
 
