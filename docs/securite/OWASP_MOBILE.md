@@ -10,8 +10,8 @@ décide d'aucun droit, d'aucun prix ni d'aucun paiement ; un utilisateur qui
 modifie l'app n'obtient rien de plus que ce que l'API lui accorde.
 
 État au 2026-12-24 : socle (P4), connexion (P1), paiement / reçus (P2) et
-catalogue / commandes / rapport (P3) faits. Reste, pour P3, l'essai sur un vrai
-téléphone.
+catalogue / commandes / rapport (P3) faits. P3 a été essayé sur iPhone ; reste
+le même essai sur Android.
 
 | Risque | Intitulé | Porteur | Statut |
 |---|---|---|---|
@@ -20,7 +20,7 @@ téléphone.
 | M3 | Authentification et autorisation | P1 | Couvert |
 | M4 | Validation des entrées et sorties | P3, avec P2 pour le paiement | Couvert |
 | M5 | Communication non sécurisée | P4 | Couvert |
-| M6 | Protection de la vie privée | P3 | Couvert (essai sur téléphone à faire) |
+| M6 | Protection de la vie privée | P3 | Couvert (essai sur Android à faire) |
 | M7 | Protection du binaire | P4 | Couvert (MobSF en CI) |
 | M8 | Mauvaise configuration | P4 | Couvert |
 | M9 | Stockage des données | P1 | Couvert |
@@ -172,6 +172,26 @@ client de test :
 
 Hôtes ayant reçu le `client_secret` pendant l'essai : Hyperswitch (API 8080, SDK
 9050, journalisation 3103) et `static.scarf.sh` (T32). Notre serveur : aucun.
+
+## Essai du catalogue, des commandes et du rapport sur iPhone (2026-12-24)
+
+Partie P3, app ouverte dans Expo Go sur un iPhone. L'app locale était exposée le
+temps de l'essai par un tunnel HTTPS temporaire (Cloudflare), coupé ensuite.
+
+| Essai | Résultat | Capture |
+|---|---|---|
+| Commander avec `localhost` comme périmètre (M4) | Refusé avant l'envoi | [voir](essai-mobile-p3/captures/m4-localhost-refuse.jpg) |
+| Commander avec `exemple-fictif.com` | Acceptée ; la commande apparaît dans Paiement avec le prix fixé par le serveur | [voir](essai-mobile-p3/captures/commande-acceptee-paiement.jpg) |
+| Suivre une mission livrée | États et dates conformes à ceux du site | [voir](essai-mobile-p3/captures/mission-livree.jpg) |
+| Ouvrir le rapport PDF (M6) | Empreinte vérifiée, puis PDF ouvert | [voir](essai-mobile-p3/captures/m6-rapport-ouvert.jpg) |
+| Ouvrir Commandes avec un compte administrateur (M3) | Refusé par l'API | [voir](essai-mobile-p3/captures/admin-refuse.jpg) |
+
+Défaut trouvé et corrigé : sur une installation neuve, le volume des rapports
+appartenait à root et le dépôt d'un rapport échouait (erreur 500). Le
+`backend/Dockerfile` crée maintenant ce dossier avec le bon propriétaire.
+
+Non vérifié pendant cet essai : le même parcours sur Android, et l'effacement du
+PDF à la déconnexion, couvert seulement par un test automatique.
 
 ## Essai sur un vrai téléphone Android (2026-12-24)
 
