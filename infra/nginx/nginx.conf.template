@@ -79,6 +79,12 @@ server {
         # Sans effet sur /api/health/ et sur le webhook : ce sont des
         # appels serveur à serveur, la CSP ne concerne que les navigateurs.
         add_header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" always;
+        # Aucune réponse de l'API dans le cache du navigateur ni d'un proxy
+        # (ASVS 5.0 V14.3.2) : jetons, secret de paiement, reçus, profil.
+        # L'en-tête éventuel du backend (rapports : « no-store, private ») est
+        # remplacé pour ne pas envoyer deux Cache-Control.
+        proxy_hide_header  Cache-Control;
+        add_header Cache-Control "no-store" always;
 
         proxy_pass         $amont_backend;
         proxy_set_header   Host              $host;
