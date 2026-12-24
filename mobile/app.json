@@ -8,7 +8,11 @@
     "android": {
       "package": "ma.secondemand.app",
       "allowBackup": false,
-      "permissions": []
+      "permissions": [],
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
     },
     "ios": {
       "bundleIdentifier": "ma.secondemand.app"

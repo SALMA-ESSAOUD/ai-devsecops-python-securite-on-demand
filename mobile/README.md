@@ -1,6 +1,6 @@
 # SecOnDemand Mobile — socle P4
 
-Expo React Native TypeScript. Écrans placeholders : Connexion (P1), Catalogue et Commandes (P3), Paiement et Reçus (P2). Socle, client API et pipeline : P4 Salma Essaoud.
+Expo React Native TypeScript. Écrans : Connexion (P1), Catalogue et Commandes (P3), Paiement et Reçus (P2). Socle, client API et pipeline : P4 Salma Essaoud.
 
 ## Démarrage Fedora
 ```bash
@@ -46,6 +46,19 @@ Limite : la configuration de la MFA (QR code) se fait sur le site web. Un
 administrateur sans MFA peut se connecter, mais l'API lui refuse l'administration.
 
 Vérifications : `npm run lint`, `npm run typecheck`, `npm test`.
+
+## Catalogue, commandes et rapport — partie P3 (Salma Bender)
+
+| Fichier | Rôle |
+|---|---|
+| `app/catalogue.tsx` | Offres et formulaire de commande |
+| `app/commandes.tsx` | Liste, détail, avancement et rapport de mission |
+| `src/missions/api.ts` | Appels à l'API et messages d'erreur |
+| `src/missions/perimetre.ts` | Validation du domaine ou de l'adresse IP |
+| `src/missions/rapport.ts` | PDF gardé en privé, vérifié, effacé à la déconnexion |
+
+OWASP M4 et M6 : mesures et preuves dans `docs/securite/OWASP_MOBILE.md`, tests
+dans `src/__tests__/missions.test.tsx`.
 
 ## Paiement et reçus — partie P2 (Imane Arrach)
 

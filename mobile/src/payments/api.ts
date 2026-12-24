@@ -59,7 +59,7 @@ export function cheminSuivant(next: string | null): string | null {
   return url.pathname + url.search;
 }
 
-async function toutesLesPages<T>(premier: string): Promise<T[]> {
+export async function toutesLesPages<T>(premier: string): Promise<T[]> {
   const tout: T[] = [];
   let chemin: string | null = premier;
   // Garde-fou : jamais plus de 50 pages, même si l'API boucle.

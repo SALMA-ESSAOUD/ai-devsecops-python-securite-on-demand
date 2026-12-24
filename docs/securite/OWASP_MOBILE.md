@@ -9,17 +9,18 @@ Principe commun : l'application n'est qu'un client de l'API déjà testée. Elle
 décide d'aucun droit, d'aucun prix ni d'aucun paiement ; un utilisateur qui
 modifie l'app n'obtient rien de plus que ce que l'API lui accorde.
 
-État au 2026-12-24 : socle (P4), connexion (P1) et paiement / reçus (P2) faits ;
-catalogue et commandes (P3) en cours.
+État au 2026-12-24 : socle (P4), connexion (P1), paiement / reçus (P2) et
+catalogue / commandes / rapport (P3) faits. Reste, pour P3, l'essai sur un vrai
+téléphone.
 
 | Risque | Intitulé | Porteur | Statut |
 |---|---|---|---|
 | M1 | Mauvais usage des identifiants | P1, avec P2 pour le lien de paiement | Couvert |
 | M2 | Chaîne d'approvisionnement | P4 | Couvert |
 | M3 | Authentification et autorisation | P1 | Couvert |
-| M4 | Validation des entrées et sorties | P3, avec P2 pour le paiement | Partiel (catalogue et commandes à venir) |
+| M4 | Validation des entrées et sorties | P3, avec P2 pour le paiement | Couvert |
 | M5 | Communication non sécurisée | P4 | Couvert |
-| M6 | Protection de la vie privée | P3 | À venir |
+| M6 | Protection de la vie privée | P3 | Couvert (essai sur téléphone à faire) |
 | M7 | Protection du binaire | P4 | Couvert (MobSF en CI) |
 | M8 | Mauvaise configuration | P4 | Couvert |
 | M9 | Stockage des données | P1 | Couvert |
@@ -73,7 +74,21 @@ Le montant n'est jamais saisi ni envoyé par l'app : seul le numéro de commande
 part, le serveur fixe le montant (T20). Preuve : « n'envoie que le numéro de
 commande : le serveur fixe le montant ».
 
-Partie P3 (catalogue, commandes) : à venir.
+Partie P3 (catalogue, commandes, rapport), preuves dans
+`mobile/src/__tests__/missions.test.tsx` :
+
+- **Périmètre** : domaine ou adresse IP validés avant l'envoi, avec les mêmes
+  règles que le site (caractères de contrôle, `localhost` et domaines internes
+  refusés). C'est un confort de saisie : l'API revalide tout. Preuves : « refuse
+  domaine … », « une saisie invalide ne part pas vers l'API ».
+- **Commande** : seuls l'offre et le périmètre partent, jamais le prix ni l'état.
+  Preuve : « n'envoie que l'offre et le périmètre, jamais le prix ni l'état ».
+- **Affichage** : les textes de l'API passent par `<Text>`, sans HTML ni WebView.
+  Preuve : « affiche les textes de l'API tels quels, sans les interpréter ».
+- **Rapport** : l'app ne suit que le lien de téléchargement de notre API, puis
+  vérifie le type, l'en-tête PDF et l'empreinte SHA-256. Preuves : « ne suit pas
+  un lien vers un autre serveur ou une autre route », « refuse un fichier qui
+  n'est pas un PDF », « efface un PDF dont l'empreinte est fausse ».
 
 ## M5 : communication non sécurisée (P4)
 
@@ -87,7 +102,22 @@ un lien page suivante vers un autre serveur ».
 
 ## M6 : protection de la vie privée (P3)
 
-À venir avec le catalogue et les commandes (rapport PDF gardé privé).
+Le rapport de mission décrit les failles d'un client : c'est la donnée la plus
+sensible de l'app.
+
+- **Stockage privé** : le PDF est écrit dans le cache privé de l'app
+  (`src/missions/rapport.ts`), jamais dans Téléchargements ni sur la carte SD.
+  Son nom est construit par l'app, celui du serveur n'est qu'affiché. Preuve :
+  « range le PDF dans l'espace privé, sous un nom choisi par l'app ».
+- **Permissions** : l'accès au stockage partagé est retiré du manifeste Android
+  (`blockedPermissions` dans `app.json`), alors qu'une dépendance le demandait.
+- **Effacement** : les rapports sont supprimés à la déconnexion et à l'expiration
+  de la session. Preuve : « efface tous les rapports à la fin de la session ».
+- **Journaux** : la règle ESLint `no-console` bloque en CI tout message de
+  journal, donc toute donnée personnelle qui s'y trouverait.
+
+Limite : pour l'afficher, l'app prête le PDF en lecture au lecteur choisi par
+l'utilisateur. Ce lecteur peut en garder une copie, hors du contrôle de l'app.
 
 ## M7 : protection du binaire (P4)
 

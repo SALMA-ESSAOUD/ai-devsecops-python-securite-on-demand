@@ -38,10 +38,14 @@ function envoyer(path: string, init: RequestInit, token: string | null): Promise
   });
 }
 
-async function lire<T>(res: Response): Promise<T> {
+function verifier(res: Response): void {
   if (res.status === 401) throw new ApiError(401, 'Session expirée, reconnectez-vous');
   if (res.status === 429) throw new ApiError(429, 'Trop de requêtes, réessayez plus tard');
   if (!res.ok) throw new ApiError(res.status, `Erreur API ${res.status}`);
+}
+
+async function lire<T>(res: Response): Promise<T> {
+  verifier(res);
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
@@ -80,10 +84,10 @@ function rafraichirUneFois(): Promise<string | null> {
 }
 
 /** Requête authentifiée : sur un 401, rafraîchit le jeton et rejoue une fois. */
-export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function envoyerAuthentifie(path: string, init: RequestInit): Promise<Response> {
   const token = await getToken();
   const res = await envoyer(path, init, token);
-  if (res.status !== 401) return lire<T>(res);
+  if (res.status !== 401) return res;
 
   // Un autre écran a pu rafraîchir le jeton pendant cette requête.
   const actuel = await getToken();
@@ -93,7 +97,21 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     await clearTokens();
     surSessionExpiree?.();
   }
-  return lire<T>(rejeu);
+  return rejeu;
+}
+
+export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  return lire<T>(await envoyerAuthentifie(path, init));
+}
+
+/** Télécharge un fichier avec les mêmes contrôles, et refuse un autre type. */
+export async function apiFichier(path: string, type: string): Promise<Uint8Array> {
+  const res = await envoyerAuthentifie(path, {});
+  verifier(res);
+  if (!(res.headers.get('Content-Type') ?? '').startsWith(type)) {
+    throw new Error('Type de fichier inattendu');
+  }
+  return new Uint8Array(await res.arrayBuffer());
 }
 
 /** Requête sans jeton (connexion, code MFA) : aucun rafraîchissement. */
