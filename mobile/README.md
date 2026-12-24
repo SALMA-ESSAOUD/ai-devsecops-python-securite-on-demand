@@ -46,3 +46,20 @@ Limite : la configuration de la MFA (QR code) se fait sur le site web. Un
 administrateur sans MFA peut se connecter, mais l'API lui refuse l'administration.
 
 Vérifications : `npm run lint`, `npm run typecheck`, `npm test`.
+
+## Paiement et reçus — partie P2 (Imane Arrach)
+
+| Fichier | Rôle |
+|---|---|
+| `app/paiement.tsx` | Commandes en attente de paiement, bouton « Payer » |
+| `app/recus.tsx` | Liste des reçus et détail |
+| `src/payments/api.ts` | Appels à l'API (commandes, paiement, reçus), attente de la confirmation |
+| `src/payments/navigateur.ts` | Ouverture de la page de paiement dans le navigateur du téléphone |
+| `web/src/payments/PaiementMobile.tsx` | Page web `/paiement-mobile/<commande>` ouverte par l'app |
+
+L'app ne saisit jamais de carte : elle crée le paiement, puis ouvre notre page de
+paiement dans le navigateur sécurisé du système, avec le `client_secret` dans le
+fragment de l'URL. La page renvoie vers `secondemand://paiement` et l'app relit
+l'état de la commande auprès de l'API. Menaces T28 à T32 dans
+`docs/threat-model/THREAT_MODEL.md` ; OWASP M1, M4, M10 dans
+`docs/securite/OWASP_MOBILE.md`.

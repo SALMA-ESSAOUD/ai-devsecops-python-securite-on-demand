@@ -1,4 +1,4 @@
-# Modèle de menaces SecOnDemand — STRIDE v0.4
+# Modèle de menaces SecOnDemand — STRIDE v0.7
 
 ## 1. Périmètre et acteurs
 
@@ -10,10 +10,11 @@ Le périmètre couvre l'ensemble de la plateforme SecOnDemand dans sa version ac
 - **Frontend React** : interface utilisateur web (répertoire `web/`).
 - **Base de données PostgreSQL 17** : stockage persistant des utilisateurs, commandes et événements.
 - **Hyperswitch (installation locale, mode test)** : orchestrateur de paiement open source (TP2). Il reçoit les paiements par son SDK web, les achemine vers des processeurs fictifs (`paypal_test`, `stripe_test`) et notifie le backend par webhooks signés HMAC-SHA512.
-- **Navigateur client / application mobile (future)** : point d'entrée utilisateur.
+- **Navigateur client** : point d'entrée utilisateur.
+- **Application mobile Expo / React Native** (`mobile/`, reprise le 2026-12-22) : client de la même API. Le paiement s'y fait dans le navigateur sécurisé du téléphone, sur une page de notre site.
 - **Pipeline CI/CD GitHub Actions** : lint, tests, build Docker.
 
-Sont exclus du périmètre : l'infrastructure physique, les processeurs de paiement derrière Hyperswitch, le coffre de cartes de Hyperswitch, et l'application mobile (hors périmètre tâche 1.5).
+Sont exclus du périmètre : l'infrastructure physique, les processeurs de paiement derrière Hyperswitch, le coffre de cartes de Hyperswitch. Les menaces propres à la connexion, au stockage des jetons et au binaire de l'app sont traitées par P1 et P4 dans `docs/securite/OWASP_MOBILE.md` ; ce modèle couvre le paiement et les reçus sur mobile (T28 à T32).
 
 ### Acteurs
 
@@ -40,6 +41,8 @@ Les flux de données suivants traversent le périmètre de l'application :
 4. **Backend → API Hyperswitch** : le backend crée les paiements (`POST /payments`), les relit (`GET /payments/{id}`) et rembourse (`POST /refunds`, administrateur seulement). La clé secrète est lue depuis `HYPERSWITCH_API_KEY` et envoyée dans l'en-tête `api-key`, jamais au navigateur ni dans les journaux.
 
 4 bis. **Navigateur → SDK Hyperswitch** : la page de paiement charge `HyperLoader.js` depuis le SDK local (9050). Les champs de carte sont dans une iframe de cette origine : le numéro de carte va directement à Hyperswitch et ne passe jamais par nos serveurs (périmètre PCI DSS réduit, SAQ A). Le navigateur ne reçoit que la clé publique (`pk_…`) et le `client_secret` du paiement. Une Content-Security-Policy limite les scripts, iframes et connexions de la page à notre site, au SDK et à l'API Hyperswitch.
+
+4 ter. **Application mobile → navigateur du téléphone → SDK Hyperswitch** : l'app crée le paiement avec son jeton (`POST /api/payments/create-payment-intent/`), puis ouvre `/paiement-mobile/<commande>` dans le navigateur sécurisé du système (Custom Tab Android, ASWebAuthenticationSession iOS). Le `client_secret` voyage dans le fragment de l'URL (`#cs=…`), qui n'est jamais envoyé au serveur ; la page l'efface de la barre d'adresse dès sa lecture. Les champs de carte sont ceux de l'iframe du SDK, sous la même CSP que le web. Après le paiement, la page renvoie vers l'adresse fixe `secondemand://paiement` ; l'app relit alors l'état de la commande auprès de l'API. Seul le webhook signé marque la commande payée.
 
 5. **CI/CD → GitHub Actions** : les push et pull requests déclenchent lint (ruff), tests (pytest + PostgreSQL), build Docker, et SCA (pip-audit, npm audit, Syft SBOM). Les actions tierces sont épinglées par SHA 40 caractères pour prévenir les attaques sur la chaîne d'approvisionnement.
 
@@ -76,6 +79,11 @@ Les flux de données suivants traversent le périmètre de l'application :
 | T25 | Usurpation d'identité   | Compte administrateur SecOnDemand | Vol du mot de passe d'un administrateur (hameçonnage, réutilisation) : l'attaquant rembourse des commandes, change l'état des missions et lit tous les rapports. | Rôle admin jamais attribué par l'inscription (création en ligne de commande seulement) · journal d'audit des connexions et des remboursements · MFA TOTP disponible ; MFA demandée à la connexion et obligatoire pour le rôle admin (PR 48 de P1, fusionnée) | Couvert  |
 | T26 | Usurpation d'identité   | Control Center Hyperswitch       | Vol d'un compte d'employé du tableau de bord de paiement (ou mot de passe démo par défaut laissé actif) : consultation des transactions, remboursements, routage, création de clés API. | Port 9000 fermé sur le staging (accès par tunnel SSH) · mot de passe démo à changer · SSO OpenID Connect avec MFA chez le fournisseur d'identité, politique « SSO seul » et invitation préalable obligatoire (`allow_signup: false`), démontrés au TP3 | Partiel  |
 | T27 | Élévation de privilège  | Départ d'un employé              | Un employé parti garde l'accès : jeton ou session encore valides, compte oublié dans un des outils. | SecOnDemand : `is_active = False` refuse tout de suite le jeton d'accès (`JWTAuthentication`, `CHECK_USER_IS_ACTIVE`) et le refresh (`USER_AUTHENTICATION_RULE`) · Hyperswitch : désactivation chez le fournisseur d'identité (TP3) ; une session déjà ouverte dans le Control Center dure jusqu'à son expiration | Couvert  |
+| T28 | Divulgation             | Lien de paiement mobile          | Le `client_secret` passé de l'app à la page de paiement fuit par l'URL : journaux nginx, en-tête Referer, historique du navigateur. | Secret dans le fragment (`#cs=`), jamais dans le chemin ni la requête · format vérifié avant de construire l'URL · effacé de l'adresse dès la lecture (`history.replaceState`) · jamais enregistré ni journalisé par l'app | Couvert  |
+| T29 | Falsification           | Retour dans l'app (lien profond) | Une autre app ou une page ouvre `secondemand://paiement?commande=…` pour faire croire à un paiement réussi. | L'app ne lit rien dans le lien de retour : elle relit l'état de la commande auprès de l'API · seule la réception du webhook signé et relu (T04, T19) marque la commande payée | Couvert  |
+| T30 | Usurpation d'identité   | App mobile → serveurs            | Hameçonnage ou fuite du jeton : l'app ouvrirait une page de paiement ou suivrait un lien « page suivante » fourni par une réponse, vers un autre serveur. | Page de paiement construite sur l'adresse HTTPS configurée seulement (`API_BASE_URL`) · identifiants vérifiés (UUID) · adresse de retour fixe (pas de redirection ouverte) · lien de pagination suivi seulement s'il pointe vers notre API | Couvert  |
+| T31 | Divulgation             | Reçus dans l'app                 | Un client modifie l'app (ou rejoue ses requêtes) pour lire les reçus d'un autre client. | Aucun contrôle côté app : l'API filtre les reçus par propriétaire et répond 404 à l'identique pour un reçu d'autrui ou inexistant (T11) | Couvert  |
+| T32 | Divulgation             | SDK web Hyperswitch (tiers)      | Constaté le 2026-12-24 : l'iframe du SDK (v0.135.0) charge un pixel de télémétrie `static.scarf.sh` dont l'en-tête Referer contient le `client_secret`. Un tiers apprend donc un secret qui permet de régler ce paiement et d'en lire l'état. Même SDK sur le web. | Aucun de notre côté pour l'instant (l'iframe a l'origine et la CSP de Hyperswitch) · à faire : désactiver la télémétrie du SDK ou servir un SDK construit sans, et ajouter une CSP au serveur du SDK | Partiel  |
 
 ---
 
@@ -95,7 +103,7 @@ Les flux de données suivants traversent le périmètre de l'application :
 - Attaques physiques contre l'infrastructure (accès aux serveurs, disques, etc.).
 - Compromission de l'installation Hyperswitch elle-même, de son coffre de cartes (`mock_locker` en local) ou des processeurs.
 - Routage multi-processeurs : configuré dans le Control Center de Hyperswitch, pas dans le code de l'application.
-- Application mobile : abandonnée par décision de l'équipe (2026-12-19).
+- Application mobile : connexion, stockage des jetons et protection du binaire, traités par P1 et P4 (`docs/securite/OWASP_MOBILE.md`).
 - Vulnérabilités dans les dépendances tierces : signalées par pip-audit/npm audit (workflow `sca.yml`), traitées au cas par cas.
 
 ---
@@ -110,3 +118,4 @@ Les flux de données suivants traversent le périmètre de l'application :
 | 2026-12-19 | 0.4     | P2     | Statuts mis à jour d'après les tests en place : T01, T05, T06, T09, T17, T25 couverts ; T23 couvert (anti-fraude) ; correspondance OWASP dans `docs/securite/OWASP_WEB_API.md` |
 | 2026-12-19 | 0.5     | P2     | Tests ajoutés pour T02, T13, T14 et T27 (`test_menaces_automatisees.py`) ; limite de débit propre au webhook (T13) ; 24 menaces sur 27 couvertes, T18, T24 et T26 vérifiées à la main |
 | 2026-12-20 | 0.6     | P2     | T18 couvert par un test navigateur (`tests-navigateur/test_t18_csp_paiement.py`, workflow `csp-navigateur.yml`) : la CSP de `nginx.conf.template` bloque script étranger, script inline, fetch, image, formulaire et iframe vers un autre domaine ; 25 menaces sur 27 couvertes. T24 reste partiel (la bascule vers un second processeur est un réglage Hyperswitch, non testé) et T26 aussi (SSO Keycloak, hors application) |
+| 2026-12-24 | 0.7     | P2     | Application mobile reprise : flux 4 ter (paiement dans le navigateur du téléphone) ; T28 à T31 (lien de paiement, retour dans l'app, redirections, reçus) couverts ; T32 (télémétrie du SDK Hyperswitch qui reçoit le `client_secret`) constaté pendant l'essai et ouvert ; 30 menaces sur 32 couvertes |
