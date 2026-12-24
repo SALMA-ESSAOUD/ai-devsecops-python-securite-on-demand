@@ -6,10 +6,11 @@
     "start": "expo start",
     "android": "expo start --android",
     "lint": "eslint . --ext .ts,.tsx",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "jest"
   },
   "dependencies": {
-    "expo": "^58.0.0",
+    "expo": "~58.1.5",
     "expo-asset": "~58.0.21",
     "expo-constants": "~58.0.16",
     "expo-linking": "~58.0.18",
@@ -22,9 +23,34 @@
     "react-native-screens": "~4.31.0"
   },
   "devDependencies": {
-    "@types/react": "~19.1.0",
+    "@react-native/jest-preset": "0.88.2",
+    "@testing-library/react-native": "~14.1.1",
+    "@types/jest": "^30.0.0",
+    "@types/react": "~19.3.0",
     "eslint": "^8.57.0",
-    "typescript": "~5.3.3"
+    "eslint-config-expo": "~58.0.4",
+    "jest": "^30.0.0",
+    "test-renderer": "^1.0.0",
+    "typescript": "~6.0.3"
   },
-  "private": true
+  "private": true,
+  "jest": {
+    "preset": "@react-native/jest-preset",
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "/android/",
+      "/ios/"
+    ],
+    "transformIgnorePatterns": [
+      "node_modules/(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|expo-.*)/)"
+    ],
+    "clearMocks": true,
+    "testTimeout": 30000
+  },
+  "overrides": {
+    "react-dom": "19.3.0",
+    "react-native-gesture-handler": "~3.3.0",
+    "react-native-reanimated": "4.7.1",
+    "react-native-worklets": "0.13.3"
+  }
 }
