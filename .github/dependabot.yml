@@ -87,6 +87,34 @@ updates:
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
 
+  # ── Application mobile (Expo) ──────────────────────────────────────────────
+  - package-ecosystem: npm
+    directory: /mobile
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Africa/Casablanca
+    cooldown:
+      default-days: 3
+      semver-major-days: 14
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "deps(mobile)"
+    groups:
+      expo:
+        patterns: ["expo", "expo-*", "react", "react-native*"]
+    ignore:
+      # Le SDK Expo impose les versions de React et des modules natifs : une
+      # montée mineure ou majeure se fait à la main (npx expo install --fix).
+      # Les correctifs de sécurité restent proposés.
+      - dependency-name: "expo*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: react
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "react-native*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
   # ── Images Docker de base ──────────────────────────────────────────────────
   - package-ecosystem: docker
     directory: /backend
