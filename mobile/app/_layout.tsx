@@ -1,11 +1,17 @@
 import { Tabs } from 'expo-router';
+import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
 import { AuthProvider, useSession } from '../src/auth/AuthContext';
+import { effacerRapports } from '../src/missions/rapport';
 import { couleurs } from '../src/ui/theme';
 
 function Navigation() {
   const { etat } = useSession();
+  // Déconnexion ou session expirée : aucun rapport ne reste sur le téléphone (M6).
+  useEffect(() => {
+    if (etat === 'deconnecte') effacerRapports();
+  }, [etat]);
   if (etat === 'chargement') {
     return (
       <View style={{ flex: 1, justifyContent: 'center', backgroundColor: couleurs.fond }}>

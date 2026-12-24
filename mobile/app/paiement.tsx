@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { ApiError } from '../src/api/client';
@@ -42,9 +43,12 @@ export default function Paiement() {
     [],
   );
 
-  useEffect(() => {
-    void charger();
-  }, [charger]);
+  // À chaque retour sur l'onglet : une commande vient peut-être d'être créée.
+  useFocusEffect(
+    useCallback(() => {
+      void charger();
+    }, [charger]),
+  );
 
   const actualiser = () => {
     setChargement(true);
