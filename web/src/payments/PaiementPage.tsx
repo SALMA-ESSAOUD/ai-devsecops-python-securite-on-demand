@@ -17,16 +17,25 @@ import {
 // (TP2, Q21 : ne jamais se fier à la seule page de retour).
 const STATUTS_ACCEPTES = new Set(["succeeded"]);
 
-// ── Formulaire de paiement (interne) ─────────────────────────────────────────
+// ── Formulaire de paiement (partagé avec la page du mobile) ──────────────────
 
-function FormulairePaiement({
-  commande,
+export function FormulairePaiement({
+  titre,
+  details,
+  montantFormate,
   clientSecret,
+  urlRetour3ds,
+  surSucces,
 }: {
-  commande: Commande;
+  titre: string;
+  details?: string;
+  montantFormate: string;
   clientSecret: string;
+  /** Page où revenir après une authentification 3-D Secure. */
+  urlRetour3ds: string;
+  /** Appelé quand le SDK a accepté le paiement (indication d'affichage seulement). */
+  surSucces: (accepte: boolean) => void;
 }) {
-  const navigate = useNavigate();
   const hyperRef = useRef<HyperInstance | null>(null);
   const widgetsRef = useRef<HyperWidgets | null>(null);
   const [pret, setPret] = useState(false);
@@ -76,7 +85,7 @@ function FormulairePaiement({
         elements: widgets,
         confirmParams: {
           // Retour après l'authentification 3-D Secure, si elle a lieu.
-          return_url: `${window.location.origin}/missions/${commande.id}`,
+          return_url: urlRetour3ds,
         },
         redirect: "if_required",
       });
@@ -85,32 +94,22 @@ function FormulairePaiement({
         setEnvoi(false);
         return;
       }
-      navigate(`/missions/${commande.id}`, {
-        state: { paiementReussi: STATUTS_ACCEPTES.has(status ?? "") },
-        replace: true,
-      });
+      surSucces(STATUTS_ACCEPTES.has(status ?? ""));
     } catch {
       setErreur("Une erreur inattendue est survenue.");
       setEnvoi(false);
     }
   }
 
-  const montantFormate = new Intl.NumberFormat("fr-FR", {
-    style: "currency",
-    currency: commande.devise.toUpperCase(),
-  }).format(commande.montant_centimes / 100);
-
   return (
     <form onSubmit={handleSubmit} style={{display: "grid", gap: "1rem"}}>
       <div style={styles.carte}>
-        <h2 style={styles.carteTitre}>{commande.offre.intitule}</h2>
+        <h2 style={styles.carteTitre}>{titre}</h2>
         <p>
           Montant à payer :{" "}
           <strong style={styles.prix}>{montantFormate}</strong>
         </p>
-        <p style={styles.petit}>
-          Périmètre : {commande.perimetre_valeur}
-        </p>
+        {details && <p style={styles.petit}>{details}</p>}
       </div>
 
       <div style={styles.carte}>
@@ -137,10 +136,18 @@ function FormulairePaiement({
   );
 }
 
+export function formaterMontant(centimes: number, devise: string): string {
+  return new Intl.NumberFormat("fr-FR", {
+    style: "currency",
+    currency: devise.toUpperCase(),
+  }).format(centimes / 100);
+}
+
 // ── Page principale ───────────────────────────────────────────────────────────
 
 export default function PaiementPage() {
   const { commandeId } = useParams();
+  const navigate = useNavigate();
   const [commande, setCommande] = useState<Commande | null>(null);
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -180,7 +187,19 @@ export default function PaiementPage() {
       {hyperswitchConfigure && erreurAffichee && <Alerte message={erreurAffichee} />}
       {hyperswitchConfigure && !erreurAffichee && (!commande || !clientSecret) && <p>Chargement…</p>}
       {commande && clientSecret && (
-        <FormulairePaiement commande={commande} clientSecret={clientSecret} />
+        <FormulairePaiement
+          titre={commande.offre.intitule}
+          details={`Périmètre : ${commande.perimetre_valeur}`}
+          montantFormate={formaterMontant(commande.montant_centimes, commande.devise)}
+          clientSecret={clientSecret}
+          urlRetour3ds={`${window.location.origin}/missions/${commande.id}`}
+          surSucces={(accepte) =>
+            navigate(`/missions/${commande.id}`, {
+              state: { paiementReussi: accepte },
+              replace: true,
+            })
+          }
+        />
       )}
     </Page>
   );
