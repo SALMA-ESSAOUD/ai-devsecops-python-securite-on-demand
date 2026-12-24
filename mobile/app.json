@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "SecOnDemand",
+    "slug": "secondemand",
+    "version": "1.0.0",
+    "scheme": "secondemand",
+    "orientation": "portrait",
+    "android": {
+      "package": "ma.secondemand.app",
+      "allowBackup": false,
+      "permissions": []
+    },
+    "ios": {
+      "bundleIdentifier": "ma.secondemand.app"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-asset"
+    ],
+    "extra": {
+      "apiBaseUrl": "https://56-228-156-249.sslip.io"
+    }
+  }
+}
