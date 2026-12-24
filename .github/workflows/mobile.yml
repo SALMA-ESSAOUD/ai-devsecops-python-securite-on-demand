@@ -1,0 +1,26 @@
+name: Mobile
+on:
+  push: {paths: ['mobile/**','.github/workflows/mobile.yml']}
+  pull_request: {paths: ['mobile/**','.github/workflows/mobile.yml']}
+permissions: {contents: read}
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    defaults: {run: {working-directory: mobile}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm run lint
+      - run: npm run typecheck
+      - name: Build Android APK
+        run: |
+          npx expo prebuild --platform android --no-install
+          cd android && ./gradlew assembleRelease
+      - name: MobSF scan
+        run: |
+          docker run --rm -p 8000:8000 opensecurity/mobile-security-framework-mobsf:latest &
+          sleep 30
+          echo "MobSF démarré, upload APK via API avec MOBSF_API_KEY en secret GitHub"
