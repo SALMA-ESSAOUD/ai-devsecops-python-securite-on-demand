@@ -16,4 +16,33 @@ Scanner le QR avec Expo Go sur le même Wi-Fi. API staging HTTPS par défaut.
 - **M5 Communication non sécurisée** : client API HTTPS seulement, rejet explicite de http, aucun trafic en clair.
 - **M7 Protection du binaire** : build Android de production, scan MobSF de l'APK en CI.
 - **M8 Mauvaise configuration** : permissions Android minimales (aucune), allowBackup désactivé.
-Jetons via expo-secure-store (P1, M1/M9), aucun secret dans l'app.
+
+## Connexion et comptes — partie P1 (Hind Zabrati)
+
+| Fichier | Rôle |
+|---|---|
+| `app/connexion.tsx` | Mot de passe, puis code TOTP si la MFA est active |
+| `app/compte.tsx` | Profil et déconnexion |
+| `app/_layout.tsx` | Sans session, seul l'écran de connexion est accessible |
+| `src/auth/` | État de session (`useSession`) et appels d'authentification |
+| `src/api/token.ts` | Jetons dans `expo-secure-store` |
+| `src/api/client.ts` | `apiFetch` : jeton ajouté, rafraîchi sur un 401, requête rejouée une fois |
+
+Pour les autres écrans : `apiFetch<T>('/api/...')` suffit. Le rafraîchissement
+et le retour à la connexion sont automatiques, ne pas les refaire.
+
+La deuxième étape utilise `/api/auth/mfa/connexion/`, qui délivre les jetons.
+`/api/auth/mfa/verifier/` sert à revérifier un code dans une session déjà ouverte.
+
+### OWASP Mobile Top 10 2024
+
+| Risque | Mesure | Preuve (`src/__tests__/`) |
+|---|---|---|
+| **M1** Mauvais usage des identifiants | Aucun secret dans l'app ; mot de passe et ticket MFA en mémoire seulement ; jeton envoyé uniquement à l'API configurée | « le mot de passe n'est jamais enregistré », « le jeton ne part jamais vers un autre serveur » |
+| **M3** Authentification et autorisation | Jetons émis par l'API après le code TOTP ; masquer un onglet n'est que de l'affichage, l'API contrôle chaque requête ; refresh révoqué à la déconnexion | « MFA : rien n'est enregistré avant le code », « déconnexion : révoque le refresh courant » |
+| **M9** Stockage des données | Keystore/Keychain, lisible téléphone déverrouillé, lié à l'appareil ; effacé à la déconnexion (même hors ligne) et à l'expiration | « les jetons vont dans le stockage sécurisé », « déconnexion hors ligne » |
+
+Limite : la configuration de la MFA (QR code) se fait sur le site web. Un
+administrateur sans MFA peut se connecter, mais l'API lui refuse l'administration.
+
+Vérifications : `npm run lint`, `npm run typecheck`, `npm test`.
