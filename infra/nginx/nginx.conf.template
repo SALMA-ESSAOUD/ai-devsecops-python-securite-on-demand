@@ -1,3 +1,18 @@
+# Protocole effectif transmis à Django (X-Forwarded-Proto).
+# Quand la requête arrive par notre serveur HTTPS
+# (nginx-https.conf.template), il pose X-Forwarded-Proto: https avant de
+# proxifier vers ce serveur de base en HTTP interne : sans ce map, $scheme
+# vaudrait "http" et Django (SECURE_PROXY_SSL_HEADER + SECURE_SSL_REDIRECT)
+# redirigerait en boucle. Seule la valeur exacte "https" est retenue ; toute
+# autre valeur injectée par un client est ignorée au profit de $scheme.
+# Sûr uniquement parce que le port 8080 n'est publié que sur 127.0.0.1
+# (docker-compose.https.yml) : de l'extérieur, seul notre nginx HTTPS
+# atteint ce serveur, et il écrase l'en-tête.
+map $http_x_forwarded_proto $proto_effectif {
+    https   https;
+    default $scheme;
+}
+
 server {
     listen 80;
     server_name _;
@@ -84,7 +99,7 @@ server {
         proxy_set_header   Host              $host;
         proxy_set_header   X-Real-IP         $remote_addr;
         proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
-        proxy_set_header   X-Forwarded-Proto $scheme;
+        proxy_set_header   X-Forwarded-Proto $proto_effectif;
         proxy_read_timeout 30s;
     }
 
@@ -121,6 +136,6 @@ server {
         proxy_set_header   Host              $host;
         proxy_set_header   X-Real-IP         $remote_addr;
         proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
-        proxy_set_header   X-Forwarded-Proto $scheme;
+        proxy_set_header   X-Forwarded-Proto $proto_effectif;
     }
 }
