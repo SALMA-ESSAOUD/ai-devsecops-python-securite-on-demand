@@ -21,7 +21,9 @@ FRONTEND_URL = getattr(settings, "FRONTEND_URL", "http://localhost:8080")
 
 def send_reset_email(user, token: str) -> None:
     """Envoie (ou logue) le lien de réinitialisation."""
-    reset_url = f"{FRONTEND_URL}/reinitialisation/confirmer?token={token}&uid={user.pk}"
+    # Jeton dans le fragment (#) : le navigateur ne l'envoie pas au serveur, il
+    # n'apparaît donc ni dans les journaux nginx ni dans l'en-tête Referer.
+    reset_url = f"{FRONTEND_URL}/reinitialisation/confirmer#token={token}&uid={user.pk}"
     subject = "Réinitialisation de votre mot de passe — SecOnDemand"
     message = (
         f"Bonjour,\n\n"

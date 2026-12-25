@@ -91,6 +91,31 @@ Règles :
   refusés immédiatement.
 - Jetons : accès 15 minutes, refresh 7 jours avec rotation et liste noire.
 
+### Mots de passe et sessions
+
+- Nouveau mot de passe (`AUTH_PASSWORD_VALIDATORS`) : 12 à 128 caractères,
+  sans règle de composition ni expiration. Refusés : mots de passe courants et
+  leurs variantes (« Password1234! »), mots proches de l'e-mail, et mots liés
+  au projet : `secondemand`, `cybersecurite`, `administrateur`
+  (`backend/apps/auth/validateurs.py`). Les anciens mots de passe restent
+  valables jusqu'à leur prochain changement.
+- Changement depuis le profil (`POST /api/auth/mot-de-passe/`) : mot de passe
+  actuel exigé. Un changement ou une réinitialisation ferme toutes les
+  sessions, accès et refresh compris.
+- Déconnexion : la session est fermée immédiatement, jeton d'accès compris.
+  Les autres appareils restent connectés ; leur nombre n'est pas limité.
+- Essais répétés : 5 échecs en 15 minutes bloquent le compte 15 minutes
+  (mot de passe, code TOTP, mot de passe de confirmation), et 5 requêtes par
+  15 minutes et par IP à la connexion. Un tiers peut donc bloquer
+  volontairement un compte : risque accepté, car le blocage est court, ne
+  ferme pas les sessions ouvertes et déclenche une alerte Grafana.
+- Lien de réinitialisation : jeton dans le fragment de l'URL (`#token=`),
+  jamais transmis au serveur ni écrit dans les journaux nginx.
+- Secret TOTP chiffré en base (AES-256-GCM, clé `TOTP_CLES` ou dérivée de
+  `DJANGO_SECRET_KEY`).
+- Journal d'audit en ajout seul, imposé par un déclencheur PostgreSQL ; seules
+  les entrées de plus de 30 jours peuvent être purgées.
+
 ### Base de données et conteneurs
 
 - PostgreSQL n'expose aucun port hors du réseau Docker interne ;

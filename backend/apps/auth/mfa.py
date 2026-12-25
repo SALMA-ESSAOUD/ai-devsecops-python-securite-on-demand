@@ -28,12 +28,12 @@ import qrcode
 import qrcode.image.svg
 from django.contrib.auth import get_user_model
 from django.core import signing
-from django_otp.plugins.otp_totp.models import TOTPDevice
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.models import AppareilTOTP
 from apps.audit.metrics import auth_login_total
 from apps.audit.models import ActionType, Result
 from apps.audit.utils import log_action
@@ -47,7 +47,7 @@ DUREE_TICKET_SECONDES = 5 * 60
 
 
 def mfa_active(user) -> bool:
-    return TOTPDevice.objects.filter(user=user, confirmed=True).exists()
+    return AppareilTOTP.objects.filter(user=user, confirmed=True).exists()
 
 
 def _empreinte_mdp(user) -> str:
@@ -100,11 +100,39 @@ def reponse_compte_verrouille(request, identifiant: str) -> Response:
     )
 
 
-def _get_or_create_device(user) -> TOTPDevice:
+def refus_mot_de_passe(request, cible: str):
+    """Vérifie le champ ``password`` avant une opération sensible.
+
+    Renvoie None s'il est correct, sinon la réponse d'erreur. Les échecs
+    comptent dans le verrouillage du compte et sont journalisés : un jeton volé
+    ne permet pas de deviner le mot de passe par essais successifs."""
+    user = request.user
+    if verrouillage.est_verrouille(user.email):
+        return reponse_compte_verrouille(request, user.email)
+    if user.check_password(str(request.data.get("password", ""))):
+        verrouillage.reinitialiser(user.email)
+        return None
+    verrouillage.enregistrer_echec(user.email)
+    log_action(
+        request=request,
+        action=ActionType.ECHEC_CONNEXION,
+        actor=user,
+        target_type=cible,
+        target_id=str(user.id),
+        result=Result.ECHEC,
+        detail="mot de passe de confirmation incorrect",
+    )
+    return Response(
+        {"detail": "Mot de passe incorrect."},
+        status=status.HTTP_400_BAD_REQUEST,
+    )
+
+
+def _get_or_create_device(user) -> AppareilTOTP:
     """Retourne le device TOTP existant ou en crée un nouveau non confirmé."""
-    device = TOTPDevice.objects.filter(user=user).first()
+    device = AppareilTOTP.objects.filter(user=user).first()
     if device is None:
-        device = TOTPDevice.objects.create(
+        device = AppareilTOTP.objects.create(
             user=user,
             name=f"totp-{user.email}",
             confirmed=False,
@@ -112,7 +140,7 @@ def _get_or_create_device(user) -> TOTPDevice:
     return device
 
 
-def _generate_qr_base64(device: TOTPDevice, user) -> str:
+def _generate_qr_base64(device: AppareilTOTP, user) -> str:
     """Génère le QR code de provisionnement et le retourne en base64."""
     img = qrcode.make(
         device.config_url,
@@ -165,7 +193,7 @@ class MFAConfirmView(APIView):
                 {"detail": "Le champ 'code' est requis."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        device = TOTPDevice.objects.filter(
+        device = AppareilTOTP.objects.filter(
             user=request.user, confirmed=False
         ).first()
         if device is None:
@@ -210,7 +238,7 @@ class MFAVerifyView(APIView):
                 {"detail": "Le champ 'code' est requis."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        device = TOTPDevice.objects.filter(
+        device = AppareilTOTP.objects.filter(
             user=request.user, confirmed=True
         ).first()
         if device is None:
@@ -255,13 +283,10 @@ class MFADeactivateView(APIView):
     permission_classes: ClassVar[list] = [IsAuthenticated]
 
     def post(self, request):
-        password = request.data.get("password", "")
-        if not request.user.check_password(password):
-            return Response(
-                {"detail": "Mot de passe incorrect."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        TOTPDevice.objects.filter(user=request.user).delete()
+        refus = refus_mot_de_passe(request, "mfa")
+        if refus is not None:
+            return refus
+        AppareilTOTP.objects.filter(user=request.user).delete()
         log_action(
             request=request,
             action=ActionType.CONNEXION,

@@ -57,7 +57,7 @@ def tokens(utilisateur):
 def test_inscription_succes(client):
     resp = client.post(
         INSCRIPTION_URL,
-        {"email": "nouveau@exemple.com", "password": "Secure123"},
+        {"email": "nouveau@exemple.com", "password": "Secure-horizon-42"},
         format="json",
     )
     assert resp.status_code == status.HTTP_201_CREATED
@@ -68,7 +68,7 @@ def test_inscription_succes(client):
 def test_inscription_email_duplique(client, utilisateur):
     resp = client.post(
         INSCRIPTION_URL,
-        {"email": "test@exemple.com", "password": "Secure123"},
+        {"email": "test@exemple.com", "password": "Secure-horizon-42"},
         format="json",
     )
     assert resp.status_code == status.HTTP_400_BAD_REQUEST
@@ -85,13 +85,13 @@ def test_inscription_mot_de_passe_faible(client):
 
 
 @pytest.mark.django_db
-def test_inscription_mot_de_passe_sans_majuscule(client):
+def test_inscription_sans_regle_de_composition(client):
     resp = client.post(
         INSCRIPTION_URL,
-        {"email": "faible2@exemple.com", "password": "motdepasse1"},
+        {"email": "faible2@exemple.com", "password": "phrase sans majuscule"},
         format="json",
     )
-    assert resp.status_code == status.HTTP_400_BAD_REQUEST
+    assert resp.status_code == status.HTTP_201_CREATED
 
 
 # ── Connexion ────────────────────────────────────────────────────────────────

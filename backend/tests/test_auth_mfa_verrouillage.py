@@ -10,7 +10,7 @@ from django_otp.oath import totp
 from django_otp.plugins.otp_totp.models import TOTPDevice
 from rest_framework.test import APIClient
 
-from apps.accounts.models import Role, User
+from apps.accounts.models import AppareilTOTP, Role, User
 from apps.audit.models import ActionType, AuditLog, Result
 from apps.auth import verrouillage
 from apps.auth.mfa import emettre_ticket_mfa, lire_ticket_mfa
@@ -122,7 +122,7 @@ def test_admin_sans_mfa_garde_l_acces_a_la_configuration_mfa(api, admin):
     _jeton_apres_mot_de_passe(api, admin)
     assert api.get("/api/auth/moi/").status_code == 200
     assert api.post("/api/auth/mfa/activer/").status_code == 200
-    device = TOTPDevice.objects.get(user=admin)
+    device = AppareilTOTP.objects.get(user=admin)
     rep = api.post("/api/auth/mfa/confirmer/", {"code": _code(device)}, format="json")
     assert rep.status_code == 200
     assert api.get("/api/audit/").status_code == 200

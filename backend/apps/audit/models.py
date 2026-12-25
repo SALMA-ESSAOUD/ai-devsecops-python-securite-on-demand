@@ -10,7 +10,7 @@ Chaque entrée enregistre :
   - l'horodatage UTC automatique.
 
 Données sensibles exclues : mots de passe, jetons, données de carte (ENF-S13).
-La table est en append-only : pas de mise à jour ni de suppression via l'ORM.
+La table est en ajout seul, imposé par un déclencheur PostgreSQL (migration 0003).
 """
 import uuid
 from typing import ClassVar
@@ -75,8 +75,6 @@ class AuditLog(models.Model):
 
     class Meta:
         ordering: ClassVar[list[str]] = ["-created_at"]
-        # Lecture seule via l'ORM : on désactive update et delete au niveau DB
-        # via des permissions, mais on documente l'intention ici.
         verbose_name = "journal d'audit"
         verbose_name_plural = "journaux d'audit"
 

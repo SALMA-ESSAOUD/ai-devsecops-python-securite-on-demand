@@ -89,7 +89,7 @@ def test_token_expire(utilisateur):
 def test_token_invalide_apres_changement_mdp(utilisateur):
     """Le token doit être invalidé après changement du mot de passe."""
     token = generate_reset_token(utilisateur)
-    utilisateur.set_password("NouveauMdp1")
+    utilisateur.set_password("NouveauMdp-2026")
     utilisateur.save()
     assert verify_reset_token(utilisateur, token) is False
 
@@ -101,12 +101,12 @@ def test_confirmer_succes(client, utilisateur):
     token = generate_reset_token(utilisateur)
     resp = client.post(
         CONFIRMER_URL,
-        {"uid": str(utilisateur.pk), "token": token, "password": "NouveauMdp1"},
+        {"uid": str(utilisateur.pk), "token": token, "password": "NouveauMdp-2026"},
         format="json",
     )
     assert resp.status_code == status.HTTP_200_OK
     utilisateur.refresh_from_db()
-    assert utilisateur.check_password("NouveauMdp1")
+    assert utilisateur.check_password("NouveauMdp-2026")
 
 
 @pytest.mark.django_db
@@ -116,7 +116,7 @@ def test_confirmer_mauvais_token(client, utilisateur):
         {
             "uid": str(utilisateur.pk),
             "token": "mauvais:token",
-            "password": "NouveauMdp1",
+            "password": "NouveauMdp-2026",
         },
         format="json",
     )
@@ -130,7 +130,7 @@ def test_confirmer_uid_inconnu(client, db):
         {
             "uid": "00000000-0000-0000-0000-000000000000",
             "token": "x:y",
-            "password": "NouveauMdp1",
+            "password": "NouveauMdp-2026",
         },
         format="json",
     )

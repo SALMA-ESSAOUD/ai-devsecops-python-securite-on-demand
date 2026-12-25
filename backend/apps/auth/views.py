@@ -10,7 +10,6 @@ Endpoints :
 """
 from typing import ClassVar
 
-from django_otp.plugins.otp_totp.models import TOTPDevice
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -19,25 +18,29 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenRefreshView
 
-from apps.accounts.models import Role
+from apps.accounts.models import AppareilTOTP, Role
 from apps.audit.metrics import auth_login_total, auth_register_total
 from apps.audit.models import ActionType, Result
 from apps.audit.utils import log_action
 
 from . import verrouillage
+from .authentification import revoquer_session
 from .email import send_reset_email
 from .mfa import (
     emettre_ticket_mfa,
     lire_ticket_mfa,
     mfa_active,
+    refus_mot_de_passe,
     reponse_compte_verrouille,
 )
 from .serializers import (
+    ChangementMotDePasseSerializer,
     LoginSerializer,
     PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer,
     RegisterSerializer,
     UserMeSerializer,
+    valider_nouveau_mot_de_passe,
 )
 from .throttles import LoginRateThrottle
 from .tokens import generate_reset_token, verify_reset_token
@@ -167,7 +170,7 @@ class MFALoginView(APIView):
         if verrouillage.est_verrouille(user.email):
             return reponse_compte_verrouille(request, user.email)
 
-        device = TOTPDevice.objects.filter(user=user, confirmed=True).first()
+        device = AppareilTOTP.objects.filter(user=user, confirmed=True).first()
         if device is None or not code or not device.verify_token(code):
             verrouillage.enregistrer_echec(user.email)
             log_action(
@@ -186,7 +189,7 @@ class MFALoginView(APIView):
             )
 
         verrouillage.reinitialiser(user.email)
-        refresh = RefreshToken.for_user(user)
+        refresh = LoginSerializer.get_token(user)
         log_action(
             request=request,
             action=ActionType.CONNEXION,
@@ -206,8 +209,8 @@ class MFALoginView(APIView):
 class LogoutView(APIView):
     """
     Déconnexion — EF-06.
-    Révoque le refresh token fourni (blacklist SimpleJWT).
-    L'access token reste valide jusqu'à son expiration (15 min max).
+    Révoque le refresh token fourni (blacklist SimpleJWT) et ferme la session :
+    le jeton d'accès est refusé immédiatement, sans attendre son expiration.
     """
 
     permission_classes: ClassVar[list] = [IsAuthenticated]
@@ -222,6 +225,7 @@ class LogoutView(APIView):
         try:
             token = RefreshToken(refresh_token)
             token.blacklist()
+            revoquer_session(request.auth)
         except TokenError:
             return Response(
                 {"detail": "Token invalide ou déjà révoqué."},
@@ -259,6 +263,43 @@ class MeView(APIView):
     def get(self, request):
         serializer = UserMeSerializer(request.user)
         return Response(serializer.data)
+
+
+class ChangementMotDePasseView(APIView):
+    """
+    Changement du mot de passe par l'utilisateur connecté (ASVS V6.2.2, V6.2.3).
+
+    Demande le mot de passe actuel. Toutes les sessions sont fermées ; une
+    nouvelle paire de jetons garde l'utilisateur connecté sur cet appareil.
+    """
+
+    permission_classes: ClassVar[list] = [IsAuthenticated]
+
+    def post(self, request):
+        serializer = ChangementMotDePasseSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        refus = refus_mot_de_passe(request, "mot_de_passe")
+        if refus is not None:
+            return refus
+        user = request.user
+        nouveau = serializer.validated_data["new_password"]
+        valider_nouveau_mot_de_passe(nouveau, user, champ="new_password")
+        user.set_password(nouveau)
+        user.save()
+        log_action(
+            request=request,
+            action=ActionType.REINIT_MDP,
+            actor=user,
+            target_type="utilisateur",
+            target_id=str(user.id),
+            result=Result.SUCCES,
+            detail="mot de passe changé, autres sessions fermées",
+        )
+        refresh = LoginSerializer.get_token(user)
+        return Response(
+            {"access": str(refresh.access_token), "refresh": str(refresh)},
+            status=status.HTTP_200_OK,
+        )
 
 
 class PasswordResetRequestView(APIView):
@@ -314,7 +355,7 @@ class PasswordResetConfirmView(APIView):
 
     Vérifie le token et met à jour le mot de passe.
     Le token est invalidé immédiatement après usage (le hash du mot de passe
-    change, ce qui invalide la signature).
+    change, ce qui invalide la signature), comme tous les JWT déjà émis.
     """
 
     authentication_classes: ClassVar[list] = []
@@ -340,6 +381,7 @@ class PasswordResetConfirmView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        valider_nouveau_mot_de_passe(serializer.validated_data["password"], user)
         user.set_password(serializer.validated_data["password"])
         user.save()
         log_action(

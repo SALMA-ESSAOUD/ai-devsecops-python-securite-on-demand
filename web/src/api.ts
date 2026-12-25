@@ -1,8 +1,8 @@
 /**
  * Client HTTP minimal pour les appels à l'API Django REST.
  *
- * - Stocke access/refresh dans localStorage (remplacé par Keychain/Keystore
- *   sur mobile — ENF-S11).
+ * - Stocke access/refresh dans sessionStorage : effacés à la fermeture de
+ *   l'onglet et propres à lui (Keychain/Keystore sur mobile — ENF-S11).
  * - Rafraîchit automatiquement l'access token expiré (rotation).
  * - N'expose jamais les tokens dans les logs ni les URLs.
  */
@@ -11,22 +11,26 @@ const BASE = "/api";
 
 // ── Stockage des tokens ───────────────────────────────────────────────────────
 
+// Anciennes versions : jetons laissés dans localStorage, à effacer.
+localStorage.removeItem("access");
+localStorage.removeItem("refresh");
+
 export function getAccessToken(): string | null {
-  return localStorage.getItem("access");
+  return sessionStorage.getItem("access");
 }
 
 export function getRefreshToken(): string | null {
-  return localStorage.getItem("refresh");
+  return sessionStorage.getItem("refresh");
 }
 
 export function saveTokens(access: string, refresh: string): void {
-  localStorage.setItem("access", access);
-  localStorage.setItem("refresh", refresh);
+  sessionStorage.setItem("access", access);
+  sessionStorage.setItem("refresh", refresh);
 }
 
 export function clearTokens(): void {
-  localStorage.removeItem("access");
-  localStorage.removeItem("refresh");
+  sessionStorage.removeItem("access");
+  sessionStorage.removeItem("refresh");
 }
 
 // ── Rafraîchissement automatique ──────────────────────────────────────────────
@@ -107,6 +111,13 @@ export async function apiDeconnexion() {
   return apiFetch("/auth/deconnexion/", {
     method: "POST",
     body: JSON.stringify({ refresh }),
+  });
+}
+
+export async function apiChangerMotDePasse(password: string, newPassword: string) {
+  return apiFetch("/auth/mot-de-passe/", {
+    method: "POST",
+    body: JSON.stringify({ password, new_password: newPassword }),
   });
 }
 
