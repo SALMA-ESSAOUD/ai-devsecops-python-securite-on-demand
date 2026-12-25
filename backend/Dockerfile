@@ -27,7 +27,12 @@ COPY . .
 # Créer un utilisateur non root dédié (UID 1001) et lui donner la propriété
 # du répertoire de travail. Exécuter en non-root réduit la surface d'attaque
 # en cas de faille applicative (pas de privilège pour écrire hors /app).
+#
+# Le dossier des rapports est créé ici avec le bon propriétaire : Docker recopie
+# ces droits dans un volume neuf. Sinon le volume appartient à root et le dépôt
+# d'un rapport échoue (PermissionError, erreur 500).
 RUN adduser --system --no-create-home --uid 1001 appuser \
+    && mkdir -p -m 700 /app/stockage_rapports \
     && chown -R appuser /app
 USER appuser
 
