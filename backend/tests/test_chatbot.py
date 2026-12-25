@@ -228,6 +228,20 @@ def test_erreur_groq_sans_detail_technique():
     assert str(exc_info.value) == MESSAGE_INDISPONIBLE
 
 
+
+def test_appel_groq_avec_delai_borne():
+    """Un Groq lent ne doit pas bloquer un worker gunicorn (timeout 30 s)."""
+    from apps.chatbot.groq_client import get_chat_response
+
+    with patch("apps.chatbot.groq_client.groq.Groq") as mock_groq:
+        mock_groq.return_value.chat.completions.create.return_value = MagicMock(
+            choices=[MagicMock(message=MagicMock(content="Bonjour"))]
+        )
+        get_chat_response([{"role": "user", "content": "Bonjour"}])
+    options = mock_groq.call_args.kwargs
+    assert options["timeout"] * (options["max_retries"] + 1) < 30
+
+
 # ── Contrôle de la réponse (LLM02, LLM07) et blocage après refus ─────────────
 
 

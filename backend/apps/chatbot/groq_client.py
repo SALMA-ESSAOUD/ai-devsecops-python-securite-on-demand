@@ -15,6 +15,14 @@ MESSAGE_INDISPONIBLE = "L'assistant est momentanément indisponible."
 
 MODEL = "qwen/qwen3.8-27b"
 
+# Délai d'attente borné (ASVS 5.0 V15.2.2) : sans lui, le SDK Groq attend
+# jusqu'à 60 s et réessaie deux fois, bien au-delà du timeout de 30 s de
+# gunicorn ; un Groq lent bloquerait alors les deux workers du backend.
+# Un dépassement lève APITimeoutError (sous-classe d'APIConnectionError),
+# déjà traduit en message neutre ci-dessous.
+TIMEOUT_SECONDES = 12.0
+ESSAIS_SUPPLEMENTAIRES = 1
+
 SYSTEM_PROMPT = (
     "Tu es l'assistant virtuel de SecOnDemand, une plateforme de services "
     "de cybersécurité à la demande. "
@@ -40,7 +48,11 @@ def get_chat_response(messages: list[dict]) -> str:
     """Call Groq API and return the assistant's reply text."""
     full_messages = [{"role": "system", "content": SYSTEM_PROMPT}, *messages]
     try:
-        client = groq.Groq(api_key=settings.GROQ_API_KEY)
+        client = groq.Groq(
+            api_key=settings.GROQ_API_KEY,
+            timeout=TIMEOUT_SECONDES,
+            max_retries=ESSAIS_SUPPLEMENTAIRES,
+        )
         response = client.chat.completions.create(
             model=MODEL,
             messages=full_messages,

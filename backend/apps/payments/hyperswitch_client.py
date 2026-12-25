@@ -12,6 +12,9 @@ la clé secrète (en-tête ``api-key``). Règles appliquées ici :
   réponse renvoyé au client) ;
 - les identifiants placés dans une URL sont contrôlés par une liste blanche
   de caractères (pas d'injection de chemin).
+- aucune redirection n'est suivie (ASVS V15.3.2) : une réponse 3xx enverrait
+  sinon la clé API vers l'adresse choisie par celui qui répond ; elle devient
+  une ``HyperswitchError`` comme toute réponse non 2xx.
 """
 import logging
 import re
@@ -60,6 +63,7 @@ def _appel(methode: str, chemin: str, corps: dict | None = None) -> dict:
                 "Accept": "application/json",
             },
             timeout=settings.HYPERSWITCH_TIMEOUT_SECONDES,
+            allow_redirects=False,
         )
     except requests.RequestException as exc:
         logger.warning("Hyperswitch injoignable (%s %s) : %s", methode, chemin,
