@@ -1,0 +1,49 @@
+# Overlay HTTPS du staging (P4) — à combiner avec docker-compose.yml :
+#   docker compose -f docker-compose.yml -f docker-compose.https.yml up -d
+# (ajouter aussi docker-compose.hyperswitch.yml si Hyperswitch tourne sur la VM)
+#
+# Pourquoi un overlay séparé : le développement local reste en HTTP simple,
+# et le CD n'inclut ce fichier que si les certificats existent sur la VM
+# (voir .github/workflows/cd-staging.yml). Sans les certificats, nginx ne
+# démarrerait pas : c'est exactement la panne du 25 décembre 2026, quand le
+# HTTPS local de la VM (non commité) a été écrasé par un déploiement depuis
+# le dépôt, sans les montages de certificats.
+#
+# Prérequis sur la VM (jamais dans Git) :
+#   - certificats Let's Encrypt dans /etc/letsencrypt/live/<domaine>/
+#     (renouvellement certbot avec hooks stop/start de nginx, ou webroot
+#     /var/www/certbot servi par le serveur 8081 ci-dessous) ;
+#   - dans le .env de la VM : SITE_DOMAIN, SDK_DOMAIN, API_DOMAIN
+#     (noms publics, pas des secrets, ex. 56-228-156-249.sslip.io et ses
+#     sous-domaines sdk./api.) ;
+#   - ports 80 et 443 ouverts dans le security group (infra/terraform-aws).
+#
+# Le tag !override exige Docker Compose >= 2.24 (docker compose version).
+# Le port 8080 n'est plus publié que sur 127.0.0.1 : le CD et les scans
+# locaux continuent de l'utiliser, mais de l'extérieur seul le nginx HTTPS
+# peut joindre l'application. C'est aussi ce qui rend sûr
+# SECURE_PROXY_SSL_HEADER côté Django (personne d'autre ne peut injecter
+# X-Forwarded-Proto).
+
+services:
+  nginx:
+    ports: !override
+      # 80 -> serveur de redirection + défi ACME (listen 8081 du template)
+      - "80:8081"
+      - "443:443"
+      # HTTP de base, boucle locale seulement (santé CD, ZAP local)
+      - "127.0.0.1:${APP_PORT:-8080}:80"
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?SITE_DOMAIN manquant dans le .env de la VM}
+      SDK_DOMAIN: ${SDK_DOMAIN:?SDK_DOMAIN manquant dans le .env de la VM}
+      API_DOMAIN: ${API_DOMAIN:?API_DOMAIN manquant dans le .env de la VM}
+      # Seules ces variables sont remplacées dans les templates nginx ;
+      # $host, $remote_addr, $proto_effectif… restent intacts.
+      NGINX_ENVSUBST_FILTER: ^(HYPERSWITCH_|SITE_|SDK_|API_)
+    volumes:
+      - ./infra/nginx/nginx-https.conf.template:/etc/nginx/templates/https.conf.template:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      - /var/www/certbot:/var/www/certbot:ro
+    extra_hosts:
+      # Pour joindre le SDK (9050) et l'API (8090) Hyperswitch de l'hôte.
+      - "host.docker.internal:host-gateway"
