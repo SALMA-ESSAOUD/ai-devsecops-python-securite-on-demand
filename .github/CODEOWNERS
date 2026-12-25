@@ -26,7 +26,7 @@
 /backend/apps/audit/            @hind-za
 
 # ── Back-end : paiements (P2) ─────────────────────────────────────────────────
-/backend/apps/payments/         @imane-arrach
+/backend/apps/payments/         @arrach-imane
 
 # ── Back-end : catalogue, missions, rapports (P3) ─────────────────────────────
 /backend/apps/catalogue/        @salma-bender
@@ -73,3 +73,27 @@
 /docs/devsecops/                            @salma-bender
 /docs/securite/ROTATION_SECRETS.md          @salma-bender
 /backend/tests/test_rotation_cles.py        @salma-bender
+
+# ── Application mobile (même répartition que le web) ─────────────────────────
+# Socle, configuration et pipeline mobile (P4)
+/mobile/                                    @SALMA-ESSAOUD
+/mobile/src/config/                         @SALMA-ESSAOUD
+/mobile/src/api/                            @SALMA-ESSAOUD
+/mobile/src/ui/                             @SALMA-ESSAOUD
+/mobile/src/__tests__/client.test.ts        @SALMA-ESSAOUD
+# Connexion, MFA, session (P1) — règles plus spécifiques après le socle,
+# la dernière règle qui correspond gagne dans CODEOWNERS
+/mobile/app/connexion.tsx                   @hind-za
+/mobile/app/compte.tsx                      @hind-za
+/mobile/src/auth/                           @hind-za
+/mobile/src/__tests__/connexion.test.tsx    @hind-za
+# Paiement et reçus (P2)
+/mobile/app/paiement.tsx                    @arrach-imane
+/mobile/app/recus.tsx                       @arrach-imane
+/mobile/src/payments/                       @arrach-imane
+/mobile/src/__tests__/paiement.test.ts      @arrach-imane
+# Catalogue, commandes, rapport (P3)
+/mobile/app/catalogue.tsx                   @salma-bender
+/mobile/app/commandes.tsx                   @salma-bender
+/mobile/src/missions/                       @salma-bender
+/mobile/src/__tests__/missions.test.tsx     @salma-bender
