@@ -108,7 +108,7 @@ jobs:
           # HTTPS : overlay inclus seulement si les certificats existent sur
           # la VM, sinon nginx ne démarrerait pas (Restarting (1)).
           https_actif=0
-          if [ -f docker-compose.https.yml ] && ls /etc/letsencrypt/live/*/fullchain.pem > /dev/null 2>&1; then
+          if [ -f docker-compose.https.yml ] && sudo -n ls /etc/letsencrypt/live/*/fullchain.pem > /dev/null 2>&1; then
             compose_files+=(-f docker-compose.https.yml)
             https_actif=1
           else
