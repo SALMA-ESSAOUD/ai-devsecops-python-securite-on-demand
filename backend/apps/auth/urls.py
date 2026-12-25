@@ -7,6 +7,7 @@ from .mfa import (
     MFAVerifyView,
 )
 from .views import (
+    ChangementMotDePasseView,
     LoginView,
     LogoutView,
     MFALoginView,
@@ -32,6 +33,11 @@ urlpatterns = [
         "reinitialisation/confirmer/",
         PasswordResetConfirmView.as_view(),
         name="auth-reinit-confirm",
+    ),
+    path(
+        "mot-de-passe/",
+        ChangementMotDePasseView.as_view(),
+        name="auth-mot-de-passe",
     ),
     # MFA TOTP
     path("mfa/activer/", MFAActivateView.as_view(), name="mfa-activer"),

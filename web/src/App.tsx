@@ -59,7 +59,7 @@ export default function App() {
         <Route path="/recus" element={<MesRecus />} />
         <Route path="/recus/:id" element={<DetailRecu />} />
       </Routes>
-      {localStorage.getItem("access") && <ChatWidget />}
+      {getAccessToken() !== null && <ChatWidget />}
     </BrowserRouter>
   );
 }

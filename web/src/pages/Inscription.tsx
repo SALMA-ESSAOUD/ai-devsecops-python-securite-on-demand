@@ -64,7 +64,7 @@ export default function Inscription() {
               style={styles.input}
             />
             <small style={styles.aide}>
-              8 caractères minimum, une majuscule, une minuscule, un chiffre.
+              12 caractères minimum. Une phrase facile à retenir convient.
             </small>
           </div>
 

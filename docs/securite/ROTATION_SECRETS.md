@@ -8,7 +8,8 @@ Aucun secret n'est stocké dans le dépôt : chaque valeur est injectée par l'e
 
 | Secret | Variable | Usage | Responsable | Rotation planifiée | Effet de la rotation |
 |---|---|---|---|---|---|
-| Clé Django | `DJANGO_SECRET_KEY` | Signature des sessions, des jetons de réinitialisation et des JWT (HS256) | P1 | 6 mois | Toutes les sessions et tous les JWT sont invalidés : reconnexion obligatoire |
+| Clé Django | `DJANGO_SECRET_KEY` | Signature des sessions, des jetons de réinitialisation et des JWT (HS256) | P1 | 6 mois | Toutes les sessions et tous les JWT sont invalidés : reconnexion obligatoire. **Si `TOTP_CLES` est vide**, ajouter d'abord l'ancienne valeur dans `TOTP_CLES`, sinon les MFA déjà activées ne fonctionnent plus |
+| Clés des secrets TOTP (facultatif) | `TOTP_CLES` (« nouvelle,ancienne ») | Chiffrement AES-256-GCM des secrets MFA en base | P1 | 12 mois | Aucun si l'ancienne clé est conservée à la suite de la nouvelle ; sinon, MFA à reconfigurer |
 | Clés maîtres des rapports | `RAPPORTS_CLES`, `RAPPORTS_CLE_ACTIVE` | Chiffrement AES-256-GCM des clés des rapports | P3 | 12 mois | Aucune interruption (clés versionnées, section 3) |
 | Clé API Hyperswitch | `HYPERSWITCH_API_KEY` | Création, lecture et remboursement des paiements (mode test) | P2 | 12 mois | Paiements indisponibles le temps du redéploiement |
 | Clé de signature des webhooks Hyperswitch | `HYPERSWITCH_WEBHOOK_KEY` (Payment Response Hash Key) | Vérification HMAC-SHA512 des webhooks | P2 | 12 mois | Webhooks refusés (puis renvoyés par Hyperswitch) entre le changement dans Hyperswitch et le redéploiement |

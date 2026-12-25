@@ -51,6 +51,26 @@ PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.PBKDF2PasswordHasher",  # fallback migration
 ]
 
+# Règles des nouveaux mots de passe (docs/iam.md, ASVS 5.0 V6.2).
+AUTH_PASSWORD_VALIDATORS = [
+    {
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": 12},
+    },
+    {"NAME": "apps.auth.validateurs.LongueurMaximale"},
+    {"NAME": "apps.auth.validateurs.MotDePasseCourant"},
+    {"NAME": "apps.auth.validateurs.MotsDuContexte"},
+    {
+        "NAME": "django.contrib.auth.password_validation."
+        "UserAttributeSimilarityValidator",
+        "OPTIONS": {"user_attributes": ("email",)},
+    },
+]
+
+# Clés de chiffrement des secrets TOTP, « nouvelle,ancienne ». Vide : clé
+# dérivée de SECRET_KEY (docs/securite/ROTATION_SECRETS.md).
+TOTP_CLES = os.environ.get("TOTP_CLES", "")
+
 # --- Django REST Framework ---------------------------------------------------
 # Nombre de reverse proxies de confiance devant Django (nginx = 1).
 # Sans ce réglage, DRF prend l'en-tête X-Forwarded-For entier comme identité
@@ -62,7 +82,7 @@ NUM_PROXIES = int(os.environ.get("NUM_PROXIES", "1"))
 REST_FRAMEWORK = {
     "NUM_PROXIES": NUM_PROXIES,
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "apps.auth.authentification.JWTSessionAuthentication",
     ],
     # Refus par défaut : toute vue doit explicitement autoriser l'accès (ENF-S03)
     "DEFAULT_PERMISSION_CLASSES": [
@@ -93,6 +113,11 @@ SIMPLE_JWT = {
     "ROTATE_REFRESH_TOKENS": True,       # rotation à chaque refresh
     "BLACKLIST_AFTER_ROTATION": True,    # l'ancien refresh token est révoqué
     "UPDATE_LAST_LOGIN": True,
+    # Changer le mot de passe invalide tous les jetons déjà émis.
+    "CHECK_REVOKE_TOKEN": True,
+    "TOKEN_REFRESH_SERIALIZER": (
+        "apps.auth.authentification.RefreshSessionSerializer"
+    ),
     "ALGORITHM": "HS256",
     "AUTH_HEADER_TYPES": ("Bearer",),
     "USER_ID_FIELD": "id",

@@ -1,11 +1,19 @@
-import { useState, type FormEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
 
 export default function ReinitialisationConfirmer() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const token = searchParams.get("token") ?? "";
-  const uid = searchParams.get("uid") ?? "";
+  // Le jeton est dans le fragment (#token=…&uid=…) : il n'est jamais envoyé au
+  // serveur par l'URL. On le retire ensuite de l'adresse et de l'historique.
+  const [{ token, uid }] = useState(() => {
+    const lien = new URLSearchParams(window.location.hash.slice(1));
+    return { token: lien.get("token") ?? "", uid: lien.get("uid") ?? "" };
+  });
+  useEffect(() => {
+    if (window.location.hash) {
+      window.history.replaceState(window.history.state, "", window.location.pathname);
+    }
+  }, []);
 
   const [password, setPassword] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
@@ -72,7 +80,7 @@ export default function ReinitialisationConfirmer() {
               style={styles.input}
             />
             <small style={styles.aide}>
-              8 caractères minimum, une majuscule, une minuscule, un chiffre.
+              12 caractères minimum. Une phrase facile à retenir convient.
             </small>
           </div>
 

@@ -28,6 +28,8 @@ services:
     environment:
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
       DJANGO_SETTINGS_MODULE: ${DJANGO_SETTINGS_MODULE}
+      # Chiffrement des secrets TOTP ; vide = clé dérivée de DJANGO_SECRET_KEY.
+      TOTP_CLES: ${TOTP_CLES:-}
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}

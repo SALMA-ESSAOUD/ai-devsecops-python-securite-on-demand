@@ -24,6 +24,7 @@ from apps.catalogue.models import Offre
 from apps.missions.models import Commande
 from apps.payments import antifraude
 from apps.payments.views import MESSAGE_ANTIFRAUDE
+from tests.outils_audit import vieillir
 
 pytestmark = pytest.mark.django_db
 
@@ -72,8 +73,8 @@ def _journaliser(user, action, n, result=Result.SUCCES, il_y_a=None):
     for _ in range(n):
         AuditLog.objects.create(actor=user, action=action, result=result)
     if il_y_a is not None:
-        AuditLog.objects.filter(actor=user, action=action).update(
-            created_at=timezone.now() - il_y_a
+        vieillir(
+            AuditLog.objects.filter(actor=user, action=action), timezone.now() - il_y_a
         )
 
 
@@ -133,8 +134,9 @@ def test_refus_antifraude_ne_prolongent_pas_le_blocage(_mock, client_user):
     _journaliser(client_user, ActionType.PAIEMENT_INITIE, 50, result=Result.ECHEC)
     assert antifraude.raison_du_refus(client_user)[0] == antifraude.RAISON_TENTATIVES
 
-    AuditLog.objects.filter(actor=client_user, result=Result.SUCCES).update(
-        created_at=timezone.now() - timedelta(hours=2)
+    vieillir(
+        AuditLog.objects.filter(actor=client_user, result=Result.SUCCES),
+        timezone.now() - timedelta(hours=2),
     )
     assert antifraude.raison_du_refus(client_user) is None
 

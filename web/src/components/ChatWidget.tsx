@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { getAccessToken } from "../api";
 
 interface Message {
   role: "user" | "assistant";
@@ -28,7 +29,7 @@ export default function ChatWidget() {
     setMessages((prev) => [...prev, { role: "user", content: trimmedInput }]);
 
     try {
-      const token = localStorage.getItem("access") ?? "";
+      const token = getAccessToken() ?? "";
       const res = await fetch("/api/chat/", {
         method: "POST",
         headers: {

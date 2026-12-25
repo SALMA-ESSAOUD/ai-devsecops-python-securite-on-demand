@@ -6,40 +6,45 @@ Serializers de l'authentification (tâche 2.1).
   Remplace le serializer par défaut de SimpleJWT via
   SIMPLE_JWT[TOKEN_OBTAIN_SERIALIZER].
 
-Règles de mot de passe (politique de complexité, ENF-S01) :
-  - 8 caractères minimum
-  - au moins une lettre majuscule
-  - au moins une lettre minuscule
-  - au moins un chiffre
+Règles de mot de passe : AUTH_PASSWORD_VALIDATORS (12 à 128 caractères, sans
+règle de composition, mots de passe courants refusés).
 """
-import re
 from typing import ClassVar
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as ErreurDjango
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
+from .authentification import ouvrir_session
+
 User = get_user_model()
 
-PASSWORD_PATTERN = re.compile(
-    r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$"
-)
+
+def valider_nouveau_mot_de_passe(mot_de_passe, user, champ="password"):
+    """Applique AUTH_PASSWORD_VALIDATORS ; erreurs DRF sous la clé ``champ``."""
+    try:
+        validate_password(mot_de_passe, user)
+    except ErreurDjango as exc:
+        raise serializers.ValidationError({champ: exc.messages}) from exc
+
+
+def champ_mot_de_passe():
+    # trim_whitespace=False : le mot de passe est pris exactement comme saisi.
+    return serializers.CharField(write_only=True, trim_whitespace=False)
 
 
 class RegisterSerializer(serializers.ModelSerializer):
-    password = serializers.CharField(write_only=True, min_length=8)
+    password = champ_mot_de_passe()
 
     class Meta:
         model = User
         fields: ClassVar[list[str]] = ["email", "password"]
 
-    def validate_password(self, value):
-        if not PASSWORD_PATTERN.match(value):
-            raise serializers.ValidationError(
-                "Le mot de passe doit contenir au moins 8 caractères, "
-                "une majuscule, une minuscule et un chiffre."
-            )
-        return value
+    def validate(self, attrs):
+        valider_nouveau_mot_de_passe(attrs["password"], User(email=attrs["email"]))
+        return attrs
 
     def create(self, validated_data):
         return User.objects.create_user(
@@ -53,6 +58,14 @@ class LoginSerializer(TokenObtainPairSerializer):
     Surcharge minimale : le message d'erreur en cas d'identifiants incorrects
     ne révèle pas si c'est l'email ou le mot de passe qui est faux (menace T04).
     """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["password"].trim_whitespace = False
+
+    @classmethod
+    def get_token(cls, user):
+        return ouvrir_session(super().get_token(user))
 
     def validate(self, attrs):
         try:
@@ -85,12 +98,11 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
 
     uid = serializers.CharField()
     token = serializers.CharField()
-    password = serializers.CharField(write_only=True, min_length=8)
+    password = champ_mot_de_passe()
 
-    def validate_password(self, value):
-        if not PASSWORD_PATTERN.match(value):
-            raise serializers.ValidationError(
-                "Le mot de passe doit contenir au moins 8 caractères, "
-                "une majuscule, une minuscule et un chiffre."
-            )
-        return value
+
+class ChangementMotDePasseSerializer(serializers.Serializer):
+    """Mot de passe actuel + nouveau (utilisateur connecté)."""
+
+    password = champ_mot_de_passe()
+    new_password = champ_mot_de_passe()

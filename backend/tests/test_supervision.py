@@ -27,6 +27,7 @@ from apps.audit.journalisation import (
 )
 from apps.audit.models import ActionType, AuditLog, Result
 from apps.audit.utils import get_client_ip, log_action
+from tests.outils_audit import vieillir
 
 pytestmark = pytest.mark.django_db
 
@@ -230,8 +231,9 @@ def journal():
     maintenant = timezone.now()
     for jours in (10, 89, 91, 400):
         entree = AuditLog.objects.create(action=ActionType.CONNEXION, actor=user)
-        AuditLog.objects.filter(pk=entree.pk).update(
-            created_at=maintenant - timedelta(days=jours)
+        vieillir(
+            AuditLog.objects.filter(pk=entree.pk),
+            maintenant - timedelta(days=jours),
         )
     return user
 
