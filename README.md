@@ -121,7 +121,7 @@ ai-devsecops-python-securite-on-demand/
 │       └── nginx.conf              # Reverse proxy · X-Frame-Options · nosniff · Referrer-Policy
 │
 ├── docs/
-│   └── threat-model/               # Modèle de menaces STRIDE v0.7 (32 menaces · T01–T32)
+│   └── threat-model/               # Modèle de menaces STRIDE v0.8 (32 menaces · T01–T32)
 │
 ├── .github/
 │   ├── workflows/
@@ -235,13 +235,13 @@ push / pull_request
 
 ### Modèle de menaces
 
-Le modèle de menaces (méthode STRIDE, v0.7) est versionné dans [`docs/threat-model/`](docs/threat-model/) : **32 menaces (T01 à T32)**, chacune reliée à sa contre-mesure et à son test dans la [matrice de traçabilité](docs/threat-model/TRACEABILITY.md).
+Le modèle de menaces (méthode STRIDE, v0.8) est versionné dans [`docs/threat-model/`](docs/threat-model/) : **32 menaces (T01 à T32)**, chacune reliée à sa contre-mesure et à son test dans la [matrice de traçabilité](docs/threat-model/TRACEABILITY.md).
 
 | Catégorie STRIDE | Usurpation | Falsification | Répudiation | Divulgation | Déni de service | Élévation de privilège | Total |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | Menaces | 7 | 8 | 1 | 8 | 4 | 4 | **32** |
 
-**29 menaces sont couvertes** par un test automatisé qui passe en CI ; 3 sont partielles : T24 (panne de Hyperswitch), T26 (compte du Control Center Hyperswitch) et T32 (télémétrie du SDK Hyperswitch).
+**30 menaces sont couvertes** par un test automatisé qui passe en CI ; 2 sont partielles : T24 (panne de Hyperswitch) et T26 (compte du Control Center Hyperswitch).
 
 Exemples de menaces majeures et de leur test :
 

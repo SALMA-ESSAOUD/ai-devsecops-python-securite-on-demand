@@ -1,10 +1,12 @@
-name: CSP navigateur (T18)
+name: CSP navigateur (T18, T32)
 
-# Propriétaire : P2. Menace T18 du modèle de menaces : script injecté dans
+# Propriétaire : P2. Menaces T18 et T32. T18 du modèle de menaces : script injecté dans
 # la page de paiement. Le test ouvre une page dans Chromium avec la CSP lue
 # dans infra/nginx/nginx.conf.template et vérifie qu'un script injecté ne
 # peut ni s'exécuter ni envoyer de données, alors que le SDK Hyperswitch
 # reste autorisé. Il bloque la PR si la CSP est affaiblie.
+# T32 : le test vérifie aussi que le serveur du SDK (nginx-https.conf.template)
+# retire le pixel de télémétrie static.scarf.sh et le bloque par CSP.
 on:
   pull_request:
     paths:

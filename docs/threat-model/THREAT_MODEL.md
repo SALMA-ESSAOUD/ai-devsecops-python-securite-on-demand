@@ -1,4 +1,4 @@
-# Modèle de menaces SecOnDemand — STRIDE v0.7
+# Modèle de menaces SecOnDemand — STRIDE v0.8
 
 ## 1. Périmètre et acteurs
 
@@ -83,7 +83,7 @@ Les flux de données suivants traversent le périmètre de l'application :
 | T29 | Falsification           | Retour dans l'app (lien profond) | Une autre app ou une page ouvre `secondemand://paiement?commande=…` pour faire croire à un paiement réussi. | L'app ne lit rien dans le lien de retour : elle relit l'état de la commande auprès de l'API · seule la réception du webhook signé et relu (T04, T19) marque la commande payée | Couvert  |
 | T30 | Usurpation d'identité   | App mobile → serveurs            | Hameçonnage ou fuite du jeton : l'app ouvrirait une page de paiement ou suivrait un lien « page suivante » fourni par une réponse, vers un autre serveur. | Page de paiement construite sur l'adresse HTTPS configurée seulement (`API_BASE_URL`) · identifiants vérifiés (UUID) · adresse de retour fixe (pas de redirection ouverte) · lien de pagination suivi seulement s'il pointe vers notre API | Couvert  |
 | T31 | Divulgation             | Reçus dans l'app                 | Un client modifie l'app (ou rejoue ses requêtes) pour lire les reçus d'un autre client. | Aucun contrôle côté app : l'API filtre les reçus par propriétaire et répond 404 à l'identique pour un reçu d'autrui ou inexistant (T11) | Couvert  |
-| T32 | Divulgation             | SDK web Hyperswitch (tiers)      | Constaté le 2026-12-24 : l'iframe du SDK (v0.135.0) charge un pixel de télémétrie `static.scarf.sh` dont l'en-tête Referer contient le `client_secret`. Un tiers apprend donc un secret qui permet de régler ce paiement et d'en lire l'état. Même SDK sur le web. | Aucun de notre côté pour l'instant (l'iframe a l'origine et la CSP de Hyperswitch) · à faire : désactiver la télémétrie du SDK ou servir un SDK construit sans, et ajouter une CSP au serveur du SDK | Partiel  |
+| T32 | Divulgation             | SDK web Hyperswitch (tiers)      | Constaté le 2026-12-24 : l'iframe du SDK (v0.135.0) charge un pixel de télémétrie `static.scarf.sh` dont l'en-tête Referer contient le `client_secret`. Un tiers apprend donc un secret qui permet de régler ce paiement et d'en lire l'état. Même SDK sur le web. | nginx devant le serveur du SDK (staging) : `sub_filter` qui retire l'adresse du pixel de la page · CSP `img-src` sans static.scarf.sh si une autre version le réintroduit · `Referrer-Policy: no-referrer`. Limite : la pile de développement locale sert le SDK sans nginx (secret de test seulement) | Couvert  |
 
 ---
 
@@ -119,3 +119,4 @@ Les flux de données suivants traversent le périmètre de l'application :
 | 2026-12-19 | 0.5     | P2     | Tests ajoutés pour T02, T13, T14 et T27 (`test_menaces_automatisees.py`) ; limite de débit propre au webhook (T13) ; 24 menaces sur 27 couvertes, T18, T24 et T26 vérifiées à la main |
 | 2026-12-20 | 0.6     | P2     | T18 couvert par un test navigateur (`tests-navigateur/test_t18_csp_paiement.py`, workflow `csp-navigateur.yml`) : la CSP de `nginx.conf.template` bloque script étranger, script inline, fetch, image, formulaire et iframe vers un autre domaine ; 25 menaces sur 27 couvertes. T24 reste partiel (la bascule vers un second processeur est un réglage Hyperswitch, non testé) et T26 aussi (SSO Keycloak, hors application) |
 | 2026-12-24 | 0.7     | P2     | Application mobile reprise : flux 4 ter (paiement dans le navigateur du téléphone) ; T28 à T31 (lien de paiement, retour dans l'app, redirections, reçus) couverts ; T32 (télémétrie du SDK Hyperswitch qui reçoit le `client_secret`) constaté pendant l'essai et ouvert ; 30 menaces sur 32 couvertes |
+| 2026-12-25 | 0.8     | P2     | T32 couvert : nginx retire le pixel de télémétrie du SDK Hyperswitch et pose une CSP `img-src` sans static.scarf.sh sur le serveur du SDK, test navigateur `test_t32_pixel_scarf.py` ; 30 menaces sur 32 couvertes (restent partielles T24 et T26) |
