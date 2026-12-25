@@ -125,7 +125,10 @@ Sur la VM, le site est sur le port 8080 et Hyperswitch tourne à côté, sur la 
        pull_policy: missing
        environment:
          - ENV_BACKEND_URL=http://<IP_VM>:8090
+         - ENV_SDK_URL=http://<IP_VM>:9050
    ```
+
+   Sans `ENV_SDK_URL`, `HyperLoader.js` se charge mais ouvre l'iframe de carte sur `http://localhost:9050`, c'est-à-dire sur le poste du client : le formulaire reste vide.
 
    Dans `config/dashboard.toml`, remplacer `http://localhost:8080` par `http://<IP_VM>:8090` et `http://localhost:9050` par `http://<IP_VM>:9050`, pour que le Control Center fonctionne depuis un autre poste.
 4. **Clés propres au staging** : créer un compte, un marchand, un connecteur et des clés dans le Control Center de la VM (section 3). Ne jamais réutiliser les clés d'un poste de développement. Les écrire directement dans le `.env` de la VM, sans les faire passer par un chat ou un e-mail.
@@ -140,7 +143,11 @@ Sur la VM, le site est sur le port 8080 et Hyperswitch tourne à côté, sur la 
 
    `HYPERSWITCH_BASE_URL` garde le port interne 8080 : le backend parle à Hyperswitch par le réseau Docker. La CSP de nginx reprend automatiquement les deux adresses `VITE_HYPERSWITCH_*`.
 6. **Profil et webhook** : section 4, adresse du webhook inchangée (`http://secondemand-backend:8000/api/payments/webhook/`, par le réseau Docker).
-7. **Lancer** avec le fichier `docker-compose.hyperswitch.yml` (section 5). Le déploiement `cd-staging.yml` doit utiliser la même commande pour garder le paiement.
+7. **Avec HTTPS** (`docker-compose.https.yml`) : utiliser les noms publics à la place des adresses `http://<IP_VM>:…`, sinon le navigateur bloque le contenu mixte.
+   - `docker-compose.override.yml` de Hyperswitch : `ENV_SDK_URL=https://<SDK_DOMAIN>` et `ENV_BACKEND_URL=https://<API_DOMAIN>`, puis `docker compose up -d hyperswitch-web` (le SDK recompile au démarrage).
+   - `.env` de la VM : `VITE_HYPERSWITCH_SDK_URL=https://<SDK_DOMAIN>` et `VITE_HYPERSWITCH_API_URL=https://<API_DOMAIN>`.
+   - Contrôle : `curl -I https://<SDK_DOMAIN>/HyperLoader.js` répond 200. Une réponse 403 « Invalid Host header » signifie que nginx n'envoie pas `Host: localhost:9050` au SDK : recréer le conteneur nginx, qui ne lit sa configuration qu'au démarrage.
+8. **Lancer** avec le fichier `docker-compose.hyperswitch.yml` (section 5). Le déploiement `cd-staging.yml` doit utiliser la même commande pour garder le paiement.
 
 ## 7. Vérifications
 
