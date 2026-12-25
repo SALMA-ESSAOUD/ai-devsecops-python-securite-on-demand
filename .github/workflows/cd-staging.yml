@@ -35,6 +35,8 @@ on:
       - "backend/**"
       - "web/**"
       - "docker-compose.yml"
+      - "docker-compose.https.yml"
+      - "docker-compose.hyperswitch.yml"
       - "infra/**"
       - ".github/workflows/cd-staging.yml"
   workflow_dispatch:
