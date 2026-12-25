@@ -25,3 +25,13 @@ CSRF_COOKIE_SECURE = True
 SECURE_HSTS_SECONDS = 31536000
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 SECURE_HSTS_PRELOAD = True
+
+# Le TLS est terminé par notre nginx HTTPS (infra/nginx/nginx-https.conf.template),
+# qui transmet X-Forwarded-Proto: https ; le nginx de base ne retient que cette
+# valeur exacte (map $proto_effectif dans nginx.conf.template). Sans ce réglage,
+# Django croirait recevoir du HTTP derrière le proxy et SECURE_SSL_REDIRECT
+# bouclerait. Faire confiance à cet en-tête n'est sûr que parce que le port
+# 8080 n'est publié que sur 127.0.0.1 (docker-compose.https.yml) : de
+# l'extérieur, seul notre nginx HTTPS peut joindre Django, et il écrase
+# l'en-tête. Si un jour un autre proxy est ajouté devant, revoir ce réglage.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
