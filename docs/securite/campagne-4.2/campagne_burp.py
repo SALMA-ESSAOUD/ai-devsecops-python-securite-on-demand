@@ -134,6 +134,9 @@ for email, (mdp, role) in COMPTES.items():
         u = (User.objects.create_superuser if role == "admin" else User.objects.create_user)(email=email, password=mdp)
     users[email] = u
 a, b, adm = users["client-a@test.local"], users["client-b@test.local"], users["admin@test.local"]
+# Depuis la PR 112 (T25), toute fonction admin exige une MFA confirmée :
+# l'administrateur de test reçoit un appareil TOTP confirmé, comme en production.
+TOTPDevice.objects.get_or_create(user=adm, name="totp", defaults={"confirmed": True})
 
 offre = Offre.objects.filter(active=True).order_by("prix_centimes").first()
 if offre is None:
