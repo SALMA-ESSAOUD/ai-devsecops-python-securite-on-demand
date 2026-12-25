@@ -26,6 +26,12 @@
 # X-Forwarded-Proto).
 
 services:
+  backend:
+    environment:
+      # Deux passages nginx en HTTPS (443 puis 80 interne) : sans cela,
+      # DRF retient 127.0.0.1 pour tous les clients (limite de connexion
+      # partagée, IP d'audit fausse).
+      NUM_PROXIES: "2"
   nginx:
     ports: !override
       # 80 -> serveur de redirection + défi ACME (listen 8081 du template)
