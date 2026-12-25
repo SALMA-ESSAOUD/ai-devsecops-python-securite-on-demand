@@ -85,29 +85,55 @@ jobs:
           if [ ! -d .git ]; then
             git clone https://github.com/SALMA-ESSAOUD/ai-devsecops-python-securite-on-demand.git .
           fi
+          # Refuser de déployer par-dessus des modifications locales non
+          # commitées : c'est ainsi que le HTTPS local de la VM a été perdu
+          # le 20 décembre 2026. Sauvegarder le diff, aligner sur le dépôt,
+          # puis relancer. Le .env (non suivi) n'est pas concerné.
+          if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+            echo "ERREUR : modifications locales non commitées sur la VM :"
+            git status --porcelain --untracked-files=no
+            echo "Sauvegarder (git diff > ~/avant-alignement.patch), aligner sur main, relancer."
+            exit 1
+          fi
           git pull origin main
           # Le .env de staging est déjà sur la VM (créé une fois à la main,
           # jamais committé). On ne l'écrase pas.
+          compose_files=(-f docker-compose.yml)
           # Paiement : si Hyperswitch tourne sur la VM (réseau Docker
           # hyperswitch_router_net), le backend le rejoint (TP2, voir
           # docs/securite/PAIEMENT_HYPERSWITCH.md, section 6).
           if docker network inspect hyperswitch_router_net > /dev/null 2>&1; then
-            docker compose -f docker-compose.yml -f docker-compose.hyperswitch.yml up -d --build
-          else
-            docker compose up -d --build
+            compose_files+=(-f docker-compose.hyperswitch.yml)
           fi
+          # HTTPS : overlay inclus seulement si les certificats existent sur
+          # la VM, sinon nginx ne démarrerait pas (Restarting (1)).
+          https_actif=0
+          if [ -f docker-compose.https.yml ] && ls /etc/letsencrypt/live/*/fullchain.pem > /dev/null 2>&1; then
+            compose_files+=(-f docker-compose.https.yml)
+            https_actif=1
+          else
+            echo "::warning::Certificats absents : déploiement HTTP seulement, le site public HTTPS ne répondra pas."
+          fi
+          docker compose "${compose_files[@]}" up -d --build
           # Attendre que le site réponde (nginx -> backend /api/health/).
           for i in $(seq 1 24); do
             if curl -fsS http://localhost:8080/api/health/ > /dev/null 2>&1; then
-              echo "Staging OK : /api/health/ répond."
+              echo "Staging OK : /api/health/ répond en HTTP local."
+              if [ "$https_actif" = "1" ]; then
+                domaine=$(grep -E '^SITE_DOMAIN=' .env | cut -d= -f2- | tr -d '\r')
+                if [ -n "$domaine" ]; then
+                  curl -fsS --resolve "$domaine:443:127.0.0.1" "https://$domaine/api/health/" > /dev/null
+                  echo "Staging OK : /api/health/ répond en HTTPS ($domaine)."
+                fi
+              fi
               exit 0
             fi
             echo "Attente du backend... ($i/24)"
             sleep 5
           done
           echo "ERREUR : le staging ne répond pas après 2 minutes."
-          docker compose ps
-          docker compose logs --tail 50 backend
+          docker compose "${compose_files[@]}" ps
+          docker compose "${compose_files[@]}" logs --tail 50 nginx backend
           exit 1
           EOF
 

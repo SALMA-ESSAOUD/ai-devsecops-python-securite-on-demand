@@ -72,6 +72,25 @@ resource "aws_security_group" "staging" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
+  # HTTPS public du staging (docker-compose.https.yml). Le port 80 ne sert
+  # qu'à la redirection vers HTTPS et au défi ACME de Let's Encrypt.
+  #checkov:skip=CKV_AWS_260:port 80 = redirection HTTPS et ACME uniquement, aucune page servie en clair
+  ingress {
+    description = "HTTP : redirection HTTPS et defi ACME Let's Encrypt"
+    from_port   = 80
+    to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  ingress {
+    description = "Site SecOnDemand en HTTPS (nginx, certificats sslip.io)"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
   ingress {
     description = "Grafana depuis l adresse de la personne qui deploie"
     from_port   = 3000
