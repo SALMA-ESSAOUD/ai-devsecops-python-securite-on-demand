@@ -117,6 +117,12 @@ jobs:
             echo "::warning::Certificats absents : déploiement HTTP seulement, le site public HTTPS ne répondra pas."
           fi
           docker compose "${compose_files[@]}" up -d --build
+          # nginx ne lit ses templates (infra/nginx/) qu'au démarrage, et
+          # « up » ne recrée pas un conteneur quand seul le contenu d'un
+          # fichier monté change : sans cette ligne, une correction nginx
+          # fusionnée n'est pas appliquée (cas de la PR 140). Coupure de
+          # quelques secondes.
+          docker compose "${compose_files[@]}" up -d --no-deps --force-recreate nginx
           # Attendre que le site réponde (nginx -> backend /api/health/).
           for i in $(seq 1 24); do
             if curl -fsS http://localhost:8080/api/health/ > /dev/null 2>&1; then
