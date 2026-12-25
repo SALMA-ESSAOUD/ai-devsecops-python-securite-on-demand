@@ -21,7 +21,7 @@ le même essai sur Android.
 | M4 | Validation des entrées et sorties | P3, avec P2 pour le paiement | Couvert |
 | M5 | Communication non sécurisée | P4 | Couvert |
 | M6 | Protection de la vie privée | P3 | Couvert (essai sur Android à faire) |
-| M7 | Protection du binaire | P4 | Couvert (MobSF en CI) |
+| M7 | Protection du binaire | P4 | Partiellement couvert (scan MobSF en CI, premier rapport et tri à faire) |
 | M8 | Mauvaise configuration | P4 | Couvert |
 | M9 | Stockage des données | P1 | Couvert |
 | M10 | Cryptographie insuffisante | P2 | Couvert |
@@ -121,9 +121,16 @@ l'utilisateur. Ce lecteur peut en garder une copie, hors du contrôle de l'app.
 
 ## M7 : protection du binaire (P4)
 
-Build Android de production et analyse MobSF de l'APK dans `mobile.yml`.
-Le tri des résultats MobSF sera ajouté ici quand le premier rapport sera
-disponible.
+Build Android de production dans `mobile.yml`, puis analyse MobSF de l'APK
+release : envoi de l'APK à MobSF, scan, rapports JSON et PDF gardés en
+artefact du workflow (`mobsf-report`, 14 jours). Le job échoue si l'upload
+ou le scan échoue ; les résultats ne bloquent pas encore la CI.
+
+Statut honnête : tant que le premier rapport n'a pas été produit et trié
+ici (score, vrais positifs, faux positifs, corrections), M7 est
+« partiellement couvert », pas « couvert ». Après le tri, repasser le
+statut à « Couvert » avec la date du rapport et décider d'un seuil
+bloquant éventuel.
 
 ## M8 : mauvaise configuration (P4)
 
