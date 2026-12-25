@@ -46,7 +46,9 @@ ne contenait le secret, et les journaux des conteneurs n'en ont aucune trace.
 Limite constatée pendant cet essai, menace T32 : l'iframe du SDK Hyperswitch
 charge un pixel de télémétrie (`static.scarf.sh`) dont le Referer contient ce
 secret. Le problème vient du SDK, pas de l'app, et touche aussi la page web.
-Piste : servir un SDK sans télémétrie, ou ajouter une CSP au serveur du SDK.
+Corrigé le 2026-12-25 sur le staging : nginx retire le pixel de la page du SDK
+et y pose une CSP `img-src` sans static.scarf.sh (test
+`tests-navigateur/test_t32_pixel_scarf.py`).
 
 ## M2 : chaîne d'approvisionnement (P4)
 
@@ -156,6 +158,37 @@ L'app ne fait aucune cryptographie maison et ne manipule aucune donnée de carte
 - **Clés** : aucune clé dans l'app. La clé publique Hyperswitch reste côté web ;
   la clé secrète reste côté serveur (T21).
 
+## Tri du rapport MobSF (2026-12-25, P2)
+
+Rapport : APK release `ma.secondemand.app` 1.0.0, produit par `mobile.yml` le
+2026-12-25 (run 51836122456, commit `f84d2ff`, artefact `mobsf-report`).
+Score MobSF : 43/100. Aucun traceur, aucun composant exporté hors bibliothèque,
+aucun trafic en clair autorisé par la configuration réseau.
+
+Le score est bas surtout à cause de règles qui visent le code des bibliothèques
+(React Native, Expo, OkHttp) et non le nôtre. Chaque constat est classé
+ci-dessous.
+
+| Constat MobSF | Gravité | Verdict | Explication et suite |
+|---|---|---|---|
+| APK signé avec le certificat de debug, en SHA1withRSA | Élevée | Vrai positif, accepté pour le projet | La CI signe l'APK avec la clé de debug générée par Expo : il sert à l'analyse, il n'est publié nulle part. Avant toute diffusion : clé de signature propre en secret GitHub, signature v2/v3 en SHA-256 (P4). |
+| Installation possible sur Android 7 (`minSdk 24`) | Élevée | Vrai positif, accepté | Valeur par défaut d'Expo SDK 58. Le risque vient des failles non corrigées du téléphone ; nos protections restent côté serveur. À relever si l'app est diffusée. |
+| Permission `SYSTEM_ALERT_WINDOW` (dangereuse) | Point chaud | **Vrai positif, corrigé** | Ajoutée par React Native pour le menu de développement ; l'app ne s'en sert pas. Retirée du manifeste par `blockedPermissions` dans `app.json`. |
+| Chiffrement CBC avec bourrage PKCS5/7 | Élevée | Faux positif pour notre usage | Classe d'une bibliothèque (`pz.java`, code obfusqué). Notre code ne fait aucun chiffrement (M10) ; les jetons sont protégés par le Keystore Android via `expo-secure-store`. |
+| WebView non sûre, accès aux fichiers depuis une URL | Moyenne | Faux positif | Module `expo/modules/webview/DomWebView` livré avec Expo, jamais utilisé : l'app n'a aucune WebView. Le paiement s'ouvre dans le navigateur du système (Custom Tab). |
+| `taskAffinity` sur `BrowserProxyActivity` | Moyenne | Accepté, risque faible | Activité d'`expo-web-browser`, qui ouvre la page de paiement (P2). L'adresse transmise contient le `client_secret` dans le fragment `#cs=` ; il ne vaut que pour une commande au montant fixé par le serveur, et le paiement n'est reconnu qu'après le webhook signé (T28, T29). |
+| Récepteur `ProfileInstallReceiver` exporté | Moyenne | Faux positif | Composant AndroidX protégé par la permission `DUMP`, réservée au système. |
+| Exécution dynamique de JavaScript (`eval`, `new Function`) | Moyenne | Faux positif | Présente dans le code de React Native et de ses bibliothèques au sein du bundle Hermes. Aucun `eval` ni `new Function` dans `mobile/src` ni `mobile/app`. |
+| URL HTTP en clair dans le bundle | Moyenne | Faux positif | Chaînes comme `http://www.w3.org` ou des noms de schémas, jamais appelées. Le client API refuse toute adresse qui n'est pas en HTTPS (M5). |
+| « Secrets codés en dur » (1 045 chaînes) | Moyenne | Faux positif | Tables hexadécimales et symboles C++ de Hermes. Aucune clé d'API, aucun jeton, aucun mot de passe : vérifié en cherchant `pk_`, `sk_`, `snd_`, `secret`, `password`, `eyJ`. |
+| SHA-1, MD5, aléatoire non sûr, fichiers temporaires, stockage externe, adresse IP, journaux | Faible à moyenne | Faux positifs | Code des bibliothèques (Expo FileSystem, Reanimated, OkHttp, code obfusqué). Notre code ne s'en sert pas ; le stockage externe est bloqué dans le manifeste (M6), et ESLint `no-console` interdit les journaux. |
+| Épinglage de certificat détecté | Sûr | Information | Classes d'OkHttp. L'app n'épingle pas de certificat : elle s'appuie sur TLS et sur les autorités du système. |
+
+Bilan : un vrai positif corrigé (`SYSTEM_ALERT_WINDOW`), deux vrais positifs
+acceptés pour une app non diffusée (signature de debug, `minSdk 24`), et aucun
+constat dans le code écrit par l'équipe. Une fois la signature de production en
+place, le score peut servir de seuil bloquant en CI.
+
 ## Essai bout en bout du paiement mobile (2026-12-24)
 
 Sur la pile locale (`http://localhost:8088`, Hyperswitch local), avec un compte
@@ -171,7 +204,8 @@ client de test :
    `REC-20261224-0001` apparaît dans `/api/payments/recus/`.
 
 Hôtes ayant reçu le `client_secret` pendant l'essai : Hyperswitch (API 8080, SDK
-9050, journalisation 3103) et `static.scarf.sh` (T32). Notre serveur : aucun.
+9050, journalisation 3103) et `static.scarf.sh` (T32, corrigé depuis sur le
+staging). Notre serveur : aucun.
 
 ## Essai du catalogue, des commandes et du rapport sur iPhone (2026-12-24)
 

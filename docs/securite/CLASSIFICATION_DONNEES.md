@@ -56,8 +56,10 @@ aucune donnée de niveau N2 ou N3, et c'est le jeton lui-même qui est classé N
   django-otp. Le chiffrement du volume Postgres relève de l'hébergement (P4).
 - **Historique du chatbot** : conservé sans limite de durée. Une purge à
   90 jours, comme pour le journal d'audit, alignerait la rétention N2.
-- **T32** : le module de paiement Hyperswitch envoie un pixel de télémétrie à
-  static.scarf.sh avec le `client_secret` dans le Referer (ASVS V14.2.3, voir
-  le modèle de menaces).
+- **T32** (corrigé le 2026-12-25 sur le staging) : le module de paiement
+  Hyperswitch envoyait un pixel de télémétrie à static.scarf.sh avec le
+  `client_secret` dans le Referer. nginx retire ce pixel et le bloque par CSP ;
+  la pile de développement locale, sans nginx devant le SDK, reste exposée
+  avec des secrets de test (ASVS V14.2.3).
 
 Ces écarts sont suivis dans [ASVS.md](ASVS.md).

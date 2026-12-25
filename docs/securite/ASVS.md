@@ -204,7 +204,7 @@ sensibles), V15 (dépendances et architecture) et V16 (journaux et erreurs).
 Les lignes correspondantes sont remplies dans le fichier Excel ; l'onglet
 STATISTICS reste réglé sur le niveau 1.
 
-**Résultat : 37 Pass et 3 Fail sur 40 exigences (92 %).**
+**Résultat : 38 Pass et 2 Fail sur 40 exigences (95 %).**
 
 La première évaluation donnait 31 Pass sur 40. Six écarts ont été comblés
 le 2026-12-24 :
@@ -218,10 +218,14 @@ le 2026-12-24 :
 - en passant, un délai d'attente sur l'appel Groq du chatbot, qui pouvait
   bloquer un worker au-delà du timeout de gunicorn (V15.2.2).
 
+Le 2026-12-25, T32 a été corrigé à son tour : nginx retire de la page du SDK
+Hyperswitch le pixel de télémétrie qui recevait le `client_secret`, et le
+bloque par CSP (V14.2.3).
+
 | Chapitre | Pass | Fail |
 |---|---|---|
 | V2. Validation et logique métier | 7 | 0 |
-| V14. Protection des données | 6 | 1 |
+| V14. Protection des données | 7 | 0 |
 | V15. Code et architecture | 10 | 0 |
 | V16. Journalisation et erreurs | 14 | 2 |
 
@@ -229,13 +233,11 @@ le 2026-12-24 :
 
 | Exigence | Écart | Porteur |
 |---|---|---|
-| V14.2.3 | T32 : le SDK web Hyperswitch (v0.135.0) charge un pixel de télémétrie static.scarf.sh dont le Referer contient le client_secret (constat Playwright du 2026-12-24). Correctif : SDK sans télémétrie ou CSP sur le serveur du SDK. | P2 |
 | V16.4.2 | Journal d'audit en lecture seule seulement par convention (commentaire dans audit/models.py) : aucune contrainte en base n'empêche UPDATE ou DELETE. | P1/P4 |
 | V16.4.3 | Journaux restés sur l'hôte des conteneurs ; pas d'envoi vers un système séparé (Loki ou autre). Seules les métriques partent vers Prometheus/Grafana. | P4 |
 
-T32 attend une version du SDK sans télémétrie (ou une CSP posée sur le
-serveur du SDK) ; l'immuabilité du journal et son envoi vers un système
-séparé relèvent de P1 et P4.
+T32 (V14.2.3) est corrigé depuis le 2026-12-25 ; l'immuabilité du journal
+et son envoi vers un système séparé relèvent de P1 et P4.
 
 ### Détail du niveau 2
 
@@ -258,7 +260,7 @@ séparé relèvent de P1 et P4.
 | V14.1.1 | Pass | Données classées en quatre niveaux (N3 Secret à N0 Public), JWT compris : docs/securite/CLASSIFICATION_DONNEES.md. | P2 |
 | V14.1.2 | Pass | Exigences par niveau (chiffrement, intégrité, accès, journalisation, cache, tiers, rétention) : docs/securite/CLASSIFICATION_DONNEES.md, section « Règles par niveau ». | P2 |
 | V14.2.2 | Pass | Aucun cache serveur des données sensibles : DatabaseCache ne sert qu'aux compteurs (clés hachées, auth/verrouillage.py) ; rapports servis en no-store. | P2/P3 |
-| V14.2.3 | Fail | T32 : le SDK web Hyperswitch (v0.135.0) charge un pixel de télémétrie static.scarf.sh dont le Referer contient le client_secret (constat Playwright du 2026-12-24). Correctif : SDK sans télémétrie ou CSP sur le serveur du SDK. | P2 |
+| V14.2.3 | Pass | Sur le staging, nginx devant le SDK Hyperswitch retire le pixel static.scarf.sh (sub_filter) et pose une CSP img-src sans scarf ; test Chromium tests-navigateur/test_t32_pixel_scarf.py (T32). Limite : pile locale de développement sans nginx devant le SDK. | P2 |
 | V14.2.4 | Pass | Contrôles appliqués : chiffrement AES-GCM des rapports, filtre FiltreDonneesSensibles sur tous les journaux, purge de l'audit à 90 jours (purger_journal_audit), accès à l'audit réservé aux admins. | P2/P1 |
 | V14.3.2 | Pass | Cache-Control: no-store sur toutes les réponses /api/ (infra/nginx/nginx.conf.template), dont le client_secret ; vérifié en local le 2026-12-24. | P2/P4 |
 | V14.3.3 | Pass | localStorage du web : uniquement les jetons de session (exception admise) ; mobile : jetons dans le Keystore. | P1 |
