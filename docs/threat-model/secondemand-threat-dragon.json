@@ -1,0 +1,1836 @@
+{
+  "version": "2.6.2",
+  "summary": {
+    "title": "SecOnDemand : modèle de menaces STRIDE",
+    "owner": "Imane Arrach (P2)",
+    "description": "Version graphique de docs/threat-model/THREAT_MODEL.md (v0.9, 32 menaces). Les numéros T01 à T32 sont les mêmes que dans TRACEABILITY.md.",
+    "id": 0
+  },
+  "detail": {
+    "contributors": [
+      {
+        "name": "Hind Zabrati"
+      },
+      {
+        "name": "Imane Arrach"
+      },
+      {
+        "name": "Salma Bender"
+      },
+      {
+        "name": "Salma Essaoud"
+      }
+    ],
+    "diagrams": [
+      {
+        "id": 0,
+        "title": "Flux de données et menaces",
+        "description": "Site, application mobile, API, paiement Hyperswitch et pipeline.",
+        "diagramType": "STRIDE",
+        "placeholder": "Diagramme STRIDE",
+        "thumbnail": "./public/content/images/thumbnail.stride.jpg",
+        "version": "2.6.2",
+        "cells": [
+          {
+            "position": {
+              "x": 430,
+              "y": 30
+            },
+            "size": {
+              "width": 700,
+              "height": 660
+            },
+            "attrs": {
+              "label": {
+                "text": "Docker Compose SecOnDemand"
+              }
+            },
+            "visible": true,
+            "shape": "trust-boundary-box",
+            "id": "aedae546-ea65-5d6b-8d51-2cc533beb20f",
+            "zIndex": -1,
+            "data": {
+              "type": "tm.BoundaryBox",
+              "name": "Docker Compose SecOnDemand",
+              "description": "",
+              "isTrustBoundary": true,
+              "hasOpenThreats": false
+            }
+          },
+          {
+            "position": {
+              "x": 1240,
+              "y": 30
+            },
+            "size": {
+              "width": 310,
+              "height": 660
+            },
+            "attrs": {
+              "label": {
+                "text": "Hyperswitch (mode test)"
+              }
+            },
+            "visible": true,
+            "shape": "trust-boundary-box",
+            "id": "564f9612-d04f-5f1b-9015-9e5de8a86a8a",
+            "zIndex": -1,
+            "data": {
+              "type": "tm.BoundaryBox",
+              "name": "Hyperswitch (mode test)",
+              "description": "",
+              "isTrustBoundary": true,
+              "hasOpenThreats": false
+            }
+          },
+          {
+            "position": {
+              "x": 40,
+              "y": 60
+            },
+            "size": {
+              "width": 150,
+              "height": 80
+            },
+            "attrs": {
+              "text": {
+                "text": "Application\nmobile"
+              },
+              "body": {
+                "stroke": "#333333",
+                "strokeWidth": 1.5,
+                "strokeDasharray": null
+              }
+            },
+            "visible": true,
+            "shape": "actor",
+            "zIndex": 11,
+            "id": "3889220e-d490-5c85-92ab-d6bd76614939",
+            "data": {
+              "type": "tm.Actor",
+              "name": "Application mobile",
+              "description": "Application Expo / React Native, cliente de la même API.",
+              "outOfScope": false,
+              "isTrustBoundary": false,
+              "reasonOutOfScope": "",
+              "threats": [
+                {
+                  "id": "0203a5d0-142a-5eb8-adcc-ef692c96cdee",
+                  "number": 30,
+                  "title": "T30 : Redirection vers un autre serveur",
+                  "type": "Spoofing",
+                  "modelType": "STRIDE",
+                  "status": "Mitigated",
+                  "severity": "Medium",
+                  "score": "",
+                  "description": "Hameçonnage ou fuite du jeton : l'app ouvrirait une page de paiement ou suivrait un lien « page suivante » fourni par une réponse, vers un autre serveur.",
+                  "mitigation": "Page de paiement construite sur l'adresse HTTPS configurée seulement (API_BASE_URL) · identifiants vérifiés (UUID) · adresse de retour fixe (pas de redirection ouverte) · lien de pagination suivi seulement s'il pointe vers notre API"
+                }
+              ],
+              "hasOpenThreats": false,
+              "providesAuthentication": false
+            }
+          },
+          {
+            "position": {
+              "x": 40,
+              "y": 280
+            },
+            "size": {
+              "width": 150,
+              "height": 80
+            },
+            "attrs": {
+              "text": {
+                "text": "Client\n(navigateur)"
+              },
+              "body": {
+                "stroke": "#333333",
+                "strokeWidth": 1.5,
+                "strokeDasharray": null
+              }
+            },
+            "visible": true,
+            "shape": "actor",
+            "zIndex": 12,
+            "id": "14fd1b0f-bb31-50b5-a75d-48f79ee78f73",
+            "data": {
+              "type": "tm.Actor",
+              "name": "Client (navigateur)",
+              "description": "Client connecté depuis le site web.",
+              "outOfScope": false,
+              "isTrustBoundary": false,
+              "reasonOutOfScope": "",
+              "threats": [
+                {
+                  "id": "9851dbcc-e687-57a2-b661-9a0df0eaf937",
+                  "number": 2,
+                  "title": "T02 : Vol de jeton JWT",
+                  "type": "Spoofing",
+                  "modelType": "STRIDE",
+                  "status": "Mitigated",
+                  "severity": "High",
+                  "score": "",
+                  "description": "Vol de token d'accès JWT par XSS ou interception réseau.",
+                  "mitigation": "Durée de vie 15 min · rotation des refresh tokens · blacklist après rotation"
+                }
+              ],
+              "hasOpenThreats": false,
+              "providesAuthentication": false
+            }
+          },
+          {
+            "position": {
+              "x": 40,
+              "y": 520
+            },
+            "size": {
+              "width": 150,
+              "height": 80
+            },
+            "attrs": {
+              "text": {
+                "text": "Administrateur"
+              },
+              "body": {
+                "stroke": "#333333",
+                "strokeWidth": 1.5,
+                "strokeDasharray": null
+              }
+            },
+            "visible": true,
+            "shape": "actor",
+            "zIndex": 13,
+            "id": "5f72e789-3b48-5e5e-82d5-5562f4143d33",
+            "data": {
+              "type": "tm.Actor",
+              "name": "Administrateur",
+              "description": "Compte avec le rôle administrateur, MFA obligatoire.",
+              "outOfScope": false,
+              "isTrustBoundary": false,
+              "reasonOutOfScope": "",
+              "threats": [
+                {
+                  "id": "a6a83364-d1e5-597f-9245-d3a44b7266b3",
+                  "number": 25,
+                  "title": "T25 : Vol d'un compte administrateur",
+                  "type": "Spoofing",
+                  "modelType": "STRIDE",
+                  "status": "Mitigated",
+                  "severity": "High",
+                  "score": "",
+                  "description": "Vol du mot de passe d'un administrateur (hameçonnage, réutilisation) : l'attaquant rembourse des commandes, change l'état des missions et lit tous les rapports.",
+                  "mitigation": "Rôle admin jamais attribué par l'inscription (création en ligne de commande seulement) · journal d'audit des connexions et des remboursements · MFA TOTP disponible ; MFA demandée à la connexion et obligatoire pour le rôle admin (PR 48 de P1, fusionnée)"
+                }
+              ],
+              "hasOpenThreats": false,
+              "providesAuthentication": false
+            }
+          },
+          {
+            "position": {
+              "x": 480,
+              "y": 90
+            },
+            "size": {
+              "width": 120,
+              "height": 120
+            },
+            "attrs": {
+              "text": {
+                "text": "Page de\npaiement"
+              },
+              "body": {
+                "stroke": "#333333",
+                "strokeWidth": 1.5,
+                "strokeDasharray": null
+              }
+            },
+            "visible": true,
+            "shape": "process",
+            "zIndex": 14,
+            "id": "e6bf2b97-cec4-5954-9bef-0900c6426d05",
+            "data": {
+              "type": "tm.Process",
+              "name": "Page de paiement",
+              "description": "Page servie par nginx ; les champs de carte sont dans l'iframe du SDK.",
+              "outOfScope": false,
+              "isTrustBoundary": false,
+              "reasonOutOfScope": "",
+              "threats": [
+                {
+                  "id": "d63f83b9-d5ea-592b-90b8-5cda75602e66",
+                  "number": 18,
+                  "title": "T18 : Script injecté dans la page de paiement",
+                  "type": "Information disclosure",
+                  "modelType": "STRIDE",
+                  "status": "Mitigated",
+                  "severity": "High",
+                  "score": "",
+                  "description": "Script malveillant injecté (bibliothèque tierce compromise) qui copie les données de carte saisies et les envoie à l'attaquant (TP2 partie 4).",
+                  "mitigation": "Champs de carte dans l'iframe du SDK (illisibles par la page) · CSP script-src/connect-src/frame-src restreints · aucune bibliothèque de paiement npm"
+                }
+              ],
+              "hasOpenThreats": false,
+              "isWebApplication": true,
+              "handlesCardPayment": false
+            }
+          },
+          {
+            "position": {
+              "x": 480,
+              "y": 310
+            },
+            "size": {
+              "width": 120,
+              "height": 120
+            },
+            "attrs": {
+              "text": {
+                "text": "nginx"
+              },
+              "body": {
+                "stroke": "#333333",
+                "strokeWidth": 1.5,
+                "strokeDasharray": null
+              }
+            },
+            "visible": true,
+            "shape": "process",
+            "zIndex": 15,
+            "id": "a92ef35f-b839-5638-8c86-5933b1552dbf",
+            "data": {
+              "type": "tm.Process",
+              "name": "nginx",
+              "description": "Seul point d'entrée : TLS, CSP et en-têtes de sécurité.",
+              "outOfScope": false,
+              "isTrustBoundary": false,
+              "reasonOutOfScope": "",
+              "threats": [],
+              "hasOpenThreats": false,
+              "isWebApplication": true
+            }
+          },
+          {
+            "position": {
+              "x": 740,
+              "y": 300
+            },
+            "size": {
+              "width": 140,
+              "height": 140
+            },
+            "attrs": {
+              "text": {
+                "text": "API Django"
+              },
+              "body": {
+                "stroke": "#333333",
+                "strokeWidth": 1.5,
+                "strokeDasharray": null
+              }
+            },
+            "visible": true,
+            "shape": "process",
+            "zIndex": 16,
+            "id": "9f91e5bb-a081-5e15-b913-fd0e7f4610a6",
+            "data": {
+              "type": "tm.Process",
+              "name": "API Django",
+              "description": "API REST : comptes, commandes, paiements, reçus, rapports, administration.",
+              "outOfScope": false,
+              "isTrustBoundary": false,
+              "reasonOutOfScope": "",
+              "threats": [
+                {
+                  "id": "7da32517-3af3-529a-ae9d-9e8db029ff97",
+                  "number": 1,
+                  "title": "T01 : Bourrage d'identifiants",
+                  "type": "Spoofing",
+                  "modelType": "STRIDE",
+                  "status": "Mitigated",
+                  "severity": "High",
+                  "score": "",
+                  "description": "Bourrage d'identifiants (credential stuffing) : l'attaquant essaie des milliers de paires email/mdp.",
+                  "mitigation": "Argon2 · rate-limiting 5 tentatives/15 min (LoginRateThrottle) · MFA TOTP · verrouillage après 5 échecs"
+                },
+                {
+                  "id": "2584441c-80c5-5c71-8330-16d17aceefa7",
+                  "number": 3,
+                  "title": "T03 : Falsification du contenu JWT",
+                  "type": "Tampering",
+                  "modelType": "STRIDE",
+                  "status": "Mitigated",
+                  "severity": "High",
+                  "score": "",
+                  "description": "Falsification du contenu JWT (user_id, rôle) si SECRET_KEY est compromise.",
+                  "mitigation": "SECRET_KEY depuis env, erreur explicite si absente en production · algorithme HS256"
+                },
+                {
+                  "id": "3a6db1d1-7fc0-5665-b9a4-3af38ef1744f",
+                  "number": 5,
+                  "title": "T05 : Falsification de l'état d'une commande",
+                  "type": "Tampering",
+                  "modelType": "STRIDE",
+                  "status": "Mitigated",
+                  "severity": "Medium",
+                  "score": "",
+                  "description": "Falsification du champ status d'une commande via le serializer (famille T09/T17).",
+                  "mitigation": "Champ status en lecture seule dans tous les serializers DRF"
+                },
+                {
+                  "id": "8247eb60-deef-57c2-90d5-96b87b541e06",
+                  "number": 8,
+                  "title": "T08 : Fuite d'informations techniques",
+                  "type": "Information disclosure",
+                  "modelType": "STRIDE",
+                  "status": "Mitigated",
+                  "severity": "Medium",
+                  "score": "",
+                  "description": "Fuite d'informations techniques (stack trace, DEBUG=True) dans les réponses d'erreur.",
+                  "mitigation": "DEBUG=False par défaut en production · secure_exception_handler masque les détails"
+                },
+                {
+                  "id": "72bee394-8a28-587b-a250-4a00acdc7e0c",
+                  "number": 9,
+                  "title": "T09 : Falsification de l'état ou du montant",
+                  "type": "Tampering",
+                  "modelType": "STRIDE",
+                  "status": "Mitigated",
+                  "severity": "Medium",
+                  "score": "",
+                  "description": "Falsification de status ou amount_cents via le serializer — ces champs sont en lecture seule dans tous les serializers.",
+                  "mitigation": "Champs read_only dans les serializers DRF, validation côté modèle"
+                },
+                {
+                  "id": "254a191a-f7af-5710-9a67-b31dd93bba1c",
+                  "number": 10,
+                  "title": "T10 : Escalade client vers administrateur",
+                  "type": "Elevation of privilege",
+                  "modelType": "STRIDE",
+                  "status": "Mitigated",
+                  "severity": "High",
+                  "score": "",
+                  "description": "Escalade de privilège : un client accède à des endpoints réservés aux administrateurs.",
+                  "mitigation": "IsAuthenticated par défaut · IsAdminUser sur endpoints admin · rôles explicites"
+                },
+                {
+                  "id": "465792f6-12d5-5d6c-9cc2-0888a719fe35",
+                  "number": 11,
+                  "title": "T11 : Accès aux objets d'un autre client (BOLA)",
+                  "type": "Elevation of privilege",
+                  "modelType": "STRIDE",
+                  "status": "Mitigated",
+                  "severity": "High",
+                  "score": "",
+                  "description": "Accès aux objets d'un autre client (BOLA) : un client lit ou modifie les commandes d'un autre utilisateur.",
+                  "mitigation": "Querysets filtrés par owner=request.user · UUID non devinable"
+                },
+                {
+                  "id": "aa80b0bd-1a98-5def-b8b2-d1cdb11eaad8",
+                  "number": 12,
+                  "title": "T12 : Saturation de la connexion",
+                  "type": "Denial of service",
+                  "modelType": "STRIDE",
+                  "status": "Mitigated",
+                  "severity": "Medium",
+                  "score": "",
+                  "description": "Flood de requêtes d'authentification saturant la base ou le cache.",
+                  "mitigation": "AnonRateThrottle 100/jour · LoginRateThrottle 5/15 min"
+                },
+                {
+                  "id": "e6bffe77-ca71-5496-8a41-48642d5c314a",
+                  "number": 14,
+                  "title": "T14 : Fixation de session",
+                  "type": "Spoofing",
+                  "modelType": "STRIDE",
+                  "status": "Mitigated",
+                  "severity": "Low",
+                  "score": "",
+                  "description": "Fixation de session : l'attaquant impose un token de session avant l'authentification.",
+                  "mitigation": "Rotation des refresh tokens à chaque login · blacklist après rotation"
+                },
+                {
+                  "id": "68dd5fc6-d79e-56ef-b2bd-9c0bcafba824",
+                  "number": 17,
+                  "title": "T17 : Falsification du prix",
+                  "type": "Tampering",
+                  "modelType": "STRIDE",
+                  "status": "Mitigated",
+                  "severity": "High",
+                  "score": "",
+                  "description": "Falsification de price_override ou discount_code via le serializer — champ calculé côté serveur, non modifiable par le client.",
+                  "mitigation": "Champs exclus du serializer client, recalcul serveur"
+                },
+                {
+                  "id": "5e57621e-0261-55b0-b704-6e2c870835d5",
+                  "number": 20,
+                  "title": "T20 : Montant imposé par le client",
+                  "type": "Tampering",
+                  "modelType": "STRIDE",
+                  "status": "Mitigated",
+                  "severity": "High",
+                  "score": "",
+                  "description": "Montant ou devise imposés par le client lors de la création du paiement.",
+                  "mitigation": "Montant et devise lus dans la commande côté serveur · paramètres du client ignorés"
+                },
+                {
+                  "id": "6418d55f-54d5-56c9-82a4-98414c967842",
+                  "number": 22,
+                  "title": "T22 : Remboursement non autorisé ou double",
+                  "type": "Elevation of privilege",
+                  "modelType": "STRIDE",
+                  "status": "Mitigated",
+                  "severity": "High",
+                  "score": "",
+                  "description": "Remboursement par un non-administrateur, ou double remboursement d'une même commande (y compris par deux requêtes simultanées).",
+                  "mitigation": "EstAdministrateur · verrou SELECT … FOR UPDATE · Remboursement OneToOne par commande (409) · journal d'audit succès et refus"
+                },
+                {
+                  "id": "7f618602-8fdf-5f8c-b908-f5809f123f2b",
+                  "number": 23,
+                  "title": "T23 : Test de cartes volées",
+                  "type": "Denial of service",
+                  "modelType": "STRIDE",
+                  "status": "Mitigated",
+                  "severity": "Medium",
+                  "score": "",
+                  "description": "Test de cartes volées par un robot : nombreux essais rapides de petits montants (TP2 partie 8).",
+                  "mitigation": "card_testing_guard_config du profil Hyperswitch (blocage carte + IP après 3 essais) · anti-fraude par compte client (10 créations de paiement par heure, blocage 24 h après 5 refus, HTTP 429, journal d'audit et compteur Prometheus) · surveillance des échecs dans Analytics"
+                },
+                {
+                  "id": "c3e4e496-c660-5549-86eb-403f03c3e0d7",
+                  "number": 27,
+                  "title": "T27 : Accès conservé après un départ",
+                  "type": "Elevation of privilege",
+                  "modelType": "STRIDE",
+                  "status": "Mitigated",
+                  "severity": "Medium",
+                  "score": "",
+                  "description": "Un employé parti garde l'accès : jeton ou session encore valides, compte oublié dans un des outils.",
+                  "mitigation": "SecOnDemand : is_active = False refuse tout de suite le jeton d'accès (JWTAuthentication, CHECK_USER_IS_ACTIVE) et le refresh (USER_AUTHENTICATION_RULE) · Hyperswitch : désactivation chez le fournisseur d'identité (TP3) ; une session déjà ouverte dans le Control Center dure jusqu'à son expiration"
+                },
+                {
+                  "id": "7ae13031-6d8f-598e-a823-03a429cb71c0",
+                  "number": 31,
+                  "title": "T31 : Reçus d'un autre client",
+                  "type": "Information disclosure",
+                  "modelType": "STRIDE",
+                  "status": "Mitigated",
+                  "severity": "Medium",
+                  "score": "",
+                  "description": "Un client modifie l'app (ou rejoue ses requêtes) pour lire les reçus d'un autre client.",
+                  "mitigation": "Aucun contrôle côté app : l'API filtre les reçus par propriétaire et répond 404 à l'identique pour un reçu d'autrui ou inexistant (T11)"
+                }
+              ],
+              "hasOpenThreats": false,
+              "isWebApplication": true,
+              "privilegeLevel": "utilisateur non root"
+            }
+          },
+          {
+            "position": {
+              "x": 930,
+              "y": 560
+            },
+            "size": {
+              "width": 160,
+              "height": 70
+            },
+            "attrs": {
+              "text": {
+                "text": "PostgreSQL"
+              },
+              "topLine": {
+                "stroke": "#333333",
+                "strokeWidth": 1.5,
+                "strokeDasharray": null
+              },
+              "bottomLine": {
+                "stroke": "#333333",
+                "strokeWidth": 1.5,
+                "strokeDasharray": null
+              }
+            },
+            "visible": true,
+            "shape": "store",
+            "zIndex": 17,
+            "id": "5233d653-a694-51ee-a5be-c7959af99d27",
+            "data": {
+              "type": "tm.Store",
+              "name": "PostgreSQL",
+              "description": "Utilisateurs, commandes, événements de paiement, reçus.",
+              "outOfScope": false,
+              "isTrustBoundary": false,
+              "reasonOutOfScope": "",
+              "threats": [
+                {
+                  "id": "c02d3712-5cf0-532d-9a25-9eff3dcea009",
+                  "number": 15,
+                  "title": "T15 : Accès direct à la base",
+                  "type": "Information disclosure",
+                  "modelType": "STRIDE",
+                  "status": "Mitigated",
+                  "severity": "High",
+                  "score": "",
+                  "description": "Accès direct à la base depuis l'extérieur du réseau Docker.",
+                  "mitigation": "PostgreSQL sans port exposé à l'hôte · réseau Docker isolé backend_net"
+                }
+              ],
+              "hasOpenThreats": false,
+              "storesCredentials": true
+            }
+          },
+          {
+            "position": {
+              "x": 620,
+              "y": 560
+            },
+            "size": {
+              "width": 160,
+              "height": 70
+            },
+            "attrs": {
+              "text": {
+                "text": "Journal d'audit"
+              },
+              "topLine": {
+                "stroke": "#333333",
+                "strokeWidth": 1.5,
+                "strokeDasharray": null
+              },
+              "bottomLine": {
+                "stroke": "#333333",
+                "strokeWidth": 1.5,
+                "strokeDasharray": null
+              }
+            },
+            "visible": true,
+            "shape": "store",
+            "zIndex": 18,
+            "id": "7190dc56-037c-5aef-8202-be574a6a27e7",
+            "data": {
+              "type": "tm.Store",
+              "name": "Journal d'audit",
+              "description": "Table en ajout seul.",
+              "outOfScope": false,
+              "isTrustBoundary": false,
+              "reasonOutOfScope": "",
+              "threats": [
+                {
+                  "id": "8825f176-bdb1-5887-b4d5-6fc70e88350b",
+                  "number": 6,
+                  "title": "T06 : Absence de trace d'audit",
+                  "type": "Repudiation",
+                  "modelType": "STRIDE",
+                  "status": "Mitigated",
+                  "severity": "Medium",
+                  "score": "",
+                  "description": "Absence de trace immuable sur les actions sensibles (création commande, paiement).",
+                  "mitigation": "Journal d'audit en ajout seul (déclencheur PostgreSQL), lecture réservée aux administrateurs"
+                },
+                {
+                  "id": "cd9b4d6e-d773-5b2e-83d2-75ca1d17ffb6",
+                  "number": 7,
+                  "title": "T07 : Données sensibles dans les journaux",
+                  "type": "Information disclosure",
+                  "modelType": "STRIDE",
+                  "status": "Mitigated",
+                  "severity": "Medium",
+                  "score": "",
+                  "description": "Exposition de données sensibles (mot de passe, token, données carte) dans les logs ou l'audit.",
+                  "mitigation": "Gestionnaire d'exceptions sécurisé · jamais de sérialisation de champs sensibles"
+                }
+              ],
+              "hasOpenThreats": false,
+              "isALog": true
+            }
+          },
+          {
+            "position": {
+              "x": 930,
+              "y": 90
+            },
+            "size": {
+              "width": 160,
+              "height": 70
+            },
+            "attrs": {
+              "text": {
+                "text": "Secrets (.env)"
+              },
+              "topLine": {
+                "stroke": "#333333",
+                "strokeWidth": 1.5,
+                "strokeDasharray": null
+              },
+              "bottomLine": {
+                "stroke": "#333333",
+                "strokeWidth": 1.5,
+                "strokeDasharray": null
+              }
+            },
+            "visible": true,
+            "shape": "store",
+            "zIndex": 19,
+            "id": "9d5e77c1-2634-51eb-bc93-2f9cef9fab9b",
+            "data": {
+              "type": "tm.Store",
+              "name": "Secrets (.env)",
+              "description": "Clés Hyperswitch, clé Django, mot de passe de la base.",
+              "outOfScope": false,
+              "isTrustBoundary": false,
+              "reasonOutOfScope": "",
+              "threats": [
+                {
+                  "id": "41841bc2-6e45-5f66-a3d8-a95a058c24f2",
+                  "number": 21,
+                  "title": "T21 : Vol de la clé API Hyperswitch",
+                  "type": "Information disclosure",
+                  "modelType": "STRIDE",
+                  "status": "Mitigated",
+                  "severity": "High",
+                  "score": "",
+                  "description": "Vol de la clé secrète : création de paiements, remboursements et lecture des données de paiement par l'attaquant.",
+                  "mitigation": "Clé seulement côté serveur (variable d'environnement) · jamais journalisée · rotation (ROTATION_SECRETS.md) · seule la clé publique dans le front"
+                }
+              ],
+              "hasOpenThreats": false,
+              "storesCredentials": true
+            }
+          },
+          {
+            "position": {
+              "x": 1340,
+              "y": 70
+            },
+            "size": {
+              "width": 120,
+              "height": 120
+            },
+            "attrs": {
+              "text": {
+                "text": "SDK web\n(iframe)"
+              },
+              "body": {
+                "stroke": "#333333",
+                "strokeWidth": 1.5,
+                "strokeDasharray": null
+              }
+            },
+            "visible": true,
+            "shape": "process",
+            "zIndex": 20,
+            "id": "0cf9258c-99c9-58c1-90c6-67dd12db3a63",
+            "data": {
+              "type": "tm.Process",
+              "name": "SDK web (iframe)",
+              "description": "Formulaire de carte servi par Hyperswitch.",
+              "outOfScope": false,
+              "isTrustBoundary": false,
+              "reasonOutOfScope": "",
+              "threats": [
+                {
+                  "id": "af5d192a-d8ad-589a-9c3a-ff13f749a70b",
+                  "number": 32,
+                  "title": "T32 : Télémétrie du SDK Hyperswitch",
+                  "type": "Information disclosure",
+                  "modelType": "STRIDE",
+                  "status": "Mitigated",
+                  "severity": "Medium",
+                  "score": "",
+                  "description": "Constaté le 2026-12-24 : l'iframe du SDK (v0.135.0) charge un pixel de télémétrie static.scarf.sh dont l'en-tête Referer contient le client_secret. Un tiers apprend donc un secret qui permet de régler ce paiement et d'en lire l'état. Même SDK sur le web.",
+                  "mitigation": "nginx devant le serveur du SDK (staging) : sub_filter qui retire l'adresse du pixel de la page · CSP img-src sans static.scarf.sh si une autre version le réintroduit · Referrer-Policy: no-referrer. Limite : la pile de développement locale sert le SDK sans nginx (secret de test seulement)"
+                }
+              ],
+              "hasOpenThreats": false,
+              "handlesCardPayment": true
+            }
+          },
+          {
+            "position": {
+              "x": 1330,
+              "y": 310
+            },
+            "size": {
+              "width": 130,
+              "height": 130
+            },
+            "attrs": {
+              "text": {
+                "text": "API\nHyperswitch"
+              },
+              "body": {
+                "stroke": "#333333",
+                "strokeWidth": 1.5,
+                "strokeDasharray": null
+              }
+            },
+            "visible": true,
+            "shape": "process",
+            "zIndex": 21,
+            "id": "fbea2525-e8b9-531a-8ccf-c86b18cbd635",
+            "data": {
+              "type": "tm.Process",
+              "name": "API Hyperswitch",
+              "description": "Orchestrateur de paiement, processeurs fictifs.",
+              "outOfScope": false,
+              "isTrustBoundary": false,
+              "reasonOutOfScope": "",
+              "threats": [
+                {
+                  "id": "b274a9c8-c84f-5bd5-b7cd-2805ada4cc35",
+                  "number": 19,
+                  "title": "T19 : Faux webhook avec clé volée",
+                  "type": "Spoofing",
+                  "modelType": "STRIDE",
+                  "status": "Mitigated",
+                  "severity": "High",
+                  "score": "",
+                  "description": "Faux webhook signé avec la Payment Response Hash Key volée : la commande serait livrée sans paiement (TP2 Q31).",
+                  "mitigation": "Relecture du paiement par l'API avant livraison : statut succeeded, montant, devise et commande_id doivent correspondre"
+                }
+              ],
+              "hasOpenThreats": false,
+              "handlesCardPayment": true
+            }
+          },
+          {
+            "position": {
+              "x": 1340,
+              "y": 540
+            },
+            "size": {
+              "width": 120,
+              "height": 120
+            },
+            "attrs": {
+              "text": {
+                "text": "Control\nCenter"
+              },
+              "body": {
+                "stroke": "red",
+                "strokeWidth": 2.5,
+                "strokeDasharray": null
+              }
+            },
+            "visible": true,
+            "shape": "process",
+            "zIndex": 22,
+            "id": "1a156582-489c-5e1c-96db-07ef395287a4",
+            "data": {
+              "type": "tm.Process",
+              "name": "Control Center",
+              "description": "Tableau de bord de paiement, port 9000 fermé sur le staging.",
+              "outOfScope": false,
+              "isTrustBoundary": false,
+              "reasonOutOfScope": "",
+              "threats": [
+                {
+                  "id": "16219703-f8e6-539d-8f72-2ab02ed41ba7",
+                  "number": 26,
+                  "title": "T26 : Vol d'un compte du Control Center",
+                  "type": "Spoofing",
+                  "modelType": "STRIDE",
+                  "status": "Open",
+                  "severity": "High",
+                  "score": "",
+                  "description": "Vol d'un compte d'employé du tableau de bord de paiement (ou mot de passe démo par défaut laissé actif) : consultation des transactions, remboursements, routage, création de clés API.",
+                  "mitigation": "Port 9000 fermé sur le staging (accès par tunnel SSH) · mot de passe démo à changer · SSO OpenID Connect avec MFA chez le fournisseur d'identité, politique « SSO seul » et invitation préalable obligatoire (allow_signup: false), démontrés au TP3"
+                }
+              ],
+              "hasOpenThreats": true,
+              "isWebApplication": true
+            }
+          },
+          {
+            "position": {
+              "x": 250,
+              "y": 590
+            },
+            "size": {
+              "width": 120,
+              "height": 120
+            },
+            "attrs": {
+              "text": {
+                "text": "Pipeline\nCI/CD"
+              },
+              "body": {
+                "stroke": "#333333",
+                "strokeWidth": 1.5,
+                "strokeDasharray": null
+              }
+            },
+            "visible": true,
+            "shape": "process",
+            "zIndex": 23,
+            "id": "4afc3a3a-d633-53f0-b894-7cbd0b1a3ec3",
+            "data": {
+              "type": "tm.Process",
+              "name": "Pipeline CI/CD",
+              "description": "GitHub Actions : contrôles, builds et déploiement du staging.",
+              "outOfScope": false,
+              "isTrustBoundary": false,
+              "reasonOutOfScope": "",
+              "threats": [
+                {
+                  "id": "06c6149d-d81a-56c2-b2ef-01a5968e14f0",
+                  "number": 16,
+                  "title": "T16 : Compromission de la pipeline CI",
+                  "type": "Tampering",
+                  "modelType": "STRIDE",
+                  "status": "Mitigated",
+                  "severity": "High",
+                  "score": "",
+                  "description": "Compromission du workflow CI via une action GitHub dont le tag est muté (supply-chain attack).",
+                  "mitigation": "Actions épinglées par SHA 40 caractères · CODEOWNERS obligatoire"
+                }
+              ],
+              "hasOpenThreats": false,
+              "privilegeLevel": "contents: read"
+            }
+          },
+          {
+            "shape": "flow",
+            "attrs": {
+              "line": {
+                "stroke": "#333333",
+                "strokeWidth": 1.5,
+                "targetMarker": {
+                  "name": "block"
+                },
+                "sourceMarker": {
+                  "name": "block"
+                },
+                "strokeDasharray": null
+              }
+            },
+            "width": 200,
+            "height": 100,
+            "zIndex": 24,
+            "connector": "smooth",
+            "data": {
+              "type": "tm.Flow",
+              "name": "Site et API",
+              "description": "",
+              "outOfScope": false,
+              "isTrustBoundary": false,
+              "reasonOutOfScope": "",
+              "protocol": "HTTPS",
+              "isBidirectional": true,
+              "isEncrypted": true,
+              "isPublicNetwork": true,
+              "threats": [],
+              "hasOpenThreats": false
+            },
+            "id": "f4446262-73d9-5401-84f7-0634d5088e5d",
+            "labels": [
+              {
+                "position": 0.5,
+                "attrs": {
+                  "label": {
+                    "text": "Site et API"
+                  }
+                }
+              }
+            ],
+            "source": {
+              "cell": "14fd1b0f-bb31-50b5-a75d-48f79ee78f73"
+            },
+            "target": {
+              "cell": "a92ef35f-b839-5638-8c86-5933b1552dbf"
+            },
+            "vertices": []
+          },
+          {
+            "shape": "flow",
+            "attrs": {
+              "line": {
+                "stroke": "#333333",
+                "strokeWidth": 1.5,
+                "targetMarker": {
+                  "name": "block"
+                },
+                "sourceMarker": {
+                  "name": "block"
+                },
+                "strokeDasharray": null
+              }
+            },
+            "width": 200,
+            "height": 100,
+            "zIndex": 25,
+            "connector": "smooth",
+            "data": {
+              "type": "tm.Flow",
+              "name": "API",
+              "description": "",
+              "outOfScope": false,
+              "isTrustBoundary": false,
+              "reasonOutOfScope": "",
+              "protocol": "HTTPS",
+              "isBidirectional": true,
+              "isEncrypted": true,
+              "isPublicNetwork": true,
+              "threats": [],
+              "hasOpenThreats": false
+            },
+            "id": "609a7bfb-de94-5324-aeb2-080104dd3d5f",
+            "labels": [
+              {
+                "position": 0.5,
+                "attrs": {
+                  "label": {
+                    "text": "API"
+                  }
+                }
+              }
+            ],
+            "source": {
+              "cell": "3889220e-d490-5c85-92ab-d6bd76614939"
+            },
+            "target": {
+              "cell": "a92ef35f-b839-5638-8c86-5933b1552dbf"
+            },
+            "vertices": [
+              {
+                "x": 330,
+                "y": 230
+              }
+            ]
+          },
+          {
+            "shape": "flow",
+            "attrs": {
+              "line": {
+                "stroke": "#333333",
+                "strokeWidth": 1.5,
+                "targetMarker": {
+                  "name": "block"
+                },
+                "sourceMarker": {
+                  "name": ""
+                },
+                "strokeDasharray": null
+              }
+            },
+            "width": 200,
+            "height": 100,
+            "zIndex": 26,
+            "connector": "smooth",
+            "data": {
+              "type": "tm.Flow",
+              "name": "Lien de paiement",
+              "description": "",
+              "outOfScope": false,
+              "isTrustBoundary": false,
+              "reasonOutOfScope": "",
+              "protocol": "HTTPS",
+              "isBidirectional": false,
+              "isEncrypted": true,
+              "isPublicNetwork": true,
+              "threats": [
+                {
+                  "id": "a7a2522c-9493-5694-846c-48eb65454c30",
+                  "number": 28,
+                  "title": "T28 : Fuite du lien de paiement mobile",
+                  "type": "Information disclosure",
+                  "modelType": "STRIDE",
+                  "status": "Mitigated",
+                  "severity": "Medium",
+                  "score": "",
+                  "description": "Le client_secret passé de l'app à la page de paiement fuit par l'URL : journaux nginx, en-tête Referer, historique du navigateur.",
+                  "mitigation": "Secret dans le fragment (#cs=), jamais dans le chemin ni la requête · format vérifié avant de construire l'URL · effacé de l'adresse dès la lecture (history.replaceState) · jamais enregistré ni journalisé par l'app"
+                }
+              ],
+              "hasOpenThreats": false
+            },
+            "id": "1b263d22-68f8-56cd-8fe0-472dee7abd31",
+            "labels": [
+              {
+                "position": 0.5,
+                "attrs": {
+                  "label": {
+                    "text": "Lien de paiement"
+                  }
+                }
+              }
+            ],
+            "source": {
+              "cell": "3889220e-d490-5c85-92ab-d6bd76614939"
+            },
+            "target": {
+              "cell": "e6bf2b97-cec4-5954-9bef-0900c6426d05"
+            },
+            "vertices": [
+              {
+                "x": 330,
+                "y": 80
+              }
+            ]
+          },
+          {
+            "shape": "flow",
+            "attrs": {
+              "line": {
+                "stroke": "#333333",
+                "strokeWidth": 1.5,
+                "targetMarker": {
+                  "name": "block"
+                },
+                "sourceMarker": {
+                  "name": ""
+                },
+                "strokeDasharray": null
+              }
+            },
+            "width": 200,
+            "height": 100,
+            "zIndex": 27,
+            "connector": "smooth",
+            "data": {
+              "type": "tm.Flow",
+              "name": "Retour dans l'app",
+              "description": "",
+              "outOfScope": false,
+              "isTrustBoundary": false,
+              "reasonOutOfScope": "",
+              "protocol": "Lien profond",
+              "isBidirectional": false,
+              "isEncrypted": false,
+              "isPublicNetwork": false,
+              "threats": [
+                {
+                  "id": "04fb5a80-2b7a-5a6d-b72f-bdc743791857",
+                  "number": 29,
+                  "title": "T29 : Faux retour de paiement",
+                  "type": "Tampering",
+                  "modelType": "STRIDE",
+                  "status": "Mitigated",
+                  "severity": "Low",
+                  "score": "",
+                  "description": "Une autre app ou une page ouvre secondemand://paiement?commande=… pour faire croire à un paiement réussi.",
+                  "mitigation": "L'app ne lit rien dans le lien de retour : elle relit l'état de la commande auprès de l'API · seule la réception du webhook signé et relu (T04, T19) marque la commande payée"
+                }
+              ],
+              "hasOpenThreats": false
+            },
+            "id": "3b342e3e-41d4-546c-bc89-a32f690a69dd",
+            "labels": [
+              {
+                "position": 0.5,
+                "attrs": {
+                  "label": {
+                    "text": "Retour dans l'app"
+                  }
+                }
+              }
+            ],
+            "source": {
+              "cell": "e6bf2b97-cec4-5954-9bef-0900c6426d05"
+            },
+            "target": {
+              "cell": "3889220e-d490-5c85-92ab-d6bd76614939"
+            },
+            "vertices": [
+              {
+                "x": 330,
+                "y": 160
+              }
+            ]
+          },
+          {
+            "shape": "flow",
+            "attrs": {
+              "line": {
+                "stroke": "#333333",
+                "strokeWidth": 1.5,
+                "targetMarker": {
+                  "name": "block"
+                },
+                "sourceMarker": {
+                  "name": "block"
+                },
+                "strokeDasharray": null
+              }
+            },
+            "width": 200,
+            "height": 100,
+            "zIndex": 28,
+            "connector": "smooth",
+            "data": {
+              "type": "tm.Flow",
+              "name": "Administration",
+              "description": "",
+              "outOfScope": false,
+              "isTrustBoundary": false,
+              "reasonOutOfScope": "",
+              "protocol": "HTTPS",
+              "isBidirectional": true,
+              "isEncrypted": true,
+              "isPublicNetwork": true,
+              "threats": [],
+              "hasOpenThreats": false
+            },
+            "id": "aa5c7035-6adf-593f-9870-20521c58abf5",
+            "labels": [
+              {
+                "position": 0.5,
+                "attrs": {
+                  "label": {
+                    "text": "Administration"
+                  }
+                }
+              }
+            ],
+            "source": {
+              "cell": "5f72e789-3b48-5e5e-82d5-5562f4143d33"
+            },
+            "target": {
+              "cell": "a92ef35f-b839-5638-8c86-5933b1552dbf"
+            },
+            "vertices": [
+              {
+                "x": 270,
+                "y": 440
+              }
+            ]
+          },
+          {
+            "shape": "flow",
+            "attrs": {
+              "line": {
+                "stroke": "#333333",
+                "strokeWidth": 1.5,
+                "targetMarker": {
+                  "name": "block"
+                },
+                "sourceMarker": {
+                  "name": "block"
+                },
+                "strokeDasharray": null
+              }
+            },
+            "width": 200,
+            "height": 100,
+            "zIndex": 29,
+            "connector": "smooth",
+            "data": {
+              "type": "tm.Flow",
+              "name": "/api/",
+              "description": "",
+              "outOfScope": false,
+              "isTrustBoundary": false,
+              "reasonOutOfScope": "",
+              "protocol": "HTTP interne",
+              "isBidirectional": true,
+              "isEncrypted": false,
+              "isPublicNetwork": false,
+              "threats": [],
+              "hasOpenThreats": false
+            },
+            "id": "8a5ca1f9-f65e-53e7-90ff-3d7d4bedcfac",
+            "labels": [
+              {
+                "position": 0.5,
+                "attrs": {
+                  "label": {
+                    "text": "/api/"
+                  }
+                }
+              }
+            ],
+            "source": {
+              "cell": "a92ef35f-b839-5638-8c86-5933b1552dbf"
+            },
+            "target": {
+              "cell": "9f91e5bb-a081-5e15-b913-fd0e7f4610a6"
+            },
+            "vertices": []
+          },
+          {
+            "shape": "flow",
+            "attrs": {
+              "line": {
+                "stroke": "#333333",
+                "strokeWidth": 1.5,
+                "targetMarker": {
+                  "name": "block"
+                },
+                "sourceMarker": {
+                  "name": ""
+                },
+                "strokeDasharray": null
+              }
+            },
+            "width": 200,
+            "height": 100,
+            "zIndex": 30,
+            "connector": "smooth",
+            "data": {
+              "type": "tm.Flow",
+              "name": "Page",
+              "description": "",
+              "outOfScope": false,
+              "isTrustBoundary": false,
+              "reasonOutOfScope": "",
+              "protocol": "HTTP interne",
+              "isBidirectional": false,
+              "isEncrypted": false,
+              "isPublicNetwork": false,
+              "threats": [],
+              "hasOpenThreats": false
+            },
+            "id": "76535022-21f6-52bc-a755-62916126a4ad",
+            "labels": [
+              {
+                "position": 0.5,
+                "attrs": {
+                  "label": {
+                    "text": "Page"
+                  }
+                }
+              }
+            ],
+            "source": {
+              "cell": "a92ef35f-b839-5638-8c86-5933b1552dbf"
+            },
+            "target": {
+              "cell": "e6bf2b97-cec4-5954-9bef-0900c6426d05"
+            },
+            "vertices": []
+          },
+          {
+            "shape": "flow",
+            "attrs": {
+              "line": {
+                "stroke": "#333333",
+                "strokeWidth": 1.5,
+                "targetMarker": {
+                  "name": "block"
+                },
+                "sourceMarker": {
+                  "name": "block"
+                },
+                "strokeDasharray": null
+              }
+            },
+            "width": 200,
+            "height": 100,
+            "zIndex": 31,
+            "connector": "smooth",
+            "data": {
+              "type": "tm.Flow",
+              "name": "ORM",
+              "description": "",
+              "outOfScope": false,
+              "isTrustBoundary": false,
+              "reasonOutOfScope": "",
+              "protocol": "SQL",
+              "isBidirectional": true,
+              "isEncrypted": false,
+              "isPublicNetwork": false,
+              "threats": [],
+              "hasOpenThreats": false
+            },
+            "id": "e2d04bc4-f186-502c-a499-35d29b910c8e",
+            "labels": [
+              {
+                "position": 0.5,
+                "attrs": {
+                  "label": {
+                    "text": "ORM"
+                  }
+                }
+              }
+            ],
+            "source": {
+              "cell": "9f91e5bb-a081-5e15-b913-fd0e7f4610a6"
+            },
+            "target": {
+              "cell": "5233d653-a694-51ee-a5be-c7959af99d27"
+            },
+            "vertices": []
+          },
+          {
+            "shape": "flow",
+            "attrs": {
+              "line": {
+                "stroke": "#333333",
+                "strokeWidth": 1.5,
+                "targetMarker": {
+                  "name": "block"
+                },
+                "sourceMarker": {
+                  "name": ""
+                },
+                "strokeDasharray": null
+              }
+            },
+            "width": 200,
+            "height": 100,
+            "zIndex": 32,
+            "connector": "smooth",
+            "data": {
+              "type": "tm.Flow",
+              "name": "Événements",
+              "description": "",
+              "outOfScope": false,
+              "isTrustBoundary": false,
+              "reasonOutOfScope": "",
+              "protocol": "SQL",
+              "isBidirectional": false,
+              "isEncrypted": false,
+              "isPublicNetwork": false,
+              "threats": [],
+              "hasOpenThreats": false
+            },
+            "id": "4532e968-8c7b-567a-850f-c6bbfeb202f5",
+            "labels": [
+              {
+                "position": 0.5,
+                "attrs": {
+                  "label": {
+                    "text": "Événements"
+                  }
+                }
+              }
+            ],
+            "source": {
+              "cell": "9f91e5bb-a081-5e15-b913-fd0e7f4610a6"
+            },
+            "target": {
+              "cell": "7190dc56-037c-5aef-8202-be574a6a27e7"
+            },
+            "vertices": []
+          },
+          {
+            "shape": "flow",
+            "attrs": {
+              "line": {
+                "stroke": "#333333",
+                "strokeWidth": 1.5,
+                "targetMarker": {
+                  "name": "block"
+                },
+                "sourceMarker": {
+                  "name": ""
+                },
+                "strokeDasharray": null
+              }
+            },
+            "width": 200,
+            "height": 100,
+            "zIndex": 33,
+            "connector": "smooth",
+            "data": {
+              "type": "tm.Flow",
+              "name": "Configuration",
+              "description": "",
+              "outOfScope": false,
+              "isTrustBoundary": false,
+              "reasonOutOfScope": "",
+              "protocol": "Environnement",
+              "isBidirectional": false,
+              "isEncrypted": false,
+              "isPublicNetwork": false,
+              "threats": [],
+              "hasOpenThreats": false
+            },
+            "id": "21123d78-586b-5aa8-a0c5-f6ace8064cd7",
+            "labels": [
+              {
+                "position": 0.5,
+                "attrs": {
+                  "label": {
+                    "text": "Configuration"
+                  }
+                }
+              }
+            ],
+            "source": {
+              "cell": "9d5e77c1-2634-51eb-bc93-2f9cef9fab9b"
+            },
+            "target": {
+              "cell": "9f91e5bb-a081-5e15-b913-fd0e7f4610a6"
+            },
+            "vertices": []
+          },
+          {
+            "shape": "flow",
+            "attrs": {
+              "line": {
+                "stroke": "#333333",
+                "strokeWidth": 1.5,
+                "targetMarker": {
+                  "name": "block"
+                },
+                "sourceMarker": {
+                  "name": ""
+                },
+                "strokeDasharray": null
+              }
+            },
+            "width": 200,
+            "height": 100,
+            "zIndex": 34,
+            "connector": "smooth",
+            "data": {
+              "type": "tm.Flow",
+              "name": "Carte (iframe)",
+              "description": "",
+              "outOfScope": false,
+              "isTrustBoundary": false,
+              "reasonOutOfScope": "",
+              "protocol": "HTTPS",
+              "isBidirectional": false,
+              "isEncrypted": true,
+              "isPublicNetwork": true,
+              "threats": [],
+              "hasOpenThreats": false
+            },
+            "id": "4d176518-1c9f-5da2-8bb8-763f14607ca9",
+            "labels": [
+              {
+                "position": 0.5,
+                "attrs": {
+                  "label": {
+                    "text": "Carte (iframe)"
+                  }
+                }
+              }
+            ],
+            "source": {
+              "cell": "e6bf2b97-cec4-5954-9bef-0900c6426d05"
+            },
+            "target": {
+              "cell": "0cf9258c-99c9-58c1-90c6-67dd12db3a63"
+            },
+            "vertices": [
+              {
+                "x": 880,
+                "y": 75
+              },
+              {
+                "x": 1180,
+                "y": 75
+              }
+            ]
+          },
+          {
+            "shape": "flow",
+            "attrs": {
+              "line": {
+                "stroke": "#333333",
+                "strokeWidth": 1.5,
+                "targetMarker": {
+                  "name": "block"
+                },
+                "sourceMarker": {
+                  "name": ""
+                },
+                "strokeDasharray": null
+              }
+            },
+            "width": 200,
+            "height": 100,
+            "zIndex": 35,
+            "connector": "smooth",
+            "data": {
+              "type": "tm.Flow",
+              "name": "Confirmation",
+              "description": "",
+              "outOfScope": false,
+              "isTrustBoundary": false,
+              "reasonOutOfScope": "",
+              "protocol": "HTTPS",
+              "isBidirectional": false,
+              "isEncrypted": true,
+              "isPublicNetwork": true,
+              "threats": [],
+              "hasOpenThreats": false
+            },
+            "id": "ba90d552-3d5d-5b0b-af77-5af04d02ab7f",
+            "labels": [
+              {
+                "position": 0.5,
+                "attrs": {
+                  "label": {
+                    "text": "Confirmation"
+                  }
+                }
+              }
+            ],
+            "source": {
+              "cell": "0cf9258c-99c9-58c1-90c6-67dd12db3a63"
+            },
+            "target": {
+              "cell": "fbea2525-e8b9-531a-8ccf-c86b18cbd635"
+            },
+            "vertices": []
+          },
+          {
+            "shape": "flow",
+            "attrs": {
+              "line": {
+                "stroke": "red",
+                "strokeWidth": 2.5,
+                "targetMarker": {
+                  "name": "block"
+                },
+                "sourceMarker": {
+                  "name": ""
+                },
+                "strokeDasharray": null
+              }
+            },
+            "width": 200,
+            "height": 100,
+            "zIndex": 36,
+            "connector": "smooth",
+            "data": {
+              "type": "tm.Flow",
+              "name": "Paiements, remboursements",
+              "description": "",
+              "outOfScope": false,
+              "isTrustBoundary": false,
+              "reasonOutOfScope": "",
+              "protocol": "HTTP(S)",
+              "isBidirectional": false,
+              "isEncrypted": false,
+              "isPublicNetwork": false,
+              "threats": [
+                {
+                  "id": "ae621920-01a7-5cdb-b1da-d70211df7e9e",
+                  "number": 24,
+                  "title": "T24 : Panne du processeur ou de l'API",
+                  "type": "Denial of service",
+                  "modelType": "STRIDE",
+                  "status": "Open",
+                  "severity": "Medium",
+                  "score": "",
+                  "description": "Panne d'un processeur ou de l'API Hyperswitch.",
+                  "mitigation": "Routage entre processeurs dans Hyperswitch (Control Center) · 503 au webhook pour être renvoyé · message neutre au client"
+                }
+              ],
+              "hasOpenThreats": true
+            },
+            "id": "4ce705e7-54b6-54c0-b034-892dbec0f609",
+            "labels": [
+              {
+                "position": 0.5,
+                "attrs": {
+                  "label": {
+                    "text": "Paiements, remboursements"
+                  }
+                }
+              }
+            ],
+            "source": {
+              "cell": "9f91e5bb-a081-5e15-b913-fd0e7f4610a6"
+            },
+            "target": {
+              "cell": "fbea2525-e8b9-531a-8ccf-c86b18cbd635"
+            },
+            "vertices": [
+              {
+                "x": 1110,
+                "y": 310
+              }
+            ]
+          },
+          {
+            "shape": "flow",
+            "attrs": {
+              "line": {
+                "stroke": "#333333",
+                "strokeWidth": 1.5,
+                "targetMarker": {
+                  "name": "block"
+                },
+                "sourceMarker": {
+                  "name": ""
+                },
+                "strokeDasharray": null
+              }
+            },
+            "width": 200,
+            "height": 100,
+            "zIndex": 37,
+            "connector": "smooth",
+            "data": {
+              "type": "tm.Flow",
+              "name": "Webhook signé",
+              "description": "Signature HMAC-SHA512, puis relecture du paiement par l'API.",
+              "outOfScope": false,
+              "isTrustBoundary": false,
+              "reasonOutOfScope": "",
+              "protocol": "HTTP interne",
+              "isBidirectional": false,
+              "isEncrypted": false,
+              "isPublicNetwork": false,
+              "threats": [
+                {
+                  "id": "b5b8c7fd-d418-576b-9476-6fd291acc7f6",
+                  "number": 4,
+                  "title": "T04 : Rejeu ou falsification d'un webhook",
+                  "type": "Tampering",
+                  "modelType": "STRIDE",
+                  "status": "Mitigated",
+                  "severity": "High",
+                  "score": "",
+                  "description": "Rejeu ou falsification d'un webhook Hyperswitch (replay attack, faux avis de paiement, TP2 Q30).",
+                  "mitigation": "ProcessedPaymentEvent unique par event_id · HMAC-SHA512 en temps constant · refus si clé absente"
+                },
+                {
+                  "id": "e0961a14-4048-53fa-8447-dcadb4d5d8be",
+                  "number": 13,
+                  "title": "T13 : Flood de webhooks invalides",
+                  "type": "Denial of service",
+                  "modelType": "STRIDE",
+                  "status": "Mitigated",
+                  "severity": "Medium",
+                  "score": "",
+                  "description": "Flood de webhooks invalides saturant le traitement.",
+                  "mitigation": "Vérification de signature avant tout traitement (aucune lecture en base ni appel API, seule une ligne d'audit est écrite) · limite propre au webhook (300/min par IP)"
+                }
+              ],
+              "hasOpenThreats": false
+            },
+            "id": "dd556170-3e2d-5753-adca-7180e53b9812",
+            "labels": [
+              {
+                "position": 0.5,
+                "attrs": {
+                  "label": {
+                    "text": "Webhook signé"
+                  }
+                }
+              }
+            ],
+            "source": {
+              "cell": "fbea2525-e8b9-531a-8ccf-c86b18cbd635"
+            },
+            "target": {
+              "cell": "9f91e5bb-a081-5e15-b913-fd0e7f4610a6"
+            },
+            "vertices": [
+              {
+                "x": 1110,
+                "y": 440
+              }
+            ]
+          },
+          {
+            "shape": "flow",
+            "attrs": {
+              "line": {
+                "stroke": "#333333",
+                "strokeWidth": 1.5,
+                "targetMarker": {
+                  "name": "block"
+                },
+                "sourceMarker": {
+                  "name": "block"
+                },
+                "strokeDasharray": null
+              }
+            },
+            "width": 200,
+            "height": 100,
+            "zIndex": 38,
+            "connector": "smooth",
+            "data": {
+              "type": "tm.Flow",
+              "name": "Gestion",
+              "description": "",
+              "outOfScope": false,
+              "isTrustBoundary": false,
+              "reasonOutOfScope": "",
+              "protocol": "HTTPS",
+              "isBidirectional": true,
+              "isEncrypted": false,
+              "isPublicNetwork": false,
+              "threats": [],
+              "hasOpenThreats": false
+            },
+            "id": "7ea048b9-c751-5a63-bb71-1936c253107c",
+            "labels": [
+              {
+                "position": 0.5,
+                "attrs": {
+                  "label": {
+                    "text": "Gestion"
+                  }
+                }
+              }
+            ],
+            "source": {
+              "cell": "1a156582-489c-5e1c-96db-07ef395287a4"
+            },
+            "target": {
+              "cell": "fbea2525-e8b9-531a-8ccf-c86b18cbd635"
+            },
+            "vertices": []
+          },
+          {
+            "shape": "flow",
+            "attrs": {
+              "line": {
+                "stroke": "#333333",
+                "strokeWidth": 1.5,
+                "targetMarker": {
+                  "name": "block"
+                },
+                "sourceMarker": {
+                  "name": ""
+                },
+                "strokeDasharray": null
+              }
+            },
+            "width": 200,
+            "height": 100,
+            "zIndex": 39,
+            "connector": "smooth",
+            "data": {
+              "type": "tm.Flow",
+              "name": "Déploiement (SSH)",
+              "description": "Le CD se connecte en SSH à la machine de staging.",
+              "outOfScope": false,
+              "isTrustBoundary": false,
+              "reasonOutOfScope": "",
+              "protocol": "SSH",
+              "isBidirectional": false,
+              "isEncrypted": true,
+              "isPublicNetwork": true,
+              "threats": [],
+              "hasOpenThreats": false
+            },
+            "id": "7b2bd0fe-76de-5e7b-aa90-6127c65f78bb",
+            "labels": [
+              {
+                "position": 0.5,
+                "attrs": {
+                  "label": {
+                    "text": "Déploiement (SSH)"
+                  }
+                }
+              }
+            ],
+            "source": {
+              "cell": "4afc3a3a-d633-53f0-b894-7cbd0b1a3ec3"
+            },
+            "target": {
+              "cell": "a92ef35f-b839-5638-8c86-5933b1552dbf"
+            },
+            "vertices": []
+          }
+        ]
+      }
+    ],
+    "diagramTop": 1,
+    "reviewer": "",
+    "threatTop": 32
+  }
+}
