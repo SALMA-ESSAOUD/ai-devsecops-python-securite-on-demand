@@ -128,7 +128,7 @@
     \hline
     Pull Requests & 19 PR fusionnées, dont \#48 (MFA, verrouillage, supervision), \#121 (mobile) et \#131 (écarts ASVS) \\
     \hline
-    Tests du périmètre P1 & 220 tests pytest (sur 595 pour l'ensemble du projet), 20 tests web et 20 tests mobiles (sur 60) \\
+    Tests du périmètre P1 & 238 tests pytest (sur 613 pour l'ensemble du projet), 24 tests web et 20 tests mobiles (sur 60) \\
     \hline
   \end{tabular}
 \end{center}
@@ -166,7 +166,8 @@ faire, et comment on détecte qu'un attaquant essaie de contourner ces règles.
 
 \textbf{Développement front-end web :}
 \begin{itemize}
-  \item Pages : inscription, connexion en deux étapes, MFA, profil, réinitialisation du mot de passe
+  \item Pages : inscription, connexion en deux étapes, MFA, profil, réinitialisation du mot de passe,
+    changement d'adresse e-mail
   \item Tableau de bord administrateur
 \end{itemize}
 
@@ -898,22 +899,23 @@ ressources des Personnes~2 et~3 avec deux clients, A et B, et un administrateur 
   \texttt{test\_auth\_mfa\_verrouillage.py} & 38 & Connexion en 2 étapes, MFA admin, verrouillage \\
   \texttt{test\_mfa\_attente\_et\_blocages.py} & 8 & Attente entre codes TOTP, blocages par IP comptés \\
   \texttt{test\_reinitialisation.py} & 10 & Mot de passe oublié \\
+  \texttt{test\_changement\_email.py} & 17 & Changement d'adresse, envoi des e-mails de compte \\
   \texttt{test\_audit.py} & 9 & Journal d'audit \\
   \texttt{test\_dashboard.py} & 4 & Tableau de bord \\
-  \texttt{test\_securite\_autorisation.py} & 26 & Refus par défaut, rôles \\
+  \texttt{test\_securite\_autorisation.py} & 27 & Refus par défaut, rôles \\
   \texttt{test\_securite\_bola\_metier.py} & 32 & BOLA / IDOR inter-clients \\
   \texttt{test\_supervision.py} & 26 & IP réelle, métriques, journaux, purge \\
   \texttt{test\_asvs\_p1.py} & 31 & Sessions, mots de passe, TOTP, audit \\
   \midrule
-  \textbf{Total} & \textbf{220} & sur 595 tests du projet (585 réussis, 10 ignorés) \\
+  \textbf{Total} & \textbf{238} & sur 613 tests du projet (603 réussis, 10 ignorés) \\
   \bottomrule
 \end{tabular}
 \end{center}
 
 \subsection*{Tests des pages web}
 
-20 tests Vitest (\texttt{web/src/\_\_tests\_\_/}) couvrent les pages de connexion, de MFA et de
-réinitialisation. Ils vérifient par exemple qu'aucun jeton n'est enregistré avant le code TOTP
+24 tests Vitest (\texttt{web/src/\_\_tests\_\_/}) couvrent les pages de connexion, de MFA, de
+réinitialisation et de changement d'adresse e-mail. Ils vérifient par exemple qu'aucun jeton n'est enregistré avant le code TOTP
 et que le jeton de réinitialisation disparaît de l'adresse. Ils sont exécutés en CI et ont fait
 corriger un défaut : la demande de réinitialisation n'affichait rien si le serveur ne répondait pas.
 
@@ -1164,8 +1166,97 @@ RAISE EXCEPTION 'journal d''audit en ajout seul : % refusé', TG_OP
 \end{itemize}
 
 \begin{successbox}[Résultats]
-31 tests dans \texttt{test\_asvs\_p1.py}. Suite complète : 595 tests, dont 585 réussis et
-10 ignorés. Tous les contrôles de la CI étaient au vert avant la fusion.
+31 tests dans \texttt{test\_asvs\_p1.py}. Suite complète à ce jour : 613 tests, dont 603
+réussis et 10 ignorés. Tous les contrôles de la CI étaient au vert avant la fusion.
+\end{successbox}
+
+% =============================================================================
+\section{E-mails de compte : mot de passe oublié et changement d'adresse}
+\label{sec:emails}
+
+Une relecture du cahier des charges, le 26 décembre 2026, a montré deux manques dans le
+périmètre P1. Ils ont été corrigés dans la PR \#163, fusionnée le même jour.
+
+\subsection{Mot de passe oublié : le lien n'arrivait jamais (EF-05)}
+
+\begin{secbox}[Défaut constaté]
+La page, le jeton et les tests existaient, mais aucun serveur d'envoi n'était réglé pour
+l'application : l'e-mail était seulement écrit dans les logs. Sur le staging, un utilisateur qui
+oubliait son mot de passe ne recevait donc rien. Les tests ne le voyaient pas, car ils
+remplaçaient l'envoi par une simulation.
+\end{secbox}
+
+\begin{itemize}
+  \item \textbf{Serveur d'envoi} : l'application utilise le même compte SMTP que les alertes
+    Grafana, avec chiffrement STARTTLS obligatoire. Il n'y a pas de nouveau secret à gérer.
+  \item \textbf{Adresse du lien} : elle vient de la configuration (\texttt{FRONTEND\_URL}), jamais
+    de l'en-tête \texttt{Host} de la requête, qu'un attaquant peut choisir.
+  \item \textbf{Envoi en arrière-plan} : attendre le serveur d'e-mail aurait rallongé la réponse
+    seulement quand le compte existe, ce qui l'aurait révélé. Mesuré en local : 10~ms pour un
+    compte existant, 8~ms pour une adresse inconnue.
+  \item \textbf{Panne d'envoi} : la réponse ne change pas ; le journal contient le type d'erreur,
+    sans l'adresse de l'utilisateur.
+\end{itemize}
+
+\begin{lstlisting}[language=Python, caption={apps/auth/email.py (extrait)}]
+def _envoyer_en_arriere_plan(*args) -> None:
+    Thread(target=_envoyer, args=args, daemon=True).start()
+\end{lstlisting}
+
+\subsection{Changer son adresse e-mail (EF-06)}
+
+Le profil affichait l'adresse sans permettre de la modifier. Or cette adresse sert à se connecter
+et à réinitialiser le mot de passe : la changer sans contrôle reviendrait à donner le compte.
+Le changement se fait donc en deux temps.
+
+\begin{enumerate}
+  \item L'utilisateur saisit la nouvelle adresse et son mot de passe actuel
+    (\texttt{POST /api/auth/email/}).
+  \item Un lien est envoyé à la \textbf{nouvelle} adresse. L'adresse ne change qu'après
+    confirmation (\texttt{POST /api/auth/email/confirmer/}).
+  \item L'\textbf{ancienne} adresse est prévenue : si le compte a été volé, c'est le seul signal
+    que reçoit son propriétaire.
+\end{enumerate}
+
+\capture[0.72]{17-changement-email.png}{Demande de changement d'adresse depuis le profil. Le
+message est le même si l'adresse est déjà utilisée par un autre compte.}
+
+\capture[0.72]{18-confirmation-email.png}{Page ouverte par le lien, après confirmation.}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{p{5.4cm}p{8.6cm}}
+  \toprule
+  \textbf{Attaque} & \textbf{Protection} \\
+  \midrule
+  Session volée & Mot de passe actuel exigé ; les erreurs comptent dans le verrouillage du compte \\
+  Lien réutilisé ou ancien & Jeton signé, valable 15 minutes, à usage unique ; il ne vaut plus
+    rien si le mot de passe ou l'adresse a changé \\
+  Lien ouvert par un antivirus & La page demande un clic avant de confirmer \\
+  Lien de réinitialisation resté dans l'ancienne boîte & Refusé dès que l'adresse a changé \\
+  Recherche de comptes existants & Réponse identique, que l'adresse soit libre ou déjà prise \\
+  Envoi massif vers un tiers & 5 demandes par compte en 15 minutes \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+Chaque changement est inscrit dans le journal d'audit (\texttt{email\_modifie}).
+
+\begin{minipage}{\linewidth}
+\begin{lstlisting}[language=Python, caption={apps/auth/views.py (extrait)}]
+with transaction.atomic():
+    # Verrou : le même lien ouvert deux fois ne sert qu'une fois.
+    user = User.objects.select_for_update().filter(pk=uid).first()
+    if (user is None or not user.is_active
+            or not jeton_email_actuel(user, empreinte)):
+        return None
+\end{lstlisting}
+\end{minipage}
+
+\begin{successbox}[Résultats]
+17 tests dans \texttt{test\_changement\_email.py} et 4 tests web. Le parcours complet a été essayé
+avec un serveur SMTP de test, puis avec Gmail : l'e-mail a été reçu dans une vraie boîte, et la
+réinitialisation comme le changement d'adresse fonctionnent.
 \end{successbox}
 
 % =============================================================================
@@ -1348,6 +1439,7 @@ Principe du moindre privilège sur l'application, GitHub et le cloud :
   \#112 & \texttt{fix/p1-mfa-admin-api} & MFA admin exigée par l'API \\
   \#121 & \texttt{feat/p1-mobile-connexion} & Connexion, MFA et session de l'application mobile \\
   \#131 & \texttt{fix/p1-ecarts-asvs} & Grilles ASVS et correction des écarts \\
+  \#163 & \texttt{fix/p1-email-reinitialisation-profil} & Envoi du lien de réinitialisation, changement d'adresse \\
   \bottomrule
 \end{tabular}
 \end{center}
@@ -1360,11 +1452,11 @@ Principe du moindre privilège sur l'application, GitHub et le cloud :
   \toprule
   \textbf{Indicateur} & \textbf{Valeur} \\
   \midrule
-  Tests du périmètre P1             & 220 (595 pour le projet : 585 réussis, 10 ignorés) \\
+  Tests du périmètre P1             & 238 (613 pour le projet : 603 réussis, 10 ignorés) \\
   Tests mobiles P1                  & 20 (60 pour l'application) \\
   Exigences ASVS conformes          & 4.0.2 : 51 sur 72 ; 5.0 : 55 sur 82 (hors \og sans objet \fg{}) \\
-  Endpoints d'authentification      & 13 \\
-  Pages web                         & 7 \\
+  Endpoints d'authentification      & 15 \\
+  Pages web                         & 8 \\
   Règles d'alerte Grafana           & 6 \\
   Défauts corrigés avant l'ASVS     & 8 (MFA contournable, MFA admin non exigée par l'API,\\
                                     & \quad cache par worker, IP falsifiable,\\
@@ -1396,7 +1488,7 @@ risque traité, mais absent de ce modèle.
   Énumération des comptes & Modéré & EF-05 & Même réponse et même verrouillage à la connexion, que
     l'email existe ou non ; reste à traiter à l'inscription (section~\ref{sec:asvs}) \\
   T11 BOLA / IDOR & Critique & CA-02 & UUID, filtrage par propriétaire, 404 générique,
-    58 tests, alerte sur pic de refus \\
+    59 tests, alerte sur pic de refus \\
   T04, T20 Fraude au paiement & Critique & EF-14 & Montant calculé côté serveur (P2), webhook
     forgé journalisé, alerte \og anomalie de paiement \fg{} \\
   T02 Vol de jeton & Élevé & ENF-S01 & Accès 15 min, rotation du refresh, sessions fermées
