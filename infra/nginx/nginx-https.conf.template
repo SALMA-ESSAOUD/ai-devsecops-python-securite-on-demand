@@ -82,7 +82,10 @@ server {
         proxy_set_header   Accept-Encoding   "";
         sub_filter_types   text/html;
         sub_filter_once    off;
-        sub_filter         'https://static.scarf.sh/a.png' 'data:,';
+        # Pas de virgule dans le remplacement : l'adresse figure aussi dans la
+        # CSP (balise meta) de la page, et une virgule y couperait la politique
+        # en deux ; l'iframe ne pourrait plus appeler l'API de paiement.
+        sub_filter         'https://static.scarf.sh/a.png' 'data:';
         add_header Content-Security-Policy "img-src 'self' data: https://www.gstatic.com https://www.paypalobjects.com https://www.google.com" always;
         add_header Referrer-Policy "no-referrer" always;
         add_header Strict-Transport-Security "max-age=31536000" always;

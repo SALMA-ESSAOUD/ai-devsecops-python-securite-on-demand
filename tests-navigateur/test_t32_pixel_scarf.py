@@ -150,3 +150,43 @@ def test_t32_temoin_sans_protection_le_pixel_part():
     """Témoin : sans les réglages nginx, la requête vers scarf part bien.
     Sans ce témoin, les tests ci-dessus pourraient passer pour une autre raison."""
     assert len(requetes_scarf(PAGE_SDK, {})) == 1
+
+
+def appel_api_depuis_page_sdk(remplacement: str) -> str:
+    """Page du SDK avec sa CSP en balise meta : résultat d'un appel à l'API."""
+    (motif, _), csp = reglages_sdk()
+    api = _Origine("ok", {"Access-Control-Allow-Origin": "*"})
+    page_sdk = PAGE_SDK.replace(
+        "<head>",
+        '<head><meta http-equiv="Content-Security-Policy" content="'
+        f"default-src 'self'; img-src 'self' {motif} https://www.paypalobjects.com; "
+        f"connect-src 'self' {api.url}\">",
+    )
+    sdk = _Origine(
+        page_sdk.replace(motif, remplacement), {"Content-Security-Policy": csp}
+    )
+    try:
+        with sync_playwright() as p:
+            navigateur = p.chromium.launch(channel=os.environ.get("PW_CHANNEL") or None)
+            page = navigateur.new_page()
+            page.goto(sdk.url, wait_until="load")
+            resultat = page.evaluate(
+                "url => fetch(url).then(r => r.text()).catch(() => 'bloqué')", api.url
+            )
+            navigateur.close()
+    finally:
+        sdk.arreter()
+        api.arreter()
+    return resultat
+
+
+def test_t32_le_sub_filter_ne_coupe_pas_la_csp_du_sdk():
+    """L'adresse du pixel figure aussi dans la CSP (balise meta) du SDK : le
+    remplacement ne doit pas empêcher l'iframe d'appeler l'API de paiement."""
+    (_, remplacement), _ = reglages_sdk()
+    assert appel_api_depuis_page_sdk(remplacement) == "ok"
+
+
+def test_t32_temoin_une_virgule_coupe_la_csp_du_sdk():
+    """Témoin : avec « data:, », la CSP est coupée et l'appel est bloqué."""
+    assert appel_api_depuis_page_sdk("data:,") == "bloqué"
