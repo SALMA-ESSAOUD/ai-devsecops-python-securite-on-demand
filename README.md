@@ -12,7 +12,7 @@ Test d'intrusion · Surveillance SOC · Audit cloud · Analyse de vulnérabilit�
 [![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Docker](https://img.shields.io/badge/Docker-Compose_v2-2496ED?logo=docker&logoColor=white)](https://docs.docker.com/compose/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
-[![License](https://img.shields.io/badge/Licence-Académique-lightgrey)](LICENSE)
+[![License](https://img.shields.io/badge/Licence-Académique-lightgrey)](README.md)
 
 <p>
   <a href="#-aperçu">Aperçu</a> ·
@@ -69,10 +69,10 @@ graph TB
     end
 
     U1 -->|HTTPS| NX
-    U2 -->|HTTPS + épinglage| NX
+    U2 -->|HTTPS| NX
     NX -->|/api/*| BE
     NX -->|/* | FE
-    BE <-->|TLS interne| DB
+    BE <-->|réseau Docker interne| DB
     BE -->|API + clé secrète| ST
     U1 -->|Carte dans l'iframe du SDK| ST
     ST -->|Webhook signé HMAC-SHA512| BE
@@ -114,7 +114,7 @@ ai-devsecops-python-securite-on-demand/
 │   ├── nginx.conf                  # Port 8080 · SPA routing
 │   └── vite.config.ts              # Proxy /api/ → localhost:8000 en dev
 │
-├── mobile/                         # Application React Native Expo (socle, écrans en cours)
+├── mobile/                         # Application React Native Expo (Expo, écrans connexion, catalogue, paiement, reçus)
 │
 ├── infra/
 │   └── nginx/
