@@ -1,0 +1,6 @@
+# CVE-2025-47273 : setuptools 70.3.0 est le wheel embarque dans ensurepip
+# de l'image python:3.14-slim, supprime dans le Dockerfile mais encore
+# present dans la couche de base que Trivy scanne. Le setuptools installe
+# et utilise est >= 78.1.1 (84.2.1 verifie). Exception a retirer quand
+# l'image de base embarquera un wheel corrige.
+CVE-2025-47273
