@@ -1,6 +1,6 @@
 # Rapport technique : ma partie dans SecOnDemand
 
-**Imane Arrach (P2)** : paiement, modélisation des menaces, tests de sécurité dynamiques et usage de l'IA.
+**Imane Arrach** : paiement, modélisation des menaces, tests de sécurité dynamiques et usage de l'IA.
 Rapport arrêté le 26 décembre 2026.
 
 ---
