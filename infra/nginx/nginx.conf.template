@@ -17,6 +17,8 @@ server {
     listen 80;
     server_name _;
     charset utf-8;
+    # Le CSS n'est pas dans la liste par défaut de nginx (ASVS V4.1.1).
+    charset_types text/css text/plain text/xml application/javascript;
 
     # Ne pas afficher la version de nginx (en-tête Server et pages
     # d'erreur) : avertissement ZAP « Server Leaks Version Information ».

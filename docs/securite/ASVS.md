@@ -9,17 +9,17 @@ concerné.
 
 **Périmètre** : niveau 1, les 70 exigences minimales attendues de toute
 application web. Évalué le 2026-12-24, puis mis à jour le 2026-12-26 sur le code
-de `main` (commit `554891c`), les tests en CI et une pile Docker montée avec
+de `main` (commit `554891c`, puis PR 151 et 153 pour V6.2.4 et V4.1.1), les tests en CI et une pile Docker montée avec
 l'overlay HTTPS.
 
 ## Résultat
 
 | | Nombre |
 |---|---|
-| Pass | 59 |
-| Fail | 1 |
+| Pass | 60 |
+| Fail | 0 |
 | N/A (fonction absente de l'application) | 10 |
-| **Taux de conformité** (Pass / exigences applicables) | **59/60 = 98 %** |
+| **Taux de conformité** (Pass / exigences applicables) | **60/60 = 100 %** |
 
 Les N/A ne sont pas des oublis : l'application n'a ni XML, ni éditeur HTML, ni
 WebSocket, ni cookie, et elle n'est pas un serveur d'autorisation OAuth (le SSO
@@ -32,18 +32,17 @@ SCA en CI).
 
 ## Écarts à corriger
 
-| Exigence | Écart | Porteur | Correctif proposé |
-|---|---|---|---|
-| V4.1.1 | JSON de l'API correct (application/json) mais les pages HTML sont servies en text/html sans charset (revérifié le 2026-12-26). | P4 | `charset utf-8;` dans `nginx.conf.template` |
+Aucun écart ne reste au niveau 1. Un écart reste au niveau 2 : V16.4.3 (voir plus bas).
 
 ### Écarts corrigés depuis la première évaluation
 
-La première évaluation (2026-12-24) comptait 49 Pass sur 60. Dix écarts ont
+La première évaluation (2026-12-24) comptait 49 Pass sur 60. Les onze écarts ont
 été corrigés puis revérifiés le 2026-12-26 :
 
 - **P1** (PR 131) : V6.1.1, V6.2.2, V6.2.3, V6.2.5, V7.4.1 et V14.2.1 ; puis
   V6.2.4, avec une liste de mots de passe de 12 caractères ou plus ;
-- **P4** (HTTPS du staging, PR 133 et suivantes) : V3.4.1, V12.1.1 et V12.2.1.
+- **P4** : V3.4.1, V12.1.1 et V12.2.1 (HTTPS du staging, PR 133 et suivantes), puis
+  V4.1.1 (charset, PR 153, complétée pour les fichiers CSS).
 
 ### Différences avec la grille de P1
 
@@ -94,7 +93,7 @@ des codes MFA refusés à l'activation.
 
 | Exigence | Statut | Preuve | Porteur |
 |---|---|---|---|
-| V4.1.1 | Fail | JSON de l'API correct (application/json) mais les pages HTML sont servies en text/html sans charset. Correctif : directive « charset utf-8; » dans nginx.conf.template. | P4 |
+| V4.1.1 | Pass | Charset annoncé sur toutes les réponses texte du site (HTML, CSS, JavaScript) : « charset utf-8 » (PR 153) et « charset_types » dans nginx.conf.template, vérifiés le 2026-12-26 avec un nginx local. L'API répond en application/json, sans charset à déclarer. | P4 |
 | V4.4.1 | N/A | Aucune WebSocket dans l'application. | - |
 
 ### V5. Fichiers
