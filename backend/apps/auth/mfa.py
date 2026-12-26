@@ -187,7 +187,7 @@ class MFAConfirmView(APIView):
     permission_classes: ClassVar[list] = [IsAuthenticated]
 
     def post(self, request):
-        code = str(request.data.get("code", "")).strip()
+        code = str(request.data.get("code", "")).replace(" ", "").strip()
         if not code:
             return Response(
                 {"detail": "Le champ 'code' est requis."},
@@ -232,7 +232,7 @@ class MFAVerifyView(APIView):
     permission_classes: ClassVar[list] = [IsAuthenticated]
 
     def post(self, request):
-        code = str(request.data.get("code", "")).strip()
+        code = str(request.data.get("code", "")).replace(" ", "").strip()
         if not code:
             return Response(
                 {"detail": "Le champ 'code' est requis."},
