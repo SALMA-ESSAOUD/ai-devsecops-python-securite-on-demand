@@ -45,6 +45,14 @@ La première évaluation (2026-12-24) comptait 49 Pass sur 60. Neuf écarts ont
 - **P1** (PR 131) : V6.1.1, V6.2.2, V6.2.3, V6.2.5, V7.4.1 et V14.2.1 ;
 - **P4** (HTTPS du staging, PR 133 et suivantes) : V3.4.1, V12.1.1 et V12.2.1.
 
+### Différences avec la grille de P1
+
+La grille de P1 (`docs/asvs/ASVS-5.0_P1.xlsx`, niveaux 1 à 3) est plus sévère sur
+quatre exigences notées Pass ici : V7.2.4, V16.2.1, V16.2.4 et V16.3.1. Elle
+demande aussi la fermeture de la session précédente à la connexion, l'identité
+dans les journaux techniques, un format commun à nginx et gunicorn, et la trace
+des codes MFA refusés à l'activation.
+
 ## Détail par chapitre
 
 ### V1. Encodage et assainissement

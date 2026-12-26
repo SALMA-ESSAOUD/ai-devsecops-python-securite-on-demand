@@ -2,7 +2,7 @@
 Modèle Offre — catalogue des prestations de sécurité (EF-07, EF-12).
 
 Contrat d'interface partagé (P3, livré en début de projet) :
-- clé primaire UUID (identifiants non énumérables, menace T07) ;
+- clé primaire UUID (identifiants non énumérables, menace T11) ;
 - le prix est stocké en centimes entiers (jamais de float) et n'est fixé
   que côté serveur : aucune API client ne peut l'écrire (EF-14, T17) ;
 - une offre n'est jamais supprimée physiquement : on la désactive

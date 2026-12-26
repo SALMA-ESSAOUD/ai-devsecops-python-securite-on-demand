@@ -56,7 +56,7 @@ class RegisterSerializer(serializers.ModelSerializer):
 class LoginSerializer(TokenObtainPairSerializer):
     """
     Surcharge minimale : le message d'erreur en cas d'identifiants incorrects
-    ne révèle pas si c'est l'email ou le mot de passe qui est faux (menace T04).
+    ne révèle pas si c'est l'email ou le mot de passe qui est faux (EF-05).
     """
 
     def __init__(self, *args, **kwargs):

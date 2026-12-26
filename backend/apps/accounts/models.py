@@ -3,8 +3,8 @@ Modèle Utilisateur de la plateforme (tâche 1.1).
 
 Contrat d'interface (voir le document « Organisation du travail ») :
 - AUTH_USER_MODEL = "accounts.User", défini dès la première migration ;
-- clé primaire UUID (identifiants non énumérables, menace T07) ;
-- email unique, stocké en minuscules (menace T04 : pas de doublons par la casse) ;
+- clé primaire UUID (identifiants non énumérables, menace T11) ;
+- email unique, stocké en minuscules (pas de doublons par la casse) ;
 - rôle : client ou admin (EF-04) ;
 - aucun secret ni donnée sensible renvoyé par défaut ; le secret TOTP est
   chiffré en base (AppareilTOTP).

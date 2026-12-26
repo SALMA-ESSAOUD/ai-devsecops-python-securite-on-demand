@@ -178,7 +178,7 @@ class HyperswitchWebhookView(APIView):
         except InvalidWebhookSignature as exc:
             logger.warning("Webhook refusé : %s", exc)
             # Webhook forgé ou secret erroné : journalisé et compté pour
-            # l'alerte « anomalie de paiement » (supervision, P1, T17).
+            # l'alerte « anomalie de paiement » (supervision, P1, T04).
             log_action(
                 request=request,
                 action=ActionType.PAIEMENT_ECHEC,

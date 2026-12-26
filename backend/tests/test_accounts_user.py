@@ -54,7 +54,7 @@ def test_email_is_required():
 
 
 def test_email_unique_regardless_of_case():
-    """Menace T04 : « A@x.com » et « a@x.com » ne sont pas deux comptes."""
+    """« A@x.com » et « a@x.com » ne sont pas deux comptes."""
     User.objects.create_user("dup@example.com", "S3cret-pass-phrase")
     with pytest.raises(IntegrityError), transaction.atomic():
         User.objects.create_user("DUP@example.com", "S3cret-pass-phrase")

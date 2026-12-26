@@ -1,7 +1,7 @@
 # Règles d'alerte Grafana provisionnées au démarrage (Tier 1 — supervision
 # continue, P1). Visibles dans Grafana > Alerting > Alert rules.
 # Aucun point de contact externe n'est configuré : en production, ajouter un
-# contact point (e-mail, Slack…) sans y mettre de secret en clair (T41).
+# contact point (e-mail, Slack…) sans y mettre de secret en clair.
 apiVersion: 1
 
 groups:
@@ -65,7 +65,7 @@ groups:
               conditions:
                 - evaluator: {type: gt, params: [0]}
       - uid: secu-refus-autorisation
-        title: "Pic de refus d'autorisation (BOLA, T07)"
+        title: "Pic de refus d'autorisation (BOLA, T11)"
         condition: C
         for: 0m
         noDataState: OK
@@ -119,7 +119,7 @@ groups:
               conditions:
                 - evaluator: {type: gt, params: [5]}
       - uid: paiement-anomalie
-        title: "Anomalie de paiement (T17)"
+        title: "Anomalie de paiement (T04)"
         condition: C
         for: 0m
         noDataState: OK

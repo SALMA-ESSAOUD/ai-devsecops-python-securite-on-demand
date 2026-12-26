@@ -11,9 +11,9 @@ Exigences couvertes :
   CA-02   : un client n'accède à aucune commande, rapport ni reçu d'un autre
             client ;
   ENF-S03 : refus par défaut, contrôle par objet et par fonction ;
-  T07/T11 : BOLA / IDOR (OWASP API1) ;
+  T11     : BOLA / IDOR (OWASP API1) ;
   API5    : fonctions d'administration réservées à l'administrateur ;
-  T04     : la ressource d'un autre client répond exactement comme une
+  T11     : la ressource d'un autre client répond exactement comme une
             ressource inexistante (pas d'énumération).
 """
 

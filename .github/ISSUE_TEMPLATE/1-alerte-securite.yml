@@ -53,7 +53,7 @@ body:
     id: menace
     attributes:
       label: Menace du modèle de menaces
-      description: Identifiant de docs/threat-model/THREAT_MODEL.md (T01 à T50), si elle existe.
+      description: Identifiant de docs/threat-model/THREAT_MODEL.md (T01 à T32), si elle existe.
       placeholder: "T11 — Accès aux commandes d'un autre client"
   - type: input
     id: owasp
