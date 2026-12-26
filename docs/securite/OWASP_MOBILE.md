@@ -3,15 +3,16 @@
 Ce document fait le point sur l'application mobile (`mobile/`, Expo / React Native)
 au regard du Top 10 mobile de l'OWASP, édition 2024. Chaque membre de l'équipe
 traite les risques de sa partie ; ce document les rassemble, avec la preuve de
-chaque mesure. Il complète `OWASP_WEB_API.md`, qui couvre le site et l'API.
+chaque mesure. Il complète [`ASVS.md`](ASVS.md) et le
+[modèle de menaces](../threat-model/THREAT_MODEL.md), qui couvrent le site et l'API.
 
 Principe commun : l'application n'est qu'un client de l'API déjà testée. Elle ne
 décide d'aucun droit, d'aucun prix ni d'aucun paiement ; un utilisateur qui
 modifie l'app n'obtient rien de plus que ce que l'API lui accorde.
 
-État au 2026-12-24 : socle (P4), connexion (P1), paiement / reçus (P2) et
-catalogue / commandes / rapport (P3) faits. P3 a été essayé sur iPhone ; reste
-le même essai sur Android.
+État au 2026-12-26 : socle (P4), connexion (P1), paiement / reçus (P2) et
+catalogue / commandes / rapport (P3) faits. Connexion et paiement ont été essayés
+sur Android, la partie P3 sur iPhone ; reste l'essai de la partie P3 sur Android.
 
 | Risque | Intitulé | Porteur | Statut |
 |---|---|---|---|
@@ -21,7 +22,7 @@ le même essai sur Android.
 | M4 | Validation des entrées et sorties | P3, avec P2 pour le paiement | Couvert |
 | M5 | Communication non sécurisée | P4 | Couvert |
 | M6 | Protection de la vie privée | P3 | Couvert (essai sur Android à faire) |
-| M7 | Protection du binaire | P4 | Partiellement couvert (scan MobSF en CI, premier rapport et tri à faire) |
+| M7 | Protection du binaire | P4 | Couvert (MobSF en CI, rapport trié le 2026-12-25 ; résultats non bloquants) |
 | M8 | Mauvaise configuration | P4 | Couvert |
 | M9 | Stockage des données | P1 | Couvert |
 | M10 | Cryptographie insuffisante | P2 | Couvert |
@@ -128,11 +129,11 @@ release : envoi de l'APK à MobSF, scan, rapports JSON et PDF gardés en
 artefact du workflow (`mobsf-report`, 14 jours). Le job échoue si l'upload
 ou le scan échoue ; les résultats ne bloquent pas encore la CI.
 
-Statut honnête : tant que le premier rapport n'a pas été produit et trié
-ici (score, vrais positifs, faux positifs, corrections), M7 est
-« partiellement couvert », pas « couvert ». Après le tri, repasser le
-statut à « Couvert » avec la date du rapport et décider d'un seuil
-bloquant éventuel.
+Le rapport du 2026-12-25 est trié plus bas (« Tri du rapport MobSF ») : un vrai
+positif corrigé, deux acceptés pour une app non diffusée, aucun constat dans le
+code écrit par l'équipe. M7 passe donc à « Couvert ». Avant toute diffusion, il
+faudra signer l'APK avec une clé de production ; un seuil bloquant pourra alors
+être ajouté en CI.
 
 ## M8 : mauvaise configuration (P4)
 
@@ -190,6 +191,9 @@ ci-dessous.
 | « Secrets codés en dur » (1 045 chaînes) | Moyenne | Faux positif | Tables hexadécimales et symboles C++ de Hermes. Aucune clé d'API, aucun jeton, aucun mot de passe : vérifié en cherchant `pk_`, `sk_`, `snd_`, `secret`, `password`, `eyJ`. |
 | SHA-1, MD5, aléatoire non sûr, fichiers temporaires, stockage externe, adresse IP, journaux | Faible à moyenne | Faux positifs | Code des bibliothèques (Expo FileSystem, Reanimated, OkHttp, code obfusqué). Notre code ne s'en sert pas ; le stockage externe est bloqué dans le manifeste (M6), et ESLint `no-console` interdit les journaux. |
 | Épinglage de certificat détecté | Sûr | Information | Classes d'OkHttp. L'app n'épingle pas de certificat : elle s'appuie sur TLS et sur les autorités du système. |
+
+Contrôle du 2026-12-26 (run 51966072294, commit `26603a3`) : le point chaud sur
+les permissions a disparu, aucun constat nouveau, score inchangé (43/100).
 
 Bilan : un vrai positif corrigé (`SYSTEM_ALERT_WINDOW`), deux vrais positifs
 acceptés pour une app non diffusée (signature de debug, `minSdk 24`), et aucun
