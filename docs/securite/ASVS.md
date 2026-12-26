@@ -16,10 +16,10 @@ l'overlay HTTPS.
 
 | | Nombre |
 |---|---|
-| Pass | 58 |
-| Fail | 2 |
+| Pass | 59 |
+| Fail | 1 |
 | N/A (fonction absente de l'application) | 10 |
-| **Taux de conformité** (Pass / exigences applicables) | **58/60 = 97 %** |
+| **Taux de conformité** (Pass / exigences applicables) | **59/60 = 98 %** |
 
 Les N/A ne sont pas des oublis : l'application n'a ni XML, ni éditeur HTML, ni
 WebSocket, ni cookie, et elle n'est pas un serveur d'autorisation OAuth (le SSO
@@ -35,14 +35,14 @@ SCA en CI).
 | Exigence | Écart | Porteur | Correctif proposé |
 |---|---|---|---|
 | V4.1.1 | JSON de l'API correct (application/json) mais les pages HTML sont servies en text/html sans charset (revérifié le 2026-12-26). | P4 | `charset utf-8;` dans `nginx.conf.template` |
-| V6.2.4 | Mots de passe courants refusés, mais la liste de Django ne contient que 187 entrées de 12 caractères ou plus, notre longueur minimale ; l'exigence en demande au moins 3 000. | P1 | Ajouter une liste de mots de passe compromis de 12 caractères et plus à `MotDePasseCourant` |
 
 ### Écarts corrigés depuis la première évaluation
 
-La première évaluation (2026-12-24) comptait 49 Pass sur 60. Neuf écarts ont
+La première évaluation (2026-12-24) comptait 49 Pass sur 60. Dix écarts ont
 été corrigés puis revérifiés le 2026-12-26 :
 
-- **P1** (PR 131) : V6.1.1, V6.2.2, V6.2.3, V6.2.5, V7.4.1 et V14.2.1 ;
+- **P1** (PR 131) : V6.1.1, V6.2.2, V6.2.3, V6.2.5, V7.4.1 et V14.2.1 ; puis
+  V6.2.4, avec une liste de mots de passe de 12 caractères ou plus ;
 - **P4** (HTTPS du staging, PR 133 et suivantes) : V3.4.1, V12.1.1 et V12.2.1.
 
 ### Différences avec la grille de P1
@@ -114,7 +114,7 @@ des codes MFA refusés à l'activation.
 | V6.2.1 | Pass | Minimum de 12 caractères, maximum 128 (AUTH_PASSWORD_VALIDATORS, settings/base.py) ; test_asvs_p1.py::test_mot_de_passe_refuse. | P1 |
 | V6.2.2 | Pass | Changement depuis le profil : POST /api/auth/mot-de-passe/ (auth/views.py, web/src/pages/ChangementMotDePasse.tsx) ; test_asvs_p1.py::test_changer_ferme_les_autres_sessions_et_garde_celle_ci. | P1 |
 | V6.2.3 | Pass | Mot de passe actuel et nouveau exigés ; les erreurs comptent dans le verrouillage du compte ; test_asvs_p1.py::test_changer_exige_le_mot_de_passe_actuel. | P1 |
-| V6.2.4 | Fail | Partiel : liste de Django (près de 20 000 mots de passe courants) et variantes simples refusées (auth/validateurs.py), mais seuls 187 d'entre eux font 12 caractères ou plus ; l'exigence demande au moins 3 000 mots de passe conformes à notre règle de longueur. | P1 |
+| V6.2.4 | Pass | Plus de 20 000 mots de passe refusés : la liste de Django et les 20 000 mots de passe divulgués les plus fréquents de 12 caractères ou plus (SecLists, auth/mots_de_passe_longs.txt.gz), avec leurs variantes simples ; test_asvs_p1.py::test_liste_de_mots_de_passe_longs. | P1 |
 | V6.2.5 | Pass | Aucune règle de composition : PASSWORD_PATTERN retiré, une phrase sans majuscule ni chiffre est acceptée ; test_asvs_p1.py::test_mot_de_passe_long_sans_composition_accepte. | P1 |
 | V6.2.6 | Pass | Champs type=password (web/src/pages/Connexion.tsx, Inscription.tsx ; secureTextEntry sur mobile). | P1 |
 | V6.2.7 | Pass | Coller autorisé, autoComplete current-password / new-password pour les gestionnaires de mots de passe. | P1 |

@@ -128,7 +128,7 @@
     \hline
     Pull Requests & 19 PR fusionnées, dont \#48 (MFA, verrouillage, supervision), \#121 (mobile) et \#131 (écarts ASVS) \\
     \hline
-    Tests du périmètre P1 & 209 tests pytest (sur 584 pour l'ensemble du projet) et 20 tests mobiles (sur 60) \\
+    Tests du périmètre P1 & 212 tests pytest (sur 587 pour l'ensemble du projet), 19 tests web et 20 tests mobiles (sur 60) \\
     \hline
   \end{tabular}
 \end{center}
@@ -718,6 +718,13 @@ verrouillage.}
 définies dans le dépôt, non modifiables à la main). \og Compte verrouillé \fg{} et
 \og Anomalie de paiement \fg{} sont déclenchées par l'attaque simulée ; les autres sont normales.}
 
+\subsection*{Envoi des alertes par e-mail}
+
+Le fichier \texttt{infra/grafana/alerting/notifications.yml} envoie chaque alerte aux adresses
+définies dans le fichier \texttt{.env} du serveur, avec TLS obligatoire. L'envoi a été vérifié en
+local avec un serveur SMTP de test : l'alerte \og Anomalie de paiement \fg{} est arrivée. Il
+reste désactivé tant que le compte d'envoi n'est pas renseigné sur le serveur.
+
 \subsection{Défauts corrigés dans la chaîne de supervision}
 
 \begin{secbox}[Les alertes ne pouvaient pas se déclencher de façon fiable]
@@ -884,12 +891,19 @@ ressources des Personnes~2 et~3 avec deux clients, A et B, et un administrateur 
   \texttt{test\_securite\_autorisation.py} & 26 & Refus par défaut, rôles \\
   \texttt{test\_securite\_bola\_metier.py} & 32 & BOLA / IDOR inter-clients \\
   \texttt{test\_supervision.py} & 26 & IP réelle, métriques, journaux, purge \\
-  \texttt{test\_asvs\_p1.py} & 28 & Sessions, mots de passe, TOTP, audit \\
+  \texttt{test\_asvs\_p1.py} & 31 & Sessions, mots de passe, TOTP, audit \\
   \midrule
-  \textbf{Total} & \textbf{209} & sur 584 tests du projet (574 réussis, 10 ignorés) \\
+  \textbf{Total} & \textbf{212} & sur 587 tests du projet (577 réussis, 10 ignorés) \\
   \bottomrule
 \end{tabular}
 \end{center}
+
+\subsection*{Tests des pages web}
+
+19 tests Vitest (\texttt{web/src/\_\_tests\_\_/}) couvrent les pages de connexion, de MFA et de
+réinitialisation. Ils vérifient par exemple qu'aucun jeton n'est enregistré avant le code TOTP
+et que le jeton de réinitialisation disparaît de l'adresse. Ils sont exécutés en CI et ont fait
+corriger un défaut : la demande de réinitialisation n'affichait rien si le serveur ne répondait pas.
 
 % =============================================================================
 \section{Vérification ASVS du périmètre P1}
@@ -931,7 +945,7 @@ exigences de plus, V16.1.1 et V16.2.3.
   4.0.2, après corrections     & \textbf{51} & \textbf{21} & 26 & 98 \\
   \midrule
   5.0, première vérification   & 40 & 42 & 21 & 103 \\
-  5.0, après corrections       & \textbf{53} & \textbf{29} & 21 & 103 \\
+  5.0, après corrections       & \textbf{55} & \textbf{27} & 21 & 103 \\
   \bottomrule
 \end{tabular}
 \end{center}
@@ -948,7 +962,7 @@ exigences de plus, V16.1.1 et V16.2.3.
   4.0.2 --- V4 Contrôle d'accès            & 8  & 1  & 0 \\
   4.0.2 --- V7 Erreurs et journalisation   & 9  & 3  & 0 \\
   \midrule
-  5.0 --- V6 Authentification              & 22 & 10 & 15 \\
+  5.0 --- V6 Authentification              & 24 & 8 & 15 \\
   5.0 --- V7 Gestion des sessions          & 7  & 9  & 3 \\
   5.0 --- V8 Autorisation                  & 6  & 5  & 2 \\
   5.0 --- V9 Jetons autoportants           & 5  & 1  & 1 \\
@@ -969,8 +983,8 @@ courrier, biométrie, fédération d'identité, etc.
   \textbf{Exigence} & \textbf{Constat} & \textbf{Suite possible} \\
   \midrule
   \endhead
-  4.0.2 : 2.1.7\newline 5.0 : V6.2.12 & Mots de passe courants refusés, mais aucune comparaison
-    à une base de mots de passe compromis & Interroger une base de type Have I Been Pwned \\
+  4.0.2 : 2.1.7 & Mots de passe divulgués refusés à l'inscription et au changement, mais pas
+    vérifiés à la connexion & Contrôle à la connexion, puis changement imposé \\
   4.0.2 : 2.5.7\newline 5.0 : V6.4.4 & Aucune procédure en cas de perte du téléphone TOTP &
     Codes de secours à usage unique \\
   4.0.2 : 2.2.3\newline 5.0 : V6.3.7 & L'utilisateur n'est pas prévenu d'une réinitialisation ou
@@ -1046,7 +1060,7 @@ L'ancienne règle (8 caractères, une majuscule, une minuscule, un chiffre) acce
   \midrule
   Longueur & 8 minimum, sans maximum & 12 à 128 caractères \\
   Composition & Majuscule, minuscule, chiffre & Aucune \\
-  Mots de passe courants & Acceptés & 20\,000 refusés, avec leurs variantes \\
+  Mots de passe courants & Acceptés & Liste de Django et 20\,000 mots de passe d'au moins 12 caractères refusés, avec leurs variantes \\
   Nom du service & Accepté & Refusé \\
   Ressemblance avec l'email & Acceptée & Refusée \\
   \bottomrule
@@ -1138,7 +1152,7 @@ RAISE EXCEPTION 'journal d''audit en ajout seul : % refusé', TG_OP
 \end{itemize}
 
 \begin{successbox}[Résultats]
-28 tests dans \texttt{test\_asvs\_p1.py}. Suite complète : 584 tests, dont 574 réussis et
+31 tests dans \texttt{test\_asvs\_p1.py}. Suite complète : 587 tests, dont 577 réussis et
 10 ignorés. Tous les contrôles de la CI étaient au vert avant la fusion.
 \end{successbox}
 
@@ -1334,9 +1348,9 @@ Principe du moindre privilège sur l'application, GitHub et le cloud :
   \toprule
   \textbf{Indicateur} & \textbf{Valeur} \\
   \midrule
-  Tests du périmètre P1             & 209 (584 pour le projet : 574 réussis, 10 ignorés) \\
+  Tests du périmètre P1             & 212 (587 pour le projet : 577 réussis, 10 ignorés) \\
   Tests mobiles P1                  & 20 (60 pour l'application) \\
-  Exigences ASVS conformes          & 4.0.2 : 51 sur 72 ; 5.0 : 53 sur 82 (hors \og sans objet \fg{}) \\
+  Exigences ASVS conformes          & 4.0.2 : 51 sur 72 ; 5.0 : 55 sur 82 (hors \og sans objet \fg{}) \\
   Endpoints d'authentification      & 13 \\
   Pages web                         & 7 \\
   Règles d'alerte Grafana           & 6 \\
@@ -1387,7 +1401,7 @@ risque traité, mais absent de ce modèle.
 \section{Limites connues}
 
 \begin{itemize}
-  \item \textbf{Exigences ASVS restantes.} 21 exigences de la version 4.0.2 et 29 de la
+  \item \textbf{Exigences ASVS restantes.} 21 exigences de la version 4.0.2 et 27 de la
     version 5.0 ne sont pas encore satisfaites ; les principales sont en section~\ref{sec:asvs}.
   \item \textbf{Énumération à l'inscription.} Le formulaire d'inscription indique qu'un email est
     déjà utilisé, ce qui révèle l'existence du compte.

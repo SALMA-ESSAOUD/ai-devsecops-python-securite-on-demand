@@ -117,6 +117,17 @@ services:
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
       GF_USERS_ALLOW_SIGN_UP: "false"
+      # Envoi des alertes par e-mail (infra/grafana/alerting/notifications.yml).
+      # Désactivé tant que le .env ne le règle pas ; TLS exigé avec le serveur.
+      ALERTES_EMAIL: ${ALERTES_EMAIL:-alertes@secondemand.invalid}
+      GF_SMTP_ENABLED: ${ALERTES_SMTP_ACTIF:-false}
+      GF_SMTP_HOST: ${ALERTES_SMTP_HOTE:-localhost:587}
+      GF_SMTP_USER: ${ALERTES_SMTP_UTILISATEUR:-}
+      GF_SMTP_PASSWORD: ${ALERTES_SMTP_MOT_DE_PASSE:-}
+      GF_SMTP_FROM_ADDRESS: ${ALERTES_SMTP_EXPEDITEUR:-alertes@secondemand.invalid}
+      GF_SMTP_FROM_NAME: SecOnDemand
+      GF_SMTP_STARTTLS_POLICY: ${ALERTES_SMTP_STARTTLS:-MandatoryStartTLS}
+      GF_SERVER_ROOT_URL: ${GRAFANA_URL:-http://localhost:3000}
     volumes:
       - grafana_data:/var/lib/grafana
       - ./infra/grafana/datasources:/etc/grafana/provisioning/datasources:ro

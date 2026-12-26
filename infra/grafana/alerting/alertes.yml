@@ -1,7 +1,6 @@
 # Règles d'alerte Grafana provisionnées au démarrage (Tier 1 — supervision
 # continue, P1). Visibles dans Grafana > Alerting > Alert rules.
-# Aucun point de contact externe n'est configuré : en production, ajouter un
-# contact point (e-mail, Slack…) sans y mettre de secret en clair.
+# Envoi par e-mail : voir notifications.yml.
 apiVersion: 1
 
 groups:

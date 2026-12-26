@@ -39,6 +39,27 @@ redémarrer le backend : `docker compose up -d backend`.
 
 Le fichier `.env` ne doit jamais être commité.
 
+### Recevoir les alertes Grafana par e-mail
+
+Sans réglage, les alertes ne sont visibles que dans Grafana. Pour les
+recevoir, compléter le `.env` de la machine :
+
+```ini
+ALERTES_SMTP_ACTIF=true
+ALERTES_EMAIL="premiere@exemple.test;deuxieme@exemple.test"
+ALERTES_SMTP_HOTE=smtp.exemple.test:587
+ALERTES_SMTP_UTILISATEUR=compte-d-envoi
+ALERTES_SMTP_MOT_DE_PASSE=mot-de-passe-d-application
+ALERTES_SMTP_EXPEDITEUR=compte-d-envoi@exemple.test
+GRAFANA_URL=http://adresse-de-grafana:3000
+```
+
+Utiliser un mot de passe d'application propre à cet envoi, jamais le mot de
+passe d'une boîte personnelle. Appliquer avec `docker compose up -d grafana`
+(sur le staging, avec les mêmes fichiers `-f` que `cd-staging.yml`), puis
+vérifier dans Grafana : Alerting > Contact points > `equipe-secondemand` >
+Test. Le chiffrement TLS est exigé (`ALERTES_SMTP_STARTTLS`).
+
 ## 2. Staging cloud AWS (Terraform)
 
 Le cahier des charges désigne Azure comme fournisseur de référence,
