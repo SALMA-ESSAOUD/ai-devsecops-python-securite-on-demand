@@ -1,6 +1,6 @@
 # Rapport de campagne Burp Suite — SecOnDemand (Tâche 4.2)
 
-> **Version :** 2.1 — Campagne 4.2 (2026-12-18), paiement Hyperswitch (2026-12-19), contre-test des correctifs (2026-12-26)  
+> **Version :** 2.2 — Campagne 4.2 (2026-12-18), paiement Hyperswitch (2026-12-19), contre-test des correctifs (2026-12-26)  
 > **Dates des campagnes :** 2026-12-18 (23:30 UTC-7) ; paiement : 2026-12-19  
 > **Testeur :** P2 (Imane Arrach)  
 > **Environnement :** ☒ Local (`localhost:8080`, `docker compose`) ☐ Staging  
@@ -27,7 +27,9 @@
   `docs/securite/campagne-paiement/captures/` : test 16 (corps modifié, 400), test 30 (faux webhook signé, `ignored`),
   test 41 (deux remboursements simultanés : 201 et 409), test 45 (4 essais de carte, blocage `IR_16`).
   Les jetons JWT et `client_secret` des requêtes ne figurent sur aucune capture.
-- [ ] **Captures Burp à joindre par Imane** (Repeater : tests 1, 3, 11, 15 ; Intruder : tests 20 et 20b, qui montrent maintenant le 429 maintenu)
+- [x] **Captures Burp Repeater et Intruder** (2026-12-20, stack locale `localhost:8088`, après les correctifs de la PR 48) :
+  `docs/securite/campagne-4.2/captures/` : tests 1, 3, 11, 15 et 20b (Repeater), test 20 (Intruder). Images en section 2.9.
+  Les jetons JWT de test sont masqués.
 
 ---
 
@@ -203,6 +205,35 @@ renverrait 429 lui aussi et masquerait un contournement de la limite par IP.
 
 **Conditions :** l'image du backend a été construite sans l'étape `apt-get` du Dockerfile (dépôt Debian non joignable
 depuis l'environnement de test), et le front par une page statique ; le code, nginx et les droits des dossiers sont ceux de `main`.
+
+### 2.9 Captures Burp (2026-12-20)
+
+Requêtes rejouées dans Burp Suite sur la stack locale (`localhost:8088`), après la PR 48. Les captures datent donc
+d'avant le contre-test scripté du 2026-12-26 (section 2.8), qui donne les mêmes 429 pour les tests 20 et 20b.
+
+**Test 1** (Repeater) : lire la commande d'un autre client répond 404.
+
+![Test 1 : 404 sur la commande d'un autre client](campagne-4.2/captures/test01-commande-autre-client-404.png)
+
+**Test 3** (Repeater) : payer la commande d'un autre client répond 404.
+
+![Test 3 : 404 sur le paiement de la commande d'un autre client](campagne-4.2/captures/test03-paiement-autre-client-404.png)
+
+**Test 11** (Repeater) : le montant envoyé par le client est refusé (400, « Champ non autorisé. »).
+
+![Test 11 : 400 sur montant_centimes](campagne-4.2/captures/test11-montant-refuse-400.png)
+
+**Test 15** (Repeater) : un webhook à la signature fausse est refusé (400, « Signature invalide. »).
+
+![Test 15 : 400 sur un faux webhook](campagne-4.2/captures/test15-faux-webhook-400.png)
+
+**Test 20** (Intruder) : cinq mauvais mots de passe répondent 400 (requêtes 0 à 4), le sixième essai répond 429 avec `Retry-After`.
+
+![Test 20 : 429 à la sixième tentative](campagne-4.2/captures/test20-intruder-429.png)
+
+**Test 20b** (Repeater) : pendant le blocage, la même connexion avec `X-Forwarded-For: 203.0.113.3` répond toujours 429.
+
+![Test 20b : 429 malgré X-Forwarded-For](campagne-4.2/captures/test20b-x-forwarded-for-429.png)
 
 ---
 

@@ -95,3 +95,15 @@ Deux points signalés à P4 sur la VM : la CSP cite encore `http://localhost:905
 (`HYPERSWITCH_SDK_URL` et `HYPERSWITCH_API_URL` à régler sur l'adresse publique, API passée sur 8090), et l'en-tête
 `Cross-Origin-Opener-Policy` est envoyé deux fois sur `/api/` (Django `same-origin`, nginx `same-origin-allow-popups`).
 
+### Scan du staging en HTTPS (2026-12-26)
+
+[Exécution 51968728424](https://github.com/SALMA-ESSAOUD/ai-devsecops-python-securite-on-demand/actions/runs/51968728424) sur `main` (commit `e5ad6e2`), cible `https://56-228-156-249.sslip.io`.
+
+| Scan | URL | FAIL | WARN | PASS |
+|---|:-:|:-:|:-:|:-:|
+| Baseline (passif) | 6 | 0 | 4 | 65 |
+| Complet authentifié | 9 | 0 | 2 | 141 |
+
+La règle HSTS (10035) passe dans les deux scans. Avertissements restants : 90004 (COEP, déjà accepté, voir Z-7),
+10049, 10109 et 90005 (informatifs), et une alerte nouvelle sur le staging, 40025 (Proxy Disclosure) : ZAP signale
+la présence d'un proxy devant l'application. Le staging est bien derrière nginx ; cette alerte reste à analyser.
