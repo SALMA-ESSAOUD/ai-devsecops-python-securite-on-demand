@@ -80,13 +80,13 @@ jobs:
 
       # Porte bloquante : une vulnérabilité CRITIQUE corrigeable fait
       # échouer la PR (cahier des charges §6.4).
-      - name: Bloquer sur CRITICAL corrigeable
+      - name: Bloquer sur CRITICAL et HIGH corrigeables
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
         with:
           version: v0.76.2
           image-ref: secondemand-backend:ci
           format: table
-          severity: CRITICAL
+          severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "1"
 
@@ -131,13 +131,13 @@ jobs:
           sarif_file: trivy-web.sarif
           category: trivy-web
 
-      - name: Bloquer sur CRITICAL corrigeable
+      - name: Bloquer sur CRITICAL et HIGH corrigeables
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
         with:
           version: v0.76.2
           image-ref: secondemand-web:ci
           format: table
-          severity: CRITICAL
+          severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "1"
 
@@ -172,13 +172,13 @@ jobs:
           sarif_file: trivy-fs.sarif
           category: trivy-fs
 
-      - name: Bloquer sur CRITICAL corrigeable
+      - name: Bloquer sur CRITICAL et HIGH corrigeables
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
         with:
           version: v0.76.2
           scan-type: fs
           scan-ref: .
           format: table
-          severity: CRITICAL
+          severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "1"

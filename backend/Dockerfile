@@ -19,7 +19,8 @@ RUN apt-get update \
 # Copier uniquement requirements.txt en premier pour profiter du cache Docker :
 # la couche pip ne se reconstruit que si requirements.txt change.
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN rm -f /usr/local/lib/python3.14/ensurepip/_bundled/setuptools-*.whl
+RUN pip install --no-cache-dir --upgrade "setuptools>=78.1.1" && pip install --no-cache-dir -r requirements.txt
 
 # Copier le code applicatif.
 COPY . .
