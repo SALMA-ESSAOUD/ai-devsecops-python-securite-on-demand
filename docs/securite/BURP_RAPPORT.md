@@ -1,6 +1,6 @@
 # Rapport de campagne Burp Suite — SecOnDemand (Tâche 4.2)
 
-> **Version :** 2.0 — Campagne 4.2 (2026-12-18) étendue au paiement Hyperswitch (2026-12-19)  
+> **Version :** 2.1 — Campagne 4.2 (2026-12-18), paiement Hyperswitch (2026-12-19), contre-test des correctifs (2026-12-26)  
 > **Dates des campagnes :** 2026-12-18 (23:30 UTC-7) ; paiement : 2026-12-19  
 > **Testeur :** P2 (Imane Arrach)  
 > **Environnement :** ☒ Local (`localhost:8080`, `docker compose`) ☐ Staging  
@@ -18,11 +18,16 @@
 > pas été rejoués ce jour : leurs résultats du 2026-12-18 restent valables tant que les correctifs P1/P4 ne sont pas fusionnés.
 > Résultats bruts : `docs/securite/campagne-paiement/resultats-2026-12-19.json` (aucun jeton, `client_secret` ni clé).
 
+> **Contre-test des correctifs (2026-12-26) :** Vuln-01, 02, 03 et 07 ont été rejouées sur le commit `554891c`
+> (`main`), dans une pile Docker neuve, par `campagne_burp.py --seulement correctifs` : **7 contrôles, 7 conformes**,
+> en configuration locale (un nginx) et avec l'overlay HTTPS du staging (deux passages nginx). Détail en section 2.8.
+> Le staging lui-même n'a pas été attaqué. Résultats bruts : `docs/securite/campagne-4.2/resultats-2026-12-26-*.json`.
+
 - [x] **Captures Burp du paiement** (2026-12-19, requêtes du script passées par le proxy Burp, port 8090 car Hyperswitch occupe 8080) :
   `docs/securite/campagne-paiement/captures/` : test 16 (corps modifié, 400), test 30 (faux webhook signé, `ignored`),
   test 41 (deux remboursements simultanés : 201 et 409), test 45 (4 essais de carte, blocage `IR_16`).
   Les jetons JWT et `client_secret` des requêtes ne figurent sur aucune capture.
-- [ ] **Captures Burp à joindre par Imane** (Repeater : tests 1, 3, 11, 15 ; Intruder : tests 20 et 20b)
+- [ ] **Captures Burp à joindre par Imane** (Repeater : tests 1, 3, 11, 15 ; Intruder : tests 20 et 20b, qui montrent maintenant le 429 maintenu)
 
 ---
 
@@ -36,17 +41,20 @@
 | Exploitation (hors plan) | | | 1 | | |
 | **Total** | 0 | 2 | 2 | 0 | 3 |
 
-Vulnérabilités ouvertes au 2026-12-19 : Vuln-04 est corrigée sur `main` et Vuln-06 n'a plus d'objet (Stripe retiré) ;
-Vuln-08 est ajoutée (Info).
+Ce tableau compte les vulnérabilités **trouvées**. Au 2026-12-26, **aucune ne reste ouverte** : sept sont corrigées sur
+`main` (01 à 05, 07 et 08) et Vuln-06 n'a plus d'objet (Stripe retiré).
 
 Sur les 22 tests du plan : **17 conformes, 1 non conforme (test 20), 4 non exécutables (5, 10, 16, 17)**.
-Contrôles en plus : 20b et 23 non conformes, 16b conforme, §5 non exécutable.
+Contrôles en plus : 20b et 23 non conformes, 16b conforme, §5 non exécutable. Les tests 5, 20, 20b et 23 sont conformes
+au contre-test du 2026-12-26 (section 2.8).
 
 Paiement Hyperswitch (2026-12-19) : **34 contrôles conformes sur 34**, dont les 4 tests non exécutables du 2026-12-18
 côté paiement (10, 16, 17, §5), désormais rejoués de bout en bout.
 
-**Verdict global :** ☐ Conforme ☐ Non-conformités mineures ☒ Non-conformités bloquantes
+**Verdict du 2026-12-18 :** ☐ Conforme ☐ Non-conformités mineures ☒ Non-conformités bloquantes
 (MFA non imposé à la connexion, et rate limit de connexion contournable, déjà relevé dans le scénario d'incident 4.3)
+
+**Verdict après le contre-test du 2026-12-26 :** ☒ Conforme ☐ Non-conformités mineures ☐ Non-conformités bloquantes
 
 Les contrôles d'autorisation (BOLA, escalade de privilège, falsification d'état, montant de commande) tiennent
 tous. Les contrôles positifs C1 et C2 (le client A lit bien sa commande et son reçu, HTTP 200) montrent que les 404
@@ -166,14 +174,35 @@ distinguer 404 des autres erreurs dans `hyperswitch_client` et répondre `ignore
 
 | Point | Résultat |
 |-------|----------|
-| Tests BOLA → 404 (et pas 403) | ☒ Oui (tests 1 à 4) ; test 5 non exécutable |
+| Tests BOLA → 404 (et pas 403) | ☒ Oui (tests 1 à 4, et test 5 le 2026-12-26) |
 | Aucun endpoint admin accessible avec un jeton client | ☒ Oui (tests 6 à 9) |
 | Webhook : signatures invalides rejetées | ☒ Oui (14, 15, 15b, 16, 17, 2026-12-19) ; un webhook signé n'est cru qu'après relecture par l'API (29, 30) |
-| Rate limiting actif sur `/api/auth/connexion/` | ☐ Partiel : actif mais contournable et réparti par worker |
+| Rate limiting actif sur `/api/auth/connexion/` | ☒ Oui depuis le contre-test du 2026-12-26 (20 à 20d) ; partiel le 2026-12-18 |
 | Montants calculés côté serveur | ☒ Oui (11 ; 10 et 10b chez Hyperswitch le 2026-12-19) |
 | Seul `client_secret` transmis (pas de donnée de carte) | ☒ Oui : `client_secret` et `payment_id` (§5), numéro de carte absent du journal (§5b) |
 | Remboursement : admin seulement, un par commande | ☒ Oui (34 à 42, y compris en parallèle) |
 | CSP : script ou iframe d'un autre domaine bloqué | ☒ Oui (43, 44) |
+
+### 2.8 Contre-test des correctifs (2026-12-26)
+
+| Test # | Description | Résultat | Conforme | Vulnérabilité |
+|--------|-------------|----------|----------|---------------|
+| C3 | Dépôt d'un rapport par le backend (`appuser`), puis lecture par A | 200 | ☒ Oui ☐ Non | Vuln-03 |
+| 5 | Lecture de ce rapport avec le jeton B | 404 `Non trouvé.` | ☒ Oui ☐ Non | Exécutable depuis la correction de Vuln-03 |
+| 23 | Mot de passe seul d'un compte au TOTP confirmé | 200 avec `mfa_requis` et `mfa_jeton`, ni `access` ni `refresh` | ☒ Oui ☐ Non | Vuln-07 |
+| 20 | 6 échecs depuis une même IP, 6 comptes différents, 10 séries | 429 à la 6e requête, 10 séries sur 10 | ☒ Oui ☐ Non | Vuln-02 |
+| 20b | 5 essais avec `X-Forwarded-For` et compte différents pendant le 429 | `[429, 429, 429, 429, 429]` | ☒ Oui ☐ Non | Vuln-01 |
+| 20c | Nouvel essai après redémarrage du backend | 429 | ☒ Oui ☐ Non | Vuln-02 |
+| 20d | 5 échecs sur un compte, limite par IP levée, puis bon mot de passe | 429, compte verrouillé 15 min | ☒ Oui ☐ Non | Protection en plus (T01) |
+
+Les tests 20 à 20c visent un compte différent à chaque essai : sinon, le verrouillage par compte ajouté depuis
+renverrait 429 lui aussi et masquerait un contournement de la limite par IP.
+
+**Témoin :** avec `NUM_PROXIES` et le cache partagé retirés, les tests 20, 20b, 20c et 20d redeviennent non conformes
+(`resultats-2026-12-26-temoin.json`). Le contre-test détecte donc bien les défauts d'origine.
+
+**Conditions :** l'image du backend a été construite sans l'étape `apt-get` du Dockerfile (dépôt Debian non joignable
+depuis l'environnement de test), et le front par une page statique ; le code, nginx et les droits des dossiers sont ceux de `main`.
 
 ---
 
@@ -192,7 +221,7 @@ distinguer 404 des autres erreurs dans `hyperswitch_client` et répondre `ignore
 | **Cause exacte** | `NUM_PROXIES` n'est pas réglé dans `REST_FRAMEWORK` (`backend/config/settings/base.py`), et `infra/nginx/nginx.conf.template` (lignes 23 et 33) transmet `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`, qui ajoute l'IP réelle à la valeur envoyée par le client au lieu de la remplacer. |
 | **Recommandation** | `NUM_PROXIES = 1` dans `REST_FRAMEWORK`, ou `proxy_set_header X-Forwarded-For $remote_addr;` dans nginx. La PR P1 de verrouillage par compte (commit `6e15015`, non fusionnée) atténue ce point. Le correctif de revue `fix/p2-securite-revue` (PR ouverte) **ne traite pas** ce point : il ne modifie ni nginx, ni les settings, ni `apps/auth`. |
 | **Propriétaire proposé** | P4 (nginx, settings), P1 (`apps/auth`) |
-| **Statut** | Ouvert |
+| **Statut** | **Corrigé** sur `main` : `NUM_PROXIES` réglé (1 en local, 2 derrière l'overlay HTTPS), seule l'adresse ajoutée par notre nginx compte. Vérifié le 2026-12-26 (test 20b) |
 
 ### Vuln-02 : Rate limit de connexion réparti par worker gunicorn
 
@@ -206,7 +235,7 @@ distinguer 404 des autres erreurs dans `hyperswitch_client` et répondre `ignore
 | **Menace STRIDE** | T01 |
 | **Recommandation** | Cache partagé (Redis) pour le rate limiting. |
 | **Propriétaire proposé** | P4 (`config/settings`, infra) |
-| **Statut** | Ouvert |
+| **Statut** | **Corrigé** sur `main` : cache partagé en base (`DatabaseCache`) au lieu de Redis, commun aux workers et conservé au redémarrage. Vérifié le 2026-12-26 (tests 20 et 20c) |
 
 ### Vuln-03 : Dépôt de rapport impossible dans la stack `docker compose` (volume non inscriptible)
 
@@ -220,7 +249,7 @@ distinguer 404 des autres erreurs dans `hyperswitch_client` et répondre `ignore
 | **Menace STRIDE** | — (Denial of Service par mauvaise configuration) |
 | **Recommandation** | Créer `/app/stockage_rapports` dans le Dockerfile avant `chown -R appuser /app` (le volume hérite alors des droits), ou corriger les droits du volume existant. |
 | **Propriétaire proposé** | P4 (Docker / infra), P3 (`apps/rapports`) |
-| **Statut** | Ouvert |
+| **Statut** | **Corrigé** sur `main` (commit `c9249f5`) : dossier créé pour `appuser` dans le Dockerfile. Vérifié le 2026-12-26 sur un volume neuf (test C3). Un volume créé avant le correctif garde ses anciens droits : le corriger une fois avec `docker compose exec -u root backend chown -R appuser /app/stockage_rapports` |
 
 ### Vuln-04 : Message d'erreur Stripe renvoyé tel quel au client
 
@@ -247,7 +276,7 @@ distinguer 404 des autres erreurs dans `hyperswitch_client` et répondre `ignore
 | **Menace STRIDE** | Information disclosure (mineure) |
 | **Recommandation** | Lever `NotFound()` sans message, comme `Introuvable404Mixin`. |
 | **Propriétaire proposé** | P2 (`apps/payments`) |
-| **Statut** | Corrigé dans `fix/p2-paiement-revue-dast` : `objet_ou_404` et `Introuvable404Mixin` répondent `Non trouvé.` (tests unitaires ajoutés) |
+| **Statut** | Corrigé sur `main` : `objet_ou_404` et `Introuvable404Mixin` répondent `Non trouvé.` (tests unitaires ajoutés) |
 
 ### Vuln-06 : `STRIPE_WEBHOOK_SECRET` (et les clés Stripe) non transmis au backend par `docker-compose.yml`
 
@@ -273,7 +302,7 @@ distinguer 404 des autres erreurs dans `hyperswitch_client` et répondre `ignore
 | **Menace STRIDE** | Usurpation (Spoofing) — T01, T02 |
 | **Recommandation** | Quand un appareil TOTP confirmé existe, renvoyer un jeton intermédiaire `mfa_required` (courte durée, inutilisable sur l'API) et ne délivrer `access` / `refresh` qu'après `POST /api/auth/mfa/verifier/`. La PR P1 `feat/p1-mfa-verrouillage-supervision` (commit `6e15015`, non fusionnée) traite ce point. |
 | **Propriétaire proposé** | P1 (`apps/auth`) |
-| **Statut** | Ouvert (correctif P1 en attente de fusion) |
+| **Statut** | **Corrigé** sur `main` (commit `ca9c625`) : sans code TOTP, la connexion ne renvoie que `mfa_requis` et un jeton intermédiaire. Vérifié le 2026-12-26 (test 23) |
 
 ### Vuln-08 : Webhooks de remboursement crus sur la seule signature
 
@@ -287,7 +316,7 @@ distinguer 404 des autres erreurs dans `hyperswitch_client` et répondre `ignore
 | **Menace STRIDE** | Tampering — T19, T22 (suppose la clé de signature compromise, T21) |
 | **Recommandation** | Relire le remboursement par `GET /refunds/{refund_id}` avant de changer son statut, comme pour les paiements. |
 | **Propriétaire proposé** | P2 (`apps/payments`) |
-| **Statut** | Corrigé dans `fix/p2-paiement-revue-dast` : `maj_remboursement_depuis_webhook` relit le remboursement par `GET /refunds/{id}` (503 si l'API est injoignable, événement non enregistré) |
+| **Statut** | Corrigé sur `main` : `maj_remboursement_depuis_webhook` relit le remboursement par `GET /refunds/{id}` (503 si l'API est injoignable, événement non enregistré) |
 
 ---
 
@@ -295,18 +324,22 @@ distinguer 404 des autres erreurs dans `hyperswitch_client` et répondre `ignore
 
 | Vuln | Action | Responsable | Délai | Issue GitHub |
 |------|--------|-------------|-------|--------------|
-| Vuln-01 | `NUM_PROXIES = 1` ou écraser `X-Forwarded-For` dans nginx ; fusionner le verrouillage par compte | P4, P1 | Avant la démo 4.4 | À créer |
-| Vuln-02 | Cache Redis partagé pour le rate limiting | P4 | Avant la démo 4.4 | À créer |
-| Vuln-03 | Créer `/app/stockage_rapports` dans le Dockerfile avant le `chown` | P4, P3 | Avant la démo 4.4 | À créer |
+| Vuln-01 | `NUM_PROXIES` réglé et verrouillage par compte | P4, P1 | Fait, vérifié le 2026-12-26 | — |
+| Vuln-02 | Cache partagé en base pour le rate limiting | P4 | Fait, vérifié le 2026-12-26 | — |
+| Vuln-03 | `/app/stockage_rapports` créé pour `appuser` dans le Dockerfile | P4, P3 | Fait, vérifié le 2026-12-26 (volume neuf) | — |
 | Vuln-04 | Corrigé sur `main` (message générique, détail dans le journal) | P2 | Fait | — |
-| Vuln-05 | `NotFound()` générique dans `apps/payments` | P2 | Fait (`fix/p2-paiement-revue-dast`) | — |
+| Vuln-05 | `NotFound()` générique dans `apps/payments` | P2 | Fait | — |
 | Vuln-06 | Sans objet (Hyperswitch) ; 10, 16, 17, §5 rejoués le 2026-12-19 | — | Fait | — |
-| Vuln-08 | Relire le remboursement par l'API avant de changer son statut | P2 | Fait (`fix/p2-paiement-revue-dast`) | — |
-| Vuln-07 | Jeton intermédiaire `mfa_required`, JWT délivrés seulement après `/api/auth/mfa/verifier/` : relire et fusionner la PR `feat/p1-mfa-verrouillage-supervision` (6e15015), puis rejouer le test 23 | P1 | Avant la démo 4.4 | PR existante |
+| Vuln-08 | Relire le remboursement par l'API avant de changer son statut | P2 | Fait | — |
+| Vuln-07 | Jeton intermédiaire, JWT délivrés seulement après le code TOTP | P1 | Fait, vérifié le 2026-12-26 | — |
 
 ---
 
 ## 5. Conclusion
+
+**État au 2026-12-26 :** les huit vulnérabilités relevées sont closes. Le contre-test confirme les correctifs de
+l'authentification (Vuln-01, 02, 07) et du dépôt de rapport (Vuln-03). Le texte qui suit décrit l'état trouvé au moment de
+chaque campagne.
 
 Campagne réalisée le 2026-12-18 sur la stack locale. Les contrôles d'autorisation (BOLA, escalade de privilège,
 falsification d'état et de montant) sont conformes. Les points bloquants sont l'authentification : le MFA n'est pas
@@ -316,6 +349,6 @@ Stripe n'a pas pu être testée de bout en bout faute de clés de test transmise
 
 Extension paiement du 2026-12-19 : le paiement Hyperswitch tient sur tous les points testés (montant, webhook signé
 et relu par l'API, rejeu, remboursement unique même en parallèle, CSP, blocage du test de cartes). Restent deux
-points d'information côté paiement (Vuln-05, Vuln-08), à traiter par P2.
+points d'information côté paiement (Vuln-05, Vuln-08), corrigés depuis par P2.
 
 **Prochaine étape :** ☒ 4.3 Scénario incident (fait, PR `feature/4.3-execution`) ☐ 4.4 Démonstration d'efficacité
