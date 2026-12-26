@@ -128,7 +128,7 @@
     \hline
     Pull Requests & 19 PR fusionnées, dont \#48 (MFA, verrouillage, supervision), \#121 (mobile) et \#131 (écarts ASVS) \\
     \hline
-    Tests du périmètre P1 & 212 tests pytest (sur 587 pour l'ensemble du projet), 19 tests web et 20 tests mobiles (sur 60) \\
+    Tests du périmètre P1 & 220 tests pytest (sur 595 pour l'ensemble du projet), 20 tests web et 20 tests mobiles (sur 60) \\
     \hline
   \end{tabular}
 \end{center}
@@ -698,7 +698,7 @@ Grafana. Tout est provisionné par fichiers : aucun réglage manuel dans l'inter
   \textbf{Alerte} & \textbf{Condition} & \textbf{Menace} \\
   \midrule
   \endhead
-  Bourrage d'identifiants & plus de 10 échecs ou verrouillages en 5 min & T01 \\
+  Bourrage d'identifiants & plus de 10 connexions échouées ou bloquées en 5 min & T01 \\
   Compte verrouillé & au moins un verrouillage en 5 min & T01, ENF-S02 \\
   Pic de refus d'autorisation & plus de 50 réponses 401/403/404 en 5 min & T10, T11 (BOLA) \\
   Erreurs serveur 5xx & plus de 5 erreurs en 5 min & disponibilité \\
@@ -721,9 +721,20 @@ définies dans le dépôt, non modifiables à la main). \og Compte verrouillé \
 \subsection*{Envoi des alertes par e-mail}
 
 Le fichier \texttt{infra/grafana/alerting/notifications.yml} envoie chaque alerte aux adresses
-définies dans le fichier \texttt{.env} du serveur, avec TLS obligatoire. L'envoi a été vérifié en
-local avec un serveur SMTP de test : l'alerte \og Anomalie de paiement \fg{} est arrivée. Il
-reste désactivé tant que le compte d'envoi n'est pas renseigné sur le serveur.
+définies dans le fichier \texttt{.env} du serveur, avec TLS obligatoire. Il est désactivé tant que
+le compte d'envoi n'est pas renseigné. En local, avec un serveur SMTP de test, l'alerte
+\og Anomalie de paiement \fg{} est arrivée. Le 26 décembre 2026, avec le serveur SMTP de Gmail, les
+notifications de test de Grafana ont été reçues dans une vraie boîte, depuis la stack locale puis
+depuis le staging. Sur le staging, il a fallu autoriser la sortie vers le port 587 dans le pare-feu
+AWS, qui n'ouvrait que les ports 443, 80 et 53.
+
+\capture[0.62]{16-alerte-email.png}{Notification de test envoyée par e-mail depuis Grafana (stack
+locale, SMTP Gmail). Adresses masquées par recadrage.}
+
+Les connexions bloquées par la limite par adresse IP (réponse 429) comptent aussi dans l'alerte
+\og Bourrage d'identifiants \fg{} : 12 tentatives depuis une seule adresse (5 échecs, 7 blocages)
+l'ont déclenchée en local. Auparavant, une attaque depuis une seule adresse était bloquée sans
+déclencher d'alerte.
 
 \subsection{Défauts corrigés dans la chaîne de supervision}
 
@@ -885,6 +896,7 @@ ressources des Personnes~2 et~3 avec deux clients, A et B, et un administrateur 
   \texttt{test\_auth.py} & 15 & JWT, throttle, déconnexion \\
   \texttt{test\_mfa.py} & 10 & Activation TOTP \\
   \texttt{test\_auth\_mfa\_verrouillage.py} & 38 & Connexion en 2 étapes, MFA admin, verrouillage \\
+  \texttt{test\_mfa\_attente\_et\_blocages.py} & 8 & Attente entre codes TOTP, blocages par IP comptés \\
   \texttt{test\_reinitialisation.py} & 10 & Mot de passe oublié \\
   \texttt{test\_audit.py} & 9 & Journal d'audit \\
   \texttt{test\_dashboard.py} & 4 & Tableau de bord \\
@@ -893,14 +905,14 @@ ressources des Personnes~2 et~3 avec deux clients, A et B, et un administrateur 
   \texttt{test\_supervision.py} & 26 & IP réelle, métriques, journaux, purge \\
   \texttt{test\_asvs\_p1.py} & 31 & Sessions, mots de passe, TOTP, audit \\
   \midrule
-  \textbf{Total} & \textbf{212} & sur 587 tests du projet (577 réussis, 10 ignorés) \\
+  \textbf{Total} & \textbf{220} & sur 595 tests du projet (585 réussis, 10 ignorés) \\
   \bottomrule
 \end{tabular}
 \end{center}
 
 \subsection*{Tests des pages web}
 
-19 tests Vitest (\texttt{web/src/\_\_tests\_\_/}) couvrent les pages de connexion, de MFA et de
+20 tests Vitest (\texttt{web/src/\_\_tests\_\_/}) couvrent les pages de connexion, de MFA et de
 réinitialisation. Ils vérifient par exemple qu'aucun jeton n'est enregistré avant le code TOTP
 et que le jeton de réinitialisation disparaît de l'adresse. Ils sont exécutés en CI et ont fait
 corriger un défaut : la demande de réinitialisation n'affichait rien si le serveur ne répondait pas.
@@ -1152,7 +1164,7 @@ RAISE EXCEPTION 'journal d''audit en ajout seul : % refusé', TG_OP
 \end{itemize}
 
 \begin{successbox}[Résultats]
-31 tests dans \texttt{test\_asvs\_p1.py}. Suite complète : 587 tests, dont 577 réussis et
+31 tests dans \texttt{test\_asvs\_p1.py}. Suite complète : 595 tests, dont 585 réussis et
 10 ignorés. Tous les contrôles de la CI étaient au vert avant la fusion.
 \end{successbox}
 
@@ -1348,7 +1360,7 @@ Principe du moindre privilège sur l'application, GitHub et le cloud :
   \toprule
   \textbf{Indicateur} & \textbf{Valeur} \\
   \midrule
-  Tests du périmètre P1             & 212 (587 pour le projet : 577 réussis, 10 ignorés) \\
+  Tests du périmètre P1             & 220 (595 pour le projet : 585 réussis, 10 ignorés) \\
   Tests mobiles P1                  & 20 (60 pour l'application) \\
   Exigences ASVS conformes          & 4.0.2 : 51 sur 72 ; 5.0 : 55 sur 82 (hors \og sans objet \fg{}) \\
   Endpoints d'authentification      & 13 \\

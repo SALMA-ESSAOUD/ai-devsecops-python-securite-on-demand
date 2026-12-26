@@ -60,6 +60,11 @@ passe d'une boîte personnelle. Appliquer avec `docker compose up -d grafana`
 vérifier dans Grafana : Alerting > Contact points > `equipe-secondemand` >
 Test. Le chiffrement TLS est exigé (`ALERTES_SMTP_STARTTLS`).
 
+Sur le staging, le port 3000 n'accepte que l'adresse autorisée : sinon, passer
+par `ssh -L 3001:localhost:3000 <utilisateur>@<adresse>` puis
+http://localhost:3001. Une erreur `i/o timeout` au test signifie que la sortie
+vers le port 587 est bloquée (règle `SMTP sortant` du security group).
+
 ## 2. Staging cloud AWS (Terraform)
 
 Le cahier des charges désigne Azure comme fournisseur de référence,
