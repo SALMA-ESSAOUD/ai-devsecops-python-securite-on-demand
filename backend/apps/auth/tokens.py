@@ -1,9 +1,10 @@
 """
-Génération et vérification des tokens de réinitialisation du mot de passe.
+Jetons envoyés par e-mail : réinitialisation du mot de passe (EF-05) et
+changement d'adresse (EF-06).
 
-Implémentation : HMAC-SHA256 sur (user_id + timestamp + hash_mdp_actuel).
-Le hash du mot de passe actuel est inclus dans la signature : le token est
-automatiquement invalidé dès que le mot de passe change (EF-05).
+Implémentation : HMAC-SHA256 sur (user_id + timestamp + hash_mdp_actuel + email).
+Le hash du mot de passe et l'adresse actuels sont inclus dans la signature : un
+token est invalidé dès que l'un des deux change.
 
 Durée de validité : 15 minutes (ENF conforme à EF-05).
 """
@@ -12,6 +13,8 @@ import hmac
 import time
 
 from django.conf import settings
+from django.core import signing
+from django.utils.crypto import constant_time_compare, salted_hmac
 
 
 EXPIRY_SECONDS = 15 * 60  # 15 minutes
@@ -19,7 +22,7 @@ EXPIRY_SECONDS = 15 * 60  # 15 minutes
 
 def _signature(user, timestamp: int) -> str:
     """Calcule la signature HMAC du token."""
-    message = f"{user.pk}:{timestamp}:{user.password}"
+    message = f"{user.pk}:{timestamp}:{user.password}:{user.email}"
     return hmac.new(
         settings.SECRET_KEY.encode(),
         message.encode(),
@@ -53,3 +56,37 @@ def verify_reset_token(user, token: str) -> bool:
         return hmac.compare_digest(expected, sig)
     except Exception:
         return False
+
+
+# ── Changement d'adresse e-mail ───────────────────────────────────────────────
+
+_SEL_EMAIL = "secondemand.changement-email"
+
+
+def _empreinte_compte(user) -> str:
+    return salted_hmac(
+        _SEL_EMAIL, f"{user.pk}:{user.password}:{user.email}", algorithm="sha256"
+    ).hexdigest()
+
+
+def generer_jeton_email(user, nouvel_email: str) -> str:
+    """Jeton signé : ce compte, dans son état actuel, prend cette adresse."""
+    return signing.dumps(
+        [str(user.pk), nouvel_email, _empreinte_compte(user)], salt=_SEL_EMAIL
+    )
+
+
+def lire_jeton_email(jeton: str) -> tuple[str, str, str] | None:
+    """(id du compte, nouvelle adresse, empreinte), ou None si invalide ou expiré."""
+    try:
+        uid, email, empreinte = signing.loads(
+            jeton, salt=_SEL_EMAIL, max_age=EXPIRY_SECONDS
+        )
+    except signing.BadSignature:
+        return None
+    return uid, email, empreinte
+
+
+def jeton_email_actuel(user, empreinte: str) -> bool:
+    """Faux si le mot de passe ou l'adresse a changé depuis (usage unique)."""
+    return constant_time_compare(_empreinte_compte(user), empreinte)

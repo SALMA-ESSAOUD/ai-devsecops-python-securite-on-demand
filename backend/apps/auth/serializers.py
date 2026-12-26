@@ -106,3 +106,18 @@ class ChangementMotDePasseSerializer(serializers.Serializer):
 
     password = champ_mot_de_passe()
     new_password = champ_mot_de_passe()
+
+
+class ChangementEmailSerializer(serializers.Serializer):
+    """Mot de passe actuel + nouvelle adresse (utilisateur connecté)."""
+
+    password = champ_mot_de_passe()
+    email = serializers.EmailField(max_length=254)
+
+    def validate_email(self, email):
+        # Même normalisation que User.save().
+        return email.strip().lower()
+
+
+class ConfirmationEmailSerializer(serializers.Serializer):
+    jeton = serializers.CharField(max_length=1000)

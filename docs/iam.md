@@ -116,6 +116,12 @@ Règles :
   ferme pas les sessions ouvertes et déclenche une alerte Grafana.
 - Lien de réinitialisation : jeton dans le fragment de l'URL (`#token=`),
   jamais transmis au serveur ni écrit dans les journaux nginx.
+  Il est valable 15 minutes et cesse de l'être si le mot de passe ou l'adresse
+  change.
+- Changement d'adresse e-mail (`POST /api/auth/email/`) : mot de passe actuel
+  exigé, puis confirmation par un lien envoyé à la nouvelle adresse (15 minutes,
+  usage unique). L'ancienne adresse est prévenue. 5 demandes par compte en
+  15 minutes ; la réponse ne révèle pas si l'adresse est déjà prise.
 - Secret TOTP chiffré en base (AES-256-GCM, clé `TOTP_CLES` ou dérivée de
   `DJANGO_SECRET_KEY`).
 - Journal d'audit en ajout seul, imposé par un déclencheur PostgreSQL ; seules

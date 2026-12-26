@@ -105,6 +105,7 @@ def test_endpoints_proteges_sans_token(api_client, url, method):
     "/api/auth/refresh/",
     "/api/auth/reinitialisation/",
     "/api/auth/reinitialisation/confirmer/",
+    "/api/auth/email/confirmer/",
 ])
 def test_endpoints_publics_accessibles(api_client, url):
     """

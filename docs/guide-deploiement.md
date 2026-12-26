@@ -65,6 +65,19 @@ par `ssh -L 3001:localhost:3000 <utilisateur>@<adresse>` puis
 http://localhost:3001. Une erreur `i/o timeout` au test signifie que la sortie
 vers le port 587 est bloquée (règle `SMTP sortant` du security group).
 
+### Envoyer les e-mails de compte
+
+Les liens « mot de passe oublié » et « changement d'adresse » partent par le
+même serveur : les variables `ALERTES_SMTP_*` ci-dessus suffisent, avec
+`ALERTES_SMTP_ACTIF=true`. Appliquer avec `docker compose up -d backend`.
+
+- Adresse des liens : `FRONTEND_URL` (par défaut `http://localhost:8080`). Avec
+  `docker-compose.https.yml`, elle est déduite de `SITE_DOMAIN`.
+- Sans serveur SMTP, rien n'est envoyé. Le message est seulement affiché dans les
+  logs du backend avec `config.settings.dev`.
+- En cas d'échec, le site répond comme d'habitude et le backend journalise
+  « Échec d'envoi d'un e-mail de compte ».
+
 ## 2. Staging cloud AWS (Terraform)
 
 Le cahier des charges désigne Azure comme fournisseur de référence,

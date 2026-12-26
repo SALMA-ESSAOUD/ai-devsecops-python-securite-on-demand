@@ -26,6 +26,7 @@ class ActionType(models.TextChoices):
     ECHEC_CONNEXION = "echec_connexion", "Échec de connexion"
     DECONNEXION = "deconnexion", "Déconnexion"
     REINIT_MDP = "reinit_mdp", "Réinitialisation du mot de passe"
+    EMAIL_MODIFIE = "email_modifie", "Adresse e-mail modifiée"
     # Commandes et missions
     COMMANDE_CREEE = "commande_creee", "Commande créée"
     ETAT_MISSION = "etat_mission", "Changement d'état de mission"

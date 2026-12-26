@@ -10,6 +10,8 @@ Endpoints :
 """
 from typing import ClassVar
 
+from django.contrib.auth import get_user_model
+from django.db import IntegrityError, transaction
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -25,7 +27,11 @@ from apps.audit.utils import log_action
 
 from . import verrouillage
 from .authentification import revoquer_session
-from .email import send_reset_email
+from .email import (
+    envoyer_confirmation_email,
+    prevenir_ancienne_adresse,
+    send_reset_email,
+)
 from .mfa import (
     emettre_ticket_mfa,
     lire_ticket_mfa,
@@ -35,7 +41,9 @@ from .mfa import (
     reponse_compte_verrouille,
 )
 from .serializers import (
+    ChangementEmailSerializer,
     ChangementMotDePasseSerializer,
+    ConfirmationEmailSerializer,
     LoginSerializer,
     PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer,
@@ -43,8 +51,16 @@ from .serializers import (
     UserMeSerializer,
     valider_nouveau_mot_de_passe,
 )
-from .throttles import LoginRateThrottle
-from .tokens import generate_reset_token, verify_reset_token
+from .throttles import ChangementEmailThrottle, LoginRateThrottle
+from .tokens import (
+    generate_reset_token,
+    generer_jeton_email,
+    jeton_email_actuel,
+    lire_jeton_email,
+    verify_reset_token,
+)
+
+User = get_user_model()
 
 
 class RegisterView(APIView):
@@ -315,6 +331,103 @@ class ChangementMotDePasseView(APIView):
         )
 
 
+class ChangementEmailView(APIView):
+    """
+    Demande de changement d'adresse e-mail — EF-06.
+
+    Exige le mot de passe actuel. L'adresse ne change qu'après un clic sur le
+    lien envoyé à la nouvelle : elle sert à se connecter et à réinitialiser le
+    mot de passe. La réponse ne révèle pas si l'adresse est déjà prise.
+    """
+
+    permission_classes: ClassVar[list] = [IsAuthenticated]
+    throttle_classes: ClassVar[list] = [ChangementEmailThrottle]
+
+    def post(self, request):
+        serializer = ChangementEmailSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        refus = refus_mot_de_passe(request, "email")
+        if refus is not None:
+            return refus
+        user = request.user
+        nouvel_email = serializer.validated_data["email"]
+        if nouvel_email == user.email:
+            return Response(
+                {"email": ["C'est déjà votre adresse."]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not User.objects.filter(email=nouvel_email).exists():
+            envoyer_confirmation_email(
+                nouvel_email, generer_jeton_email(user, nouvel_email)
+            )
+        return Response(
+            {
+                "detail": (
+                    "Si cette adresse est disponible, un lien de confirmation "
+                    "valable 15 minutes vient d'y être envoyé."
+                )
+            }
+        )
+
+
+class ConfirmationEmailView(APIView):
+    """
+    Confirmation du changement d'adresse — EF-06.
+
+    Public : le lien peut être ouvert sur un autre appareil. Le jeton signé, à
+    usage unique, est la seule preuve demandée.
+    """
+
+    authentication_classes: ClassVar[list] = []
+    permission_classes: ClassVar[list] = [AllowAny]
+
+    def post(self, request):
+        serializer = ConfirmationEmailSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        ancien_email = self._changer(serializer.validated_data["jeton"], request)
+        if ancien_email is None:
+            return Response(
+                {"detail": "Lien invalide ou expiré."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        prevenir_ancienne_adresse(ancien_email)
+        return Response({"detail": "Adresse e-mail modifiée."})
+
+    @staticmethod
+    def _changer(jeton, request):
+        """Applique le changement ; renvoie l'ancienne adresse, ou None."""
+        contenu = lire_jeton_email(jeton)
+        if contenu is None:
+            return None
+        uid, nouvel_email, empreinte = contenu
+        try:
+            with transaction.atomic():
+                # Verrou : le même lien ouvert deux fois ne sert qu'une fois.
+                user = User.objects.select_for_update().filter(pk=uid).first()
+                if (
+                    user is None
+                    or not user.is_active
+                    or not jeton_email_actuel(user, empreinte)
+                ):
+                    return None
+                ancien_email = user.email
+                user.email = nouvel_email
+                user.save(update_fields=["email"])
+        except IntegrityError:
+            # Adresse prise par un autre compte entre-temps.
+            return None
+        log_action(
+            request=request,
+            action=ActionType.EMAIL_MODIFIE,
+            actor=user,
+            target_type="utilisateur",
+            target_id=str(user.id),
+            result=Result.SUCCES,
+            detail="adresse e-mail changée après confirmation",
+        )
+        return ancien_email
+
+
 class PasswordResetRequestView(APIView):
     """
     Demande de réinitialisation du mot de passe — EF-05.
@@ -332,11 +445,8 @@ class PasswordResetRequestView(APIView):
         serializer.is_valid(raise_exception=True)
         email = serializer.validated_data["email"]
 
-        # Import ici pour éviter la circularité
-        from django.contrib.auth import get_user_model
-        User = get_user_model()
         try:
-            user = User.objects.get(email=email)
+            user = User.objects.get(email=email.strip().lower())
             token = generate_reset_token(user)
             send_reset_email(user, token)
             log_action(
@@ -378,8 +488,6 @@ class PasswordResetConfirmView(APIView):
         serializer = PasswordResetConfirmSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        from django.contrib.auth import get_user_model
-        User = get_user_model()
         try:
             user = User.objects.get(pk=serializer.validated_data["uid"])
         except (User.DoesNotExist, Exception):

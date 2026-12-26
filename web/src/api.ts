@@ -121,6 +121,21 @@ export async function apiChangerMotDePasse(password: string, newPassword: string
   });
 }
 
+export async function apiChangerEmail(password: string, email: string) {
+  return apiFetch("/auth/email/", {
+    method: "POST",
+    body: JSON.stringify({ password, email }),
+  });
+}
+
+export async function apiConfirmerEmail(jeton: string) {
+  return fetch(`${BASE}/auth/email/confirmer/`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ jeton }),
+  });
+}
+
 export async function apiMoi() {
   return apiFetch("/auth/moi/");
 }

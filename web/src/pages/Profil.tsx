@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { apiDeconnexion, apiMoi, clearTokens, getAccessToken } from "../api";
+import ChangementEmail from "./ChangementEmail";
 import ChangementMotDePasse from "./ChangementMotDePasse";
 import { Alerte, Page, styles as ui } from "../missions/ui";
 
@@ -106,6 +107,7 @@ export default function Profil() {
             </div>
           </div>
 
+          <ChangementEmail />
           <ChangementMotDePasse />
         </div>
       )}
