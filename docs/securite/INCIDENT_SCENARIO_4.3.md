@@ -304,7 +304,7 @@ une attaque répartie sur plusieurs adresses (écart 7).
 | 4 | Double écriture d'audit des échecs (`apps/audit/signals.py` + `apps/auth/views.py:83`) ; requêtes bloquées en 429 non journalisées | T01 | P1 | Garder une seule écriture par échec ; journaliser les 429 |
 | 5 | Métriques par worker (`prometheus_client` sans mode multiprocess) : 4 échecs comptés sur 11 ; aucun compteur des 429 | T01 | P1 | Mode multiprocess Prometheus (`PROMETHEUS_MULTIPROC_DIR`) + compteur des 429 |
 | 6 | Healthcheck du conteneur `web` en échec (`wget: can't connect to remote host: Connection refused`), alors que le front répond | — | P4 | Corriger le port/la commande du healthcheck |
-| 7 | Une attaque depuis une seule IP est bloquée, mais ne déclenche aucune alerte : les 429 ne sont pas comptés (constaté le 2026-12-26) | T01 | P1 | Compter les connexions bloquées en 429 et les inclure dans l'alerte T01 |
+| 7 | Une attaque depuis une seule IP est bloquée, mais ne déclenche aucune alerte : les 429 ne sont pas comptés (constaté le 2026-12-26) | T01 | P1 | Corrigé : compteur `secondemand_auth_login_total{result="bloque"}`, inclus dans l'alerte T01 (test `test_mfa_attente_et_blocages.py`) |
 
 ---
 

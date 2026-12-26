@@ -33,8 +33,12 @@ export default function Connexion() {
 
   function erreurHttp(res: Response) {
     if (res.status === 429) {
+      // Attente courte entre deux codes TOTP, ou blocage de 15 minutes.
+      const attente = Number(res.headers.get("Retry-After"));
       setErreur(
-        "Trop de tentatives. Veuillez patienter 15 minutes avant de réessayer."
+        attente > 0 && attente <= 60
+          ? `Trop d'essais rapprochés. Réessayez dans ${attente} s.`
+          : "Trop de tentatives. Veuillez patienter 15 minutes avant de réessayer."
       );
     } else if (res.status === 401) {
       setMfaJeton(null);

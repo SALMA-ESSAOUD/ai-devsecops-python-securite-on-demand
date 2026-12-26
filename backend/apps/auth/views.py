@@ -30,6 +30,7 @@ from .mfa import (
     emettre_ticket_mfa,
     lire_ticket_mfa,
     mfa_active,
+    refus_code_trop_rapide,
     refus_mot_de_passe,
     reponse_compte_verrouille,
 )
@@ -74,7 +75,18 @@ class RegisterView(APIView):
         )
 
 
-class LoginView(APIView):
+class CompteBlocagesIP:
+    """Compte les connexions bloquées par ``LoginRateThrottle``.
+
+    La vue n'est alors pas exécutée : sans ce compteur, une attaque depuis une
+    seule adresse IP reste invisible pour l'alerte T01."""
+
+    def throttled(self, request, wait):
+        auth_login_total.labels(result="bloque").inc()
+        super().throttled(request, wait)
+
+
+class LoginView(CompteBlocagesIP, APIView):
     """
     Connexion — EF-02, EF-03.
 
@@ -145,7 +157,7 @@ class LoginView(APIView):
         return Response(data, status=status.HTTP_200_OK)
 
 
-class MFALoginView(APIView):
+class MFALoginView(CompteBlocagesIP, APIView):
     """
     Deuxième étape de la connexion (EF-03) : ``{"mfa_jeton", "code"}``.
 
@@ -171,7 +183,8 @@ class MFALoginView(APIView):
             return reponse_compte_verrouille(request, user.email)
 
         device = AppareilTOTP.objects.filter(user=user, confirmed=True).first()
-        if device is None or not code or not device.verify_token(code):
+        refus = refus_code_trop_rapide(device) if device is not None else None
+        if refus or device is None or not code or not device.verify_token(code):
             verrouillage.enregistrer_echec(user.email)
             log_action(
                 request=request,
@@ -183,7 +196,7 @@ class MFALoginView(APIView):
                 detail="code TOTP incorrect à la connexion",
             )
             auth_login_total.labels(result="echec").inc()
-            return Response(
+            return refus or Response(
                 {"detail": "Code incorrect."},
                 status=status.HTTP_400_BAD_REQUEST,
             )

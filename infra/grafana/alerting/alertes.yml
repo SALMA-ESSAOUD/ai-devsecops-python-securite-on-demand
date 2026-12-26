@@ -19,7 +19,7 @@ groups:
           severity: critical
           equipe: secondemand
         annotations:
-          summary: "Plus de 10 échecs de connexion en 5 minutes : attaque possible par force brute."
+          summary: "Plus de 10 connexions échouées ou bloquées en 5 minutes : attaque possible par force brute."
         data:
           - refId: A
             relativeTimeRange: {from: 600, to: 0}
@@ -27,7 +27,7 @@ groups:
             model:
               refId: A
               instant: true
-              expr: 'sum(increase(secondemand_auth_login_total{result=~"echec|verrouille"}[5m])) or vector(0)'
+              expr: 'sum(increase(secondemand_auth_login_total{result=~"echec|verrouille|bloque"}[5m])) or vector(0)'
           - refId: C
             datasourceUid: __expr__
             model:

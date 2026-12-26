@@ -59,6 +59,18 @@ test.each([
   expect(sessionStorage.length).toBe(0);
 });
 
+test("MFA : attente courte entre deux codes annoncée en secondes", async () => {
+  const api = simulerApi([200, DEFI]);
+  api.mockResolvedValueOnce(
+    new Response("{}", { status: 429, headers: { "Retry-After": "8" } })
+  );
+  afficher(<Connexion />, "/connexion");
+  await seConnecter();
+  await userEvent.type(await screen.findByLabelText("Code TOTP"), "123456{Enter}");
+  expect((await screen.findByRole("alert")).textContent).toContain("Réessayez dans 8 s.");
+  expect(sessionStorage.length).toBe(0);
+});
+
 test("serveur injoignable : message d'erreur", async () => {
   simulerApi(null);
   afficher(<Connexion />, "/connexion");

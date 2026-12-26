@@ -22,17 +22,21 @@ Sécurité :
 import base64
 import hashlib
 import io
+import math
 from typing import ClassVar
 
 import qrcode
 import qrcode.image.svg
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import signing
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.chiffrement_totp import SecretIllisible
 from apps.accounts.models import AppareilTOTP
 from apps.audit.metrics import auth_login_total
 from apps.audit.models import ActionType, Result
@@ -97,6 +101,25 @@ def reponse_compte_verrouille(request, identifiant: str) -> Response:
             )
         },
         status=status.HTTP_429_TOO_MANY_REQUESTS,
+    )
+
+
+def refus_code_trop_rapide(device) -> Response | None:
+    """429 si django-otp impose encore une attente après des codes faux.
+
+    L'attente double à chaque échec (1 s, 2 s, 4 s…). Pendant ce délai,
+    ``verify_token`` refuse même un code juste : répondre « Code incorrect »
+    ferait recommencer sans fin. L'essai compte quand même comme un échec
+    dans le verrouillage du compte."""
+    autorise, infos = device.verify_is_allowed()
+    if autorise:
+        return None
+    reste = (infos["locked_until"] - timezone.now()).total_seconds()
+    attente = max(1, math.ceil(reste))
+    return Response(
+        {"detail": f"Trop d'essais rapprochés. Réessayez dans {attente} s."},
+        status=status.HTTP_429_TOO_MANY_REQUESTS,
+        headers={"Retry-After": str(attente)},
     )
 
 
@@ -166,7 +189,14 @@ class MFAActivateView(APIView):
                 {"detail": "Le MFA est déjà activé."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        qr_b64 = _generate_qr_base64(device, request.user)
+        try:
+            qr_b64 = _generate_qr_base64(device, request.user)
+        except SecretIllisible:
+            # Clé de chiffrement changée avant la confirmation : cet appareil
+            # n'a jamais servi, on repart d'un nouveau secret.
+            device.delete()
+            device = _get_or_create_device(request.user)
+            qr_b64 = _generate_qr_base64(device, request.user)
         return Response(
             {
                 "qr_code": f"data:image/svg+xml;base64,{qr_b64}",
@@ -201,6 +231,9 @@ class MFAConfirmView(APIView):
                 {"detail": "Aucun MFA en attente de confirmation."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        # Pas d'attente entre deux essais ici : l'utilisateur a déjà reçu le
+        # secret (QR code), il n'y a rien à deviner.
+        device.throttle_reset(commit=False)
         if device.verify_token(code):
             device.confirmed = True
             device.save()
@@ -218,7 +251,13 @@ class MFAConfirmView(APIView):
                 status=status.HTTP_200_OK,
             )
         return Response(
-            {"detail": "Code incorrect."},
+            {
+                "detail": (
+                    "Code incorrect. Utilisez la dernière entrée "
+                    f"« {settings.OTP_TOTP_ISSUER} » de votre application et "
+                    "vérifiez que l'heure du téléphone est automatique."
+                )
+            },
             status=status.HTTP_400_BAD_REQUEST,
         )
 
@@ -246,7 +285,8 @@ class MFAVerifyView(APIView):
                 {"detail": "Le MFA n'est pas activé."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        if device.verify_token(code):
+        refus = refus_code_trop_rapide(device)
+        if refus is None and device.verify_token(code):
             log_action(
                 request=request,
                 action=ActionType.CONNEXION,
@@ -269,7 +309,7 @@ class MFAVerifyView(APIView):
             result=Result.ECHEC,
             detail="code TOTP incorrect",
         )
-        return Response(
+        return refus or Response(
             {"detail": "Code incorrect."},
             status=status.HTTP_400_BAD_REQUEST,
         )
