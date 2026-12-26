@@ -1,4 +1,4 @@
-# Modèle de menaces SecOnDemand — STRIDE v0.8
+# Modèle de menaces SecOnDemand — STRIDE v0.9
 
 ## 1. Périmètre et acteurs
 
@@ -30,6 +30,9 @@ Sont exclus du périmètre : l'infrastructure physique, les processeurs de paiem
 
 ## 2. Flux de données (DFD textuel)
 
+La version graphique est dans `secondemand-threat-dragon.json`. Elle s'ouvre avec OWASP Threat Dragon 2
+(<https://www.threatdragon.com>, « Open an existing threat model »).
+
 Les flux de données suivants traversent le périmètre de l'application :
 
 1. **Navigateur → nginx (HTTPS) → Backend Django** : le client envoie des requêtes HTTPS. nginx termine le TLS et relaie vers Gunicorn/Django. L'authentification est assurée par token JWT (Authorization: Bearer).
@@ -52,12 +55,12 @@ Les flux de données suivants traversent le périmètre de l'application :
 
 | ID  | Catégorie STRIDE        | Composant                        | Description                                                                                                                                              | Contre-mesure                                                                                      | Statut   |
 |-----|-------------------------|----------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------|----------|
-| T01 | Usurpation d'identité   | Endpoint `/api/auth/login/`      | Bourrage d'identifiants (credential stuffing) : l'attaquant essaie des milliers de paires email/mdp.                                                    | Argon2 · rate-limiting 5 tentatives/15 min (`LoginRateThrottle`) · MFA TOTP (prévu)                | Couvert  |
+| T01 | Usurpation d'identité   | Endpoint `/api/auth/login/`      | Bourrage d'identifiants (credential stuffing) : l'attaquant essaie des milliers de paires email/mdp.                                                    | Argon2 · rate-limiting 5 tentatives/15 min (`LoginRateThrottle`) · MFA TOTP · verrouillage après 5 échecs | Couvert  |
 | T02 | Usurpation d'identité   | Token JWT                        | Vol de token d'accès JWT par XSS ou interception réseau.                                                                                                 | Durée de vie 15 min · rotation des refresh tokens · blacklist après rotation                       | Couvert  |
 | T03 | Falsification           | Token JWT                        | Falsification du contenu JWT (user_id, rôle) si `SECRET_KEY` est compromise.                                                                             | `SECRET_KEY` depuis env, erreur explicite si absente en production · algorithme HS256               | Couvert  |
 | T04 | Falsification           | Webhook de paiement              | Rejeu ou falsification d'un webhook Hyperswitch (replay attack, faux avis de paiement, TP2 Q30).                                                         | `ProcessedPaymentEvent` unique par `event_id` · HMAC-SHA512 en temps constant · refus si clé absente | Couvert  |
 | T05 | Falsification           | API Commande (serializer)        | Falsification du champ `status` d'une commande via le serializer (famille T09/T17).                                                                      | Champ `status` en lecture seule dans tous les serializers DRF                                      | Couvert  |
-| T06 | Répudiation             | Journal d'audit                  | Absence de trace immuable sur les actions sensibles (création commande, paiement).                                                                       | Module audit (prévu tâche 2.x) · logs structurés immuables                                         | Couvert  |
+| T06 | Répudiation             | Journal d'audit                  | Absence de trace immuable sur les actions sensibles (création commande, paiement).                                                                       | Journal d'audit en ajout seul (déclencheur PostgreSQL), lecture réservée aux administrateurs                                         | Couvert  |
 | T07 | Divulgation             | Journal d'audit                  | Exposition de données sensibles (mot de passe, token, données carte) dans les logs ou l'audit.                                                           | Gestionnaire d'exceptions sécurisé · jamais de sérialisation de champs sensibles                   | Couvert  |
 | T08 | Divulgation             | API DRF                          | Fuite d'informations techniques (stack trace, `DEBUG=True`) dans les réponses d'erreur.                                                                  | `DEBUG=False` par défaut en production · `secure_exception_handler` masque les détails             | Couvert  |
 | T09 | Falsification           | API Commande (serializer)        | Falsification de `status` ou `amount_cents` via le serializer — ces champs sont en lecture seule dans tous les serializers.                              | Champs `read_only` dans les serializers DRF, validation côté modèle                                | Couvert  |
@@ -120,3 +123,4 @@ Les flux de données suivants traversent le périmètre de l'application :
 | 2026-12-20 | 0.6     | P2     | T18 couvert par un test navigateur (`tests-navigateur/test_t18_csp_paiement.py`, workflow `csp-navigateur.yml`) : la CSP de `nginx.conf.template` bloque script étranger, script inline, fetch, image, formulaire et iframe vers un autre domaine ; 25 menaces sur 27 couvertes. T24 reste partiel (la bascule vers un second processeur est un réglage Hyperswitch, non testé) et T26 aussi (SSO Keycloak, hors application) |
 | 2026-12-24 | 0.7     | P2     | Application mobile reprise : flux 4 ter (paiement dans le navigateur du téléphone) ; T28 à T31 (lien de paiement, retour dans l'app, redirections, reçus) couverts ; T32 (télémétrie du SDK Hyperswitch qui reçoit le `client_secret`) constaté pendant l'essai et ouvert ; 30 menaces sur 32 couvertes |
 | 2026-12-25 | 0.8     | P2     | T32 couvert : nginx retire le pixel de télémétrie du SDK Hyperswitch et pose une CSP `img-src` sans static.scarf.sh sur le serveur du SDK, test navigateur `test_t32_pixel_scarf.py` ; 30 menaces sur 32 couvertes (restent partielles T24 et T26) |
+| 2026-12-26 | 0.9     | P2     | Modèle ajouté au format OWASP Threat Dragon (`secondemand-threat-dragon.json`), avec les mêmes 32 menaces ; T01 et T06 : contre-mesures notées comme en place |
