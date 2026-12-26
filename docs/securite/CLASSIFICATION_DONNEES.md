@@ -22,10 +22,10 @@ aucune donnée de niveau N2 ou N3, et c'est le jeton lui-même qui est classé N
 | Donnée | Niveau | Où elle vit | Protection en place |
 |---|---|---|---|
 | Mot de passe | N3 | table `accounts_user` | haché Argon2, jamais journalisé ni renvoyé |
-| Secret TOTP (MFA) | N3 | table `otp_totp_totpdevice` (django-otp) | jamais renvoyé après l'activation ; base non chiffrée au repos (voir écarts) |
-| Jetons JWT (accès 15 min, refresh 7 j) | N3 | navigateur (localStorage), téléphone (Keystore via expo-secure-store) | signés HS256, rotation et révocation du refresh, effacés à la déconnexion |
+| Secret TOTP (MFA) | N3 | table `otp_totp_totpdevice` (django-otp) | chiffré en base (AES-256-GCM, clé `TOTP_CLES` ou dérivée de `DJANGO_SECRET_KEY`), jamais renvoyé après l'activation |
+| Jetons JWT (accès 15 min, refresh 7 j) | N3 | navigateur (sessionStorage), téléphone (Keystore via expo-secure-store) | signés HS256, rotation du refresh, accès et refresh refusés dès la déconnexion ou le changement de mot de passe, effacés du navigateur |
 | Jeton de réinitialisation | N3 | email de l'utilisateur | HMAC-SHA256, 15 min, invalidé dès que le mot de passe change |
-| `DJANGO_SECRET_KEY`, `HYPERSWITCH_API_KEY`, `HYPERSWITCH_WEBHOOK_SECRET`, `GROQ_API_KEY`, clés des rapports | N3 | variables d'environnement, GitHub Secrets | jamais dans le dépôt (Gitleaks en CI), jamais journalisées |
+| `DJANGO_SECRET_KEY`, `HYPERSWITCH_API_KEY`, `HYPERSWITCH_WEBHOOK_KEY`, `TOTP_CLES`, `GROQ_API_KEY`, clés des rapports | N3 | variables d'environnement, GitHub Secrets | jamais dans le dépôt (Gitleaks en CI), jamais journalisées |
 | `client_secret` de paiement | N3 | réponse de `create-payment-intent`, mémoire du navigateur ; fragment `#` de l'URL sur mobile | jamais stocké ni journalisé par le backend ; réponse en `Cache-Control: no-store` |
 | Données de carte bancaire | N3 | uniquement dans l'iframe Hyperswitch | ne transitent jamais par nos serveurs (SAQ A) |
 | Rapports d'audit (PDF) | N2 | `stockage_rapports/`, hors dossier public | chiffrés AES-256-GCM, lien de téléchargement de 5 min, `no-store` |
@@ -41,7 +41,7 @@ aucune donnée de niveau N2 ou N3, et c'est le jeton lui-même qui est classé N
 | Règle | N3 Secret | N2 Confidentiel | N1 Interne |
 |---|---|---|---|
 | **Chiffrement en transit** | TLS obligatoire | TLS obligatoire | TLS obligatoire |
-| **Chiffrement au repos** | haché (mots de passe) ou hors de la base (secrets) | chiffré pour les fichiers (rapports) | non requis |
+| **Chiffrement au repos** | haché (mots de passe), chiffré (secrets TOTP) ou hors de la base (autres secrets) | chiffré pour les fichiers (rapports) | non requis |
 | **Intégrité** | signature (JWT, webhooks HMAC-SHA512, jetons HMAC) | contrôlée par la machine à états | - |
 | **Accès** | personne ne le relit en clair, pas même un admin | propriétaire + admin (MFA obligatoire) | utilisateurs authentifiés |
 | **Journalisation** | interdite : masquée par `FiltreDonneesSensibles` | identifiant seulement, jamais le contenu | autorisée |
@@ -52,8 +52,9 @@ aucune donnée de niveau N2 ou N3, et c'est le jeton lui-même qui est classé N
 
 ## Écarts connus
 
-- **Base non chiffrée au repos** : le secret TOTP est stocké en clair par
-  django-otp. Le chiffrement du volume Postgres relève de l'hébergement (P4).
+- **Volume Postgres non chiffré au repos** : les secrets TOTP et les rapports
+  sont chiffrés par l'application, mais les autres données N2 (emails,
+  commandes, reçus) sont en clair sur le disque. Relève de l'hébergement (P4).
 - **Historique du chatbot** : conservé sans limite de durée. Une purge à
   90 jours, comme pour le journal d'audit, alignerait la rétention N2.
 - **T32** (corrigé le 2026-12-25 sur le staging) : le module de paiement

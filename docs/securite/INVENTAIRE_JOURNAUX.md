@@ -56,11 +56,15 @@ donnée sensible.
   procédure [INCIDENT_RESPONSE.md](INCIDENT_RESPONSE.md) s'appuient sur ces
   journaux.
 
-## Écarts connus
+## Protection du journal d'audit
 
-- **Journal d'audit modifiable en base** (V16.4.2) : la lecture seule n'est
-  qu'une convention ; un trigger Postgres refusant `UPDATE` et `DELETE`
-  (hors purge) la rendrait réelle. Porteurs : P1 et P4.
+Le journal est en ajout seul (V16.4.2) : un déclencheur PostgreSQL
+(`backend/apps/audit/migrations/0003_journal_ajout_seul.py`) refuse toute
+modification et toute suppression d'une entrée de moins de 30 jours. Limite :
+le propriétaire de la table peut désactiver ce déclencheur.
+
+## Écart connu
+
 - **Pas de système de journaux séparé** (V16.4.3) : les journaux restent sur
   l'hôte des conteneurs. Un envoi vers Loki (ou équivalent) les mettrait à
   l'abri d'une compromission de l'hôte. Porteur : P4.
