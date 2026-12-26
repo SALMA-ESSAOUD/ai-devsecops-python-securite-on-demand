@@ -160,7 +160,7 @@ class MFALoginView(APIView):
 
     def post(self, request):
         ticket = str(request.data.get("mfa_jeton", ""))
-        code = str(request.data.get("code", "")).strip()
+        code = str(request.data.get("code", "")).replace(" ", "").strip()
         user = lire_ticket_mfa(ticket) if ticket else None
         if user is None:
             return Response(
