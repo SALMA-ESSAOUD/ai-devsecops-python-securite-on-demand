@@ -307,7 +307,7 @@ class PasswordResetRequestView(APIView):
     Demande de réinitialisation du mot de passe — EF-05.
 
     Répond toujours avec le même message quel que soit le résultat
-    (ne révèle pas si l'email existe — menace T04).
+    (ne révèle pas si l'email existe).
     """
 
     authentication_classes: ClassVar[list] = []

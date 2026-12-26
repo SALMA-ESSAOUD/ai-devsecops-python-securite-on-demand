@@ -7,7 +7,7 @@ import { Link } from "react-router-dom";
  * L'endpoint backend /api/auth/reinitialisation/ sera créé dans une tâche
  * ultérieure. Pour l'instant la page affiche le formulaire et indique un
  * message générique quel que soit le résultat (ne révèle pas si l'email
- * existe — menace T04).
+ * existe, EF-05).
  */
 export default function Reinitialisation() {
   const [email, setEmail] = useState("");

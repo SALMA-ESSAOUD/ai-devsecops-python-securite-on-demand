@@ -1,6 +1,6 @@
 """
-Tests : IP réelle derrière le proxy (T04/T01), journalisation et métriques des
-paiements (T17), journaux JSON masqués (ENF-S13), purge 90 jours.
+Tests : IP réelle derrière le proxy (T01), journalisation et métriques des
+paiements (T04), journaux JSON masqués (ENF-S13), purge 90 jours.
 """
 import hashlib
 import hmac

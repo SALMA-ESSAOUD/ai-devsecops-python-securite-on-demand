@@ -5,7 +5,7 @@ En développement (EMAIL_BACKEND = console), le lien est affiché dans les logs
 du serveur. En production, un vrai backend SMTP est configuré via les variables
 d'environnement.
 
-Le message ne révèle jamais si l'email existe (EF-05 — menace T04) : la vue
+Le message ne révèle jamais si l'email existe (EF-05) : la vue
 appelle send_reset_email() uniquement si l'utilisateur existe, mais renvoie
 toujours la même réponse au client.
 """

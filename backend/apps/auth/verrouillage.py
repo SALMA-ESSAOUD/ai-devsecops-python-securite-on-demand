@@ -8,7 +8,7 @@ le compte est bloqué pendant ``DUREE_SECONDES``, même avec le bon mot de passe
 
 Le compteur est indexé par l'email normalisé, qu'il existe ou non : un compte
 inexistant se comporte exactement comme un compte existant (pas d'énumération,
-T04). Les échecs du second facteur (code TOTP) comptent aussi.
+EF-05). Les échecs du second facteur (code TOTP) comptent aussi.
 
 Le compteur vit dans le cache partagé (DatabaseCache, voir settings.CACHES) :
 il est commun à tous les workers gunicorn. Un cache en mémoire par processus

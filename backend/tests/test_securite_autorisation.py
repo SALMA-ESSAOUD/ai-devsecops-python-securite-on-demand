@@ -262,7 +262,7 @@ def test_token_dun_autre_utilisateur_non_reutilisable(
 def test_reinitialisation_meme_reponse_email_inconnu(api_client):
     """
     La réponse de /reinitialisation/ est identique qu'il email existe ou non
-    (EF-05 — ne révèle pas l'existence d'un compte, menace T04).
+    (EF-05 — ne révèle pas l'existence d'un compte).
     """
     from unittest.mock import patch
     with patch("apps.auth.views.send_reset_email"), \

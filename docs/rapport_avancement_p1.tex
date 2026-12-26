@@ -1,0 +1,1407 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[french]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{setspace}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{hyperref}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+\graphicspath{{captures_p1/}}
+\captionsetup{font=small,labelfont=bf}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  urlcolor=blue!60!black,
+  citecolor=black
+}
+
+% ── Mise en page ──────────────────────────────────────────────────────────────
+\setstretch{1.15}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+\setlength{\emergencystretch}{3em}  % évite les débordements dus aux \texttt longs
+
+
+% ── En-têtes / pieds de page ──────────────────────────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Rapport d'avancement --- Personne 1 --- SecOnDemand}
+\fancyhead[R]{\small FST Marrakech --- SIT~3}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\setlength{\headheight}{14pt}
+
+% ── Couleurs ──────────────────────────────────────────────────────────────────
+\definecolor{codebg}{RGB}{248,248,248}
+\definecolor{framecolor}{RGB}{180,180,180}
+
+% ── Style listings (caractères accentués autorisés) ───────────────────────────
+\lstset{
+  backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  frame=single,
+  rulecolor=\color{framecolor},
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  xleftmargin=1.5em,
+  framexleftmargin=1.5em,
+  captionpos=b,
+  showstringspaces=false,
+  columns=fullflexible,
+  keepspaces=true,
+  extendedchars=true,
+  literate={é}{{\'e}}1 {è}{{\`e}}1 {ê}{{\^e}}1 {ë}{{\"e}}1 {à}{{\`a}}1
+           {â}{{\^a}}1 {ç}{{\c{c}}}1 {î}{{\^i}}1 {ï}{{\"i}}1 {ô}{{\^o}}1
+           {ù}{{\`u}}1 {û}{{\^u}}1 {É}{{\'E}}1 {È}{{\`E}}1 {À}{{\`A}}1
+           {Ç}{{\c{C}}}1 {«}{{\guillemotleft}}1 {»}{{\guillemotright}}1
+           {—}{{---}}1 {–}{{--}}1 {→}{{$\rightarrow$}}1 {’}{{'}}1 {…}{{...}}1
+}
+\lstdefinestyle{console}{
+  numbers=none, xleftmargin=0pt, framexleftmargin=0pt,
+  backgroundcolor=\color{black!85}, basicstyle=\ttfamily\scriptsize\color{white},
+  rulecolor=\color{black!85}
+}
+
+% ── Boîtes colorées ───────────────────────────────────────────────────────────
+\newtcolorbox{infobox}[1][]{
+  colback=blue!5!white, colframe=blue!50!black,
+  fonttitle=\bfseries, title=#1, breakable
+}
+\newtcolorbox{secbox}[1][]{
+  colback=red!5!white, colframe=red!60!black,
+  fonttitle=\bfseries, title=#1, breakable
+}
+\newtcolorbox{successbox}[1][]{
+  colback=green!5!white, colframe=green!50!black,
+  fonttitle=\bfseries, title=#1, breakable
+}
+
+% Figure : capture d'écran encadrée
+\newcommand{\capture}[3][0.85]{%
+  \begin{figure}[H]
+    \centering
+    \fcolorbox{framecolor}{white}{\includegraphics[width=\dimexpr#1\linewidth-2\fboxsep-2\fboxrule\relax]{#2}}
+    \caption{#3}
+  \end{figure}}
+
+% =============================================================================
+\begin{document}
+\thispagestyle{empty}
+
+% ── Page de titre ─────────────────────────────────────────────────────────────
+\begin{center}
+  {\large \textbf{Université Cadi Ayyad (UCA)}}\\[0.2em]
+  Faculté des Sciences et Techniques de Marrakech\\
+  Département d'Informatique\\[0.5em]
+  Cycle ingénieur SIT~3 --- Module \og Sécurité des applications et des services \fg{}\\[2em]
+
+  {\LARGE \textbf{Rapport d'avancement --- Personne 1}}\\[0.6em]
+  {\large Projet 5 --- Pipeline DevSecOps augmentée par l'IA\\
+  (écosystème Python)}\\[2em]
+
+  \renewcommand{\arraystretch}{1.5}
+  \begin{tabular}{|>{\bfseries}l|p{10cm}|}
+    \hline
+    Auteur & Zabrati Hind (Personne 1) \\
+    \hline
+    Rôle & Comptes, accès, audit, supervision, tests de sécurité, connexion mobile \\
+    \hline
+    Équipe & Hind Zabrati, Imane Arrach, Salma Essaoud, Salma Bender \\
+    \hline
+    Dépôt & \url{https://github.com/SALMA-ESSAOUD/ai-devsecops-python-securite-on-demand} \\
+    \hline
+    Pull Requests & 19 PR fusionnées, dont \#48 (MFA, verrouillage, supervision), \#121 (mobile) et \#131 (écarts ASVS) \\
+    \hline
+    Tests du périmètre P1 & 209 tests pytest (sur 584 pour l'ensemble du projet) et 20 tests mobiles (sur 60) \\
+    \hline
+  \end{tabular}
+\end{center}
+
+\newpage
+\tableofcontents
+\newpage
+
+% =============================================================================
+\section{Rappel du projet et périmètre de la Personne~1}
+
+\begin{infobox}[Projet 5 du module]
+L'équipe réalise la conception et la mise en \oe{}uvre d'une pipeline DevSecOps augmentée par
+l'IA pour une application de l'écosystème Python. L'application support, \textbf{SecOnDemand},
+est une plateforme web de vente de services de cybersécurité à la demande : test d'intrusion,
+surveillance SOC, audit de configuration cloud et analyse de vulnérabilités, avec un paiement
+simulé (Hyperswitch en mode test).
+\end{infobox}
+
+\subsection{Périmètre de la Personne 1}
+
+Conformément à la répartition des responsabilités du cahier des charges, la Personne~1
+(Zabrati Hind) est responsable de tout ce qui touche à \textbf{l'identité}, \textbf{l'accès}
+et \textbf{la traçabilité} : qui peut entrer dans l'application, ce que chacun a le droit de
+faire, et comment on détecte qu'un attaquant essaie de contourner ces règles.
+
+\textbf{Développement back-end :}
+\begin{itemize}
+  \item Modèle \texttt{Utilisateur} (livré en premier, il débloque les autres membres)
+  \item Authentification JWT avec rotation, hachage Argon2, limitation des tentatives, rôles
+  \item Authentification multifacteur (TOTP) obligatoire dès qu'elle est activée
+  \item Verrouillage temporaire des comptes attaqués
+  \item Journal d'audit, journaux applicatifs JSON, métriques Prometheus
+\end{itemize}
+
+\textbf{Développement front-end web :}
+\begin{itemize}
+  \item Pages : inscription, connexion en deux étapes, MFA, profil, réinitialisation du mot de passe
+  \item Tableau de bord administrateur
+\end{itemize}
+
+\textbf{Développement mobile :}
+\begin{itemize}
+  \item Connexion en deux étapes, compte et session sécurisée (section~\ref{sec:mobile})
+\end{itemize}
+
+\textbf{Pratiques DevSecOps :}
+\begin{itemize}
+  \item \textbf{Tier~1} : tests de sécurité automatisés (T1-03), supervision continue avec
+    alertes (T1-05), revue de code par CODEOWNERS
+  \item \textbf{Tier~2} : journalisation structurée, gestion des identités et des accès (IAM)
+  \item \textbf{Vérification} : grilles OWASP ASVS 4.0.2 et 5.0 (section~\ref{sec:asvs})
+\end{itemize}
+
+\subsection{Architecture de l'authentification}
+
+Le schéma ci-dessous résume le chemin d'une requête de connexion. Chaque étape correspond à
+une contre-mesure décrite dans la suite du rapport.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{>{\bfseries}p{3.2cm}p{11cm}}
+  \toprule
+  Étape & Contrôle de sécurité \\
+  \midrule
+  1. nginx & Termine la connexion et ajoute l'adresse IP réelle dans \texttt{X-Forwarded-For}. \\
+  2. Throttle IP & 5 tentatives par adresse IP et par 15 minutes (\texttt{LoginRateThrottle}). \\
+  3. Verrouillage & 5 échecs sur un même compte, quelle que soit l'IP : compte bloqué 15 minutes. \\
+  4. Mot de passe & Vérifié avec Argon2 ; message identique si l'email n'existe pas. \\
+  5. MFA & Si le compte a un TOTP actif : aucun jeton, seulement un ticket de 5 minutes. \\
+  6. Jetons JWT & Accès 15 minutes, rafraîchissement 7 jours avec rotation ; refusés dès la
+    déconnexion ou le changement de mot de passe. \\
+  7. Traçabilité & Chaque issue est écrite dans le journal d'audit et comptée dans Prometheus. \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+% =============================================================================
+\section{Tâche 1.1 --- Modèle Utilisateur personnalisé}
+
+\subsection*{Intérêt}
+
+Le modèle Utilisateur est le socle de tout le projet. Django ne permet pas de remplacer
+\texttt{AUTH\_USER\_MODEL} proprement une fois que d'autres tables y font référence : il doit
+donc être créé et fusionné \textbf{avant} que les autres membres génèrent leurs propres
+migrations. Cette tâche a débloqué les tâches~1.3 (Personne~3), 2.1 et~2.2 (Personne~1)
+et~2.4 (Personne~2).
+
+\subsection*{Fichiers créés ou modifiés}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{p{9cm}p{5cm}}
+  \toprule
+  \textbf{Fichier} & \textbf{Rôle} \\
+  \midrule
+  \texttt{backend/apps/accounts/models.py} & Modèle \texttt{User} personnalisé \\
+  \texttt{backend/apps/accounts/migrations/\allowbreak 0001\_initial.py} & Migration initiale \\
+  \texttt{backend/tests/test\_accounts\_user.py} & 11 tests unitaires \\
+  \texttt{backend/config/settings/base.py} & \texttt{AUTH\_USER\_MODEL} ajouté \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{Code clé --- modèle User}
+
+\begin{lstlisting}[language=Python, caption={apps/accounts/models.py (extrait)}]
+class Role(models.TextChoices):
+    CLIENT = "client", "Client"
+    ADMIN  = "admin",  "Administrateur"
+
+class User(AbstractBaseUser):
+    id         = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    email      = models.EmailField(max_length=254, unique=True)
+    role       = models.CharField(max_length=16, choices=Role.choices,
+                                  default=Role.CLIENT)
+    is_active  = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = UserManager()
+    USERNAME_FIELD  = "email"
+
+    def save(self, *args, **kwargs):
+        self.email = self.email.strip().lower()   # pas de doublon par la casse
+        super().save(*args, **kwargs)
+\end{lstlisting}
+
+\subsection*{Décisions de sécurité}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{p{5cm}p{2.5cm}p{6cm}}
+  \toprule
+  \textbf{Décision} & \textbf{Menace} & \textbf{Justification} \\
+  \midrule
+  Clé primaire UUID & T11 & Identifiants non devinables : impossible d'essayer
+    \texttt{/commandes/1}, \texttt{/commandes/2}\ldots \\
+  Email en minuscules & --- & \texttt{Alice@x.fr} et \texttt{alice@x.fr} sont le même compte \\
+  Argon2 en premier dans \texttt{PASSWORD\_HASHERS} & ENF-S01 &
+    Algorithme lent et gourmand en mémoire, résistant aux attaques sur GPU \\
+  Rôle \texttt{client} par défaut & ENF-S03 &
+    Moindre privilège dès la création ; l'API ne permet pas de choisir son rôle \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+% =============================================================================
+\section{Tâche 2.1 --- Authentification JWT, Argon2, limitation des tentatives}
+
+\subsection*{Intérêt}
+
+Exigences ENF-S01 et ENF-S02 du cahier des charges : mots de passe hachés avec Argon2, jeton
+d'accès valable 15 minutes, jeton de rafraîchissement valable 7 jours avec rotation et liste
+de révocation, et au plus 5 tentatives de connexion par période de 15 minutes.
+
+\subsection*{Endpoints créés}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{llp{7cm}}
+  \toprule
+  \textbf{Méthode} & \textbf{URL} & \textbf{Description} \\
+  \midrule
+  POST & \texttt{/api/auth/inscription/}  & Création de compte (public) \\
+  POST & \texttt{/api/auth/connexion/}    & Étape 1 : mot de passe (limité 5/15 min) \\
+  POST & \texttt{/api/auth/mfa/connexion/}& Étape 2 : code TOTP (voir section~\ref{sec:mfa2}) \\
+  POST & \texttt{/api/auth/deconnexion/}  & Fermeture de la session \\
+  POST & \texttt{/api/auth/refresh/}      & Rotation du jeton \\
+  POST & \texttt{/api/auth/mot-de-passe/} & Changement du mot de passe (section~\ref{sec:ecarts}) \\
+  GET  & \texttt{/api/auth/moi/}          & Profil de l'utilisateur connecté \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{Pourquoi des jetons courts avec rotation ?}
+
+Un jeton d'accès volé (menace T02) n'est utilisable que 15 minutes. Le jeton de
+rafraîchissement, plus long, change à chaque utilisation et l'ancien est placé sur liste
+noire : si un attaquant et la victime l'utilisent tous les deux, le second appel échoue et
+le vol devient visible. La déconnexion révoque explicitement le jeton.
+
+\begin{lstlisting}[language=Python, caption={Extrait de config/settings/base.py}]
+PASSWORD_HASHERS = [
+    "django.contrib.auth.hashers.Argon2PasswordHasher",  # ENF-S01
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher",  # migration éventuelle
+]
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME":  timedelta(minutes=15),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    "ROTATE_REFRESH_TOKENS":  True,    # nouveau refresh à chaque usage
+    "BLACKLIST_AFTER_ROTATION": True,  # l'ancien est révoqué
+}
+REST_FRAMEWORK = {
+    # Refus par défaut : toute vue doit autoriser explicitement (ENF-S03)
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "NUM_PROXIES": NUM_PROXIES,        # IP réelle derrière nginx (section 9)
+}
+\end{lstlisting}
+
+\begin{successbox}[Résultats]
+15 tests dans \texttt{test\_auth.py}. Lint ruff vert, build Docker réussi.
+\end{successbox}
+
+% =============================================================================
+\section{Tâche 3.1 --- Pages web d'authentification}
+
+\subsection*{Intérêt}
+
+L'application doit comporter un front-end web. Les pages d'authentification sont le point
+d'entrée de tous les utilisateurs. Elles respectent deux règles du cahier des charges : ne
+jamais révéler si un compte existe (EF-05) et n'afficher que des messages non techniques
+(ENF-Q06). Les jetons ne sont jamais affichés ; le client HTTP les rafraîchit
+automatiquement lorsqu'une requête reçoit une réponse 401.
+
+\capture[0.72]{01-inscription.png}{Page d'inscription dans sa première version. La règle affichée sous le mot de
+passe a été remplacée depuis (section~\ref{sec:ecarts}).}
+
+\capture[0.72]{02-connexion.png}{Page de connexion juste après l'inscription. Le message de
+confirmation ne contient aucune donnée personnelle.}
+
+\capture[0.85]{03-profil.png}{Profil d'un client connecté : rôle \og Client \fg{}, accès au
+MFA et déconnexion. Les champs sensibles (mot de passe, dernière connexion) ne sont jamais
+renvoyés par l'API.}
+
+% =============================================================================
+\section{Tâche 2.7 --- Authentification multifacteur TOTP}
+\label{sec:mfa}
+
+\subsection*{Intérêt}
+
+Exigence EF-03 : MFA par code TOTP, obligatoire pour l'administrateur et proposée au client.
+Elle protège contre le bourrage d'identifiants (menace T01) : même avec le bon mot de passe,
+l'attaquant doit posséder le téléphone de la victime.
+
+\subsection*{Activation, étape par étape}
+
+L'activation se fait en trois temps. Le serveur génère un secret, l'utilisateur le scanne,
+puis il prouve qu'il le possède en saisissant un premier code. Le dispositif n'est considéré
+comme actif (\texttt{confirmed=True}) qu'après cette preuve, pour qu'un QR code mal scanné
+ne bloque jamais l'accès au compte.
+
+\capture[0.8]{04-mfa-accueil.png}{Un administrateur sans MFA est redirigé vers cette page
+dès sa connexion (indicateur \texttt{mfa\_configuration\_requise} renvoyé par l'API) ; tant
+qu'il ne l'a pas configurée, l'API lui refuse toute fonction d'administration
+(section~\ref{sec:mfaadmin}).}
+
+\capture[0.8]{05-mfa-qrcode.png}{QR code généré en SVG, en mémoire : il n'est jamais écrit
+sur disque ni stocké en base, et le secret n'est plus renvoyé après l'activation. (Compte de
+démonstration créé pour ces captures sur l'environnement local, jamais en production ; QR code flouté.)}
+
+\begin{figure}[H]
+  \centering
+  \fcolorbox{framecolor}{white}{\includegraphics[width=\dimexpr0.47\linewidth-2\fboxsep-2\fboxrule\relax]{06-mfa-code.png}}\hfill
+  \fcolorbox{framecolor}{white}{\includegraphics[width=\dimexpr0.47\linewidth-2\fboxsep-2\fboxrule\relax]{07-mfa-active.png}}
+  \caption{Saisie du premier code (à gauche) puis confirmation (à droite).}
+\end{figure}
+
+\subsection*{Endpoints MFA}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{llp{7.5cm}}
+  \toprule
+  \textbf{Méthode} & \textbf{URL} & \textbf{Description} \\
+  \midrule
+  POST & \texttt{/api/auth/mfa/activer/}    & Génère le secret TOTP et renvoie le QR code SVG \\
+  POST & \texttt{/api/auth/mfa/confirmer/}  & Valide le premier code et active le dispositif \\
+  POST & \texttt{/api/auth/mfa/connexion/}  & Deuxième étape de la connexion \\
+  POST & \texttt{/api/auth/mfa/desactiver/} & Désactive le MFA (mot de passe exigé) \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Correction : la MFA était contournable}
+\label{sec:mfa2}
+
+\begin{secbox}[Faille constatée lors de la revue]
+Dans la première version, l'endpoint \texttt{/api/auth/connexion/} renvoyait les jetons JWT
+\textbf{dès que le mot de passe était correct}. La vérification TOTP était un appel séparé que
+le client \emph{pouvait} faire\ldots{} ou ignorer. Un attaquant qui connaissait le mot de
+passe obtenait donc un accès complet sans jamais fournir de code : la MFA ne protégeait rien.
+\end{secbox}
+
+La connexion se fait désormais en deux étapes côté serveur :
+
+\begin{enumerate}
+  \item \textbf{Mot de passe.} Si le compte a un TOTP actif, l'API ne renvoie \textbf{aucun
+    jeton}, seulement \texttt{\{"mfa\_requis": true, "mfa\_jeton": "\ldots"\}}. Ce ticket est
+    signé par le serveur (\texttt{django.core.signing}), valable 5 minutes, et n'ouvre
+    aucune ressource : utilisé comme jeton \texttt{Bearer}, il est refusé (401).
+  \item \textbf{Code TOTP.} \texttt{/api/auth/mfa/connexion/} reçoit le ticket et le code.
+    Les jetons JWT ne sont délivrés que si le code est correct.
+\end{enumerate}
+
+Le ticket embarque une empreinte du hash du mot de passe : s'il est changé entre les deux
+étapes, le ticket devient invalide. \texttt{django-otp} refuse en outre de rejouer un code
+déjà accepté, et chaque code faux compte dans le verrouillage du compte (section~\ref{sec:verrou}).
+
+\begin{lstlisting}[language=Python, caption={apps/auth/mfa.py --- ticket de la deuxième étape}]
+_SEL_TICKET = "secondemand.auth.mfa-connexion"
+DUREE_TICKET_SECONDES = 5 * 60
+
+def emettre_ticket_mfa(user) -> str:
+    return signing.dumps({"uid": str(user.pk), "h": _empreinte_mdp(user)},
+                         salt=_SEL_TICKET)
+
+def lire_ticket_mfa(ticket: str):
+    """Renvoie l'utilisateur, ou None si le ticket est expiré, falsifié,
+    si le compte est désactivé ou si le mot de passe a changé depuis."""
+    try:
+        data = signing.loads(ticket, salt=_SEL_TICKET,
+                             max_age=DUREE_TICKET_SECONDES)
+        user = get_user_model().objects.get(pk=data["uid"], is_active=True)
+    except (signing.BadSignature, KeyError, ValueError, TypeError,
+            get_user_model().DoesNotExist):
+        return None
+    return user if data.get("h") == _empreinte_mdp(user) else None
+\end{lstlisting}
+
+\capture[0.72]{09-connexion-etape2.png}{Deuxième étape de la connexion d'un administrateur.
+À ce stade, le navigateur ne possède aucun jeton : le ticket reste en mémoire et n'est
+jamais écrit dans le stockage local.}
+
+\begin{successbox}[Résultats]
+10 tests dans \texttt{test\_mfa.py} et 38 tests dans \texttt{test\_auth\_mfa\_verrouillage.py},
+dont : aucun JWT avant le code, ticket inutilisable comme jeton, code rejoué refusé, ticket
+expiré, ticket invalidé par un changement de mot de passe ou par la désactivation du compte.
+\end{successbox}
+
+\subsection{Correction : la MFA admin n'était exigée que par l'interface}
+\label{sec:mfaadmin}
+
+\begin{secbox}[Faille constatée lors de la vérification finale (menace T25)]
+Un administrateur sans MFA recevait ses jetons à la connexion, avec l'indicateur
+\texttt{mfa\_configuration\_requise}. Seule l'interface web le renvoyait vers la page MFA :
+un attaquant qui avait volé le mot de passe pouvait ignorer ce renvoi et appeler directement
+\texttt{/api/audit/}, le catalogue admin, les missions, les rapports ou les remboursements.
+\end{secbox}
+
+La règle est désormais appliquée par le serveur, dans la permission commune à toutes les
+fonctions d'administration (\texttt{IsAdmin} en hérite : une seule règle à maintenir).
+
+\begin{lstlisting}[language=Python, caption={apps/common/permissions.py --- MFA exigée côté serveur}]
+class EstAdministrateur(BasePermission):
+    def has_permission(self, request, view):
+        user = request.user
+        est_admin = bool(user and user.is_authenticated
+                         and user.is_active and user.role == Role.ADMIN)
+        if not est_admin:
+            return False
+        if not TOTPDevice.objects.filter(user=user, confirmed=True).exists():
+            self.message = MESSAGE_MFA_ADMIN   # 403 explicite
+            return False
+        return True
+\end{lstlisting}
+
+Le jeton obtenu par mot de passe ne sert plus qu'à configurer la MFA ; dès qu'elle est
+confirmée, les fonctions d'administration s'ouvrent, et chaque connexion suivante passe par
+les deux étapes. Un client refusé garde le message standard, pour ne pas lui suggérer que la
+MFA ouvrirait l'administration. Vérification sur la pile Docker : admin sans MFA, 403 sur les
+quatre fonctions testées ; après confirmation du premier code, 200 avec le même jeton ;
+nouvelle connexion, aucun jeton avant le code.
+
+\begin{successbox}[Résultats]
+15 tests ajoutés : six fonctions d'administration refusées sans MFA et ouvertes avec, parcours
+de configuration complet, client refusé sans message MFA, administrateur désactivé refusé. Les
+fixtures administrateur des autres modules reçoivent une MFA confirmée
+(\texttt{tests/outils\_mfa.py}). Suite complète : 543 tests au vert.
+\end{successbox}
+
+% =============================================================================
+\section{Verrouillage temporaire par compte}
+\label{sec:verrou}
+
+\subsection*{Intérêt}
+
+La limitation par adresse IP (5 essais par 15 minutes) ne suffit pas contre une attaque
+\textbf{distribuée} : un attaquant disposant de 100 adresses IP obtient 500 essais sur le même
+compte. Le verrouillage par compte (ENF-S02, menace T01) compte les échecs \textbf{par
+email}, quelle que soit leur origine. Après 5 échecs en 15 minutes, le compte est bloqué
+pendant 15 minutes, \textbf{même avec le bon mot de passe}.
+
+\subsection*{Fonctionnement}
+
+\begin{itemize}
+  \item La clé du compteur est l'empreinte SHA-256 de l'email normalisé : l'email n'apparaît
+    jamais en clair dans le cache.
+  \item Un email inexistant se verrouille exactement comme un vrai compte : l'attaquant ne
+    peut pas s'en servir pour savoir quels comptes existent (exigence EF-05).
+  \item Les codes TOTP faux comptent aussi : on ne peut pas deviner les 6 chiffres en
+    contournant la limite.
+  \item Une connexion réussie remet le compteur à zéro.
+\end{itemize}
+
+\begin{lstlisting}[language=Python, caption={apps/auth/verrouillage.py}]
+MAX_ECHECS = 5
+DUREE_SECONDES = 15 * 60
+
+def _cle(identifiant: str) -> str:
+    normalise = (identifiant or "").strip().lower()
+    return "auth-echecs:" + hashlib.sha256(normalise.encode()).hexdigest()
+
+def est_verrouille(identifiant: str) -> bool:
+    return cache.get(_cle(identifiant), 0) >= MAX_ECHECS
+
+def enregistrer_echec(identifiant: str) -> int:
+    cle = _cle(identifiant)
+    if cache.add(cle, 1, DUREE_SECONDES):   # la fenêtre part du 1er échec
+        return 1
+    try:
+        return cache.incr(cle)
+    except ValueError:                      # clé expirée entre add() et incr()
+        cache.set(cle, 1, DUREE_SECONDES)
+        return 1
+\end{lstlisting}
+
+\subsection*{Démonstration}
+
+Pour reproduire une attaque distribuée, cinq tentatives avec un mauvais mot de passe ont été
+envoyées depuis cinq adresses IP différentes (\texttt{203.0.113.11} à \texttt{.15}), une
+chacune : le throttle par IP ne voit qu'un essai par adresse et laisse passer. La victime
+tente ensuite de se connecter depuis son navigateur avec le \textbf{bon} mot de passe.
+
+\capture[0.72]{08-compte-verrouille.png}{Compte verrouillé : la connexion est refusée même
+avec le bon mot de passe. Le message ne révèle pas si le compte existe.}
+
+\subsection{Défaut découvert pendant la démonstration : cache non partagé}
+
+\begin{secbox}[Le verrouillage ne fonctionnait pas en conditions réelles]
+Lors de la première démonstration, la victime a pu \textbf{se connecter après les 5 échecs}.
+Tous les tests passaient pourtant. Cause : le cache configuré était \texttt{LocMemCache},
+propre à chaque processus. Le backend tourne avec \textbf{2 workers gunicorn} : chaque worker
+avait son propre compteur, les 5 échecs étaient répartis entre les deux et aucun n'atteignait
+5. La limitation par IP (DRF) souffrait du même défaut. Les tests ne pouvaient pas le
+voir, car pytest s'exécute dans un seul processus.
+\end{secbox}
+
+Correction : le cache est désormais \texttt{DatabaseCache}, une table PostgreSQL commune à
+tous les workers. Elle est créée par une migration (\texttt{audit/0002}), si bien qu'aucune
+commande de démarrage n'a dû être modifiée. Après correction, le journal d'audit montre bien
+les 5 échecs puis le refus \og compte temporairement verrouillé \fg{}.
+
+\begin{lstlisting}[language=Python, caption={config/settings/base.py --- cache partagé}]
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "secondemand_cache",
+    }
+}
+\end{lstlisting}
+
+Ce changement a révélé un second défaut, corrigé dans la même PR : le healthcheck Docker
+appelle \texttt{/api/health/} toutes les 30 secondes (2\,880 fois par jour), au-delà du quota
+anonyme de 100 requêtes par jour. Le conteneur aurait fini par être déclaré en mauvaise santé.
+La vue de santé n'a donc plus de quota.
+
+\begin{successbox}[Résultats]
+Tests : 5 échecs verrouillent le compte même avec le bon mot de passe, insensibilité à la
+casse, aucun effet sur les autres comptes, email inconnu traité comme un vrai, remise à zéro
+après succès, codes TOTP faux comptabilisés, compteur stocké dans le cache partagé.
+\end{successbox}
+
+% =============================================================================
+\section{Tâche 2.2 --- Journal d'audit horodaté}
+
+\subsection*{Intérêt}
+
+Exigence EF-19 : enregistrement horodaté des actions sensibles (connexions, échecs, changements
+d'état, paiements, téléchargements). Exigence ENF-S13 : aucune donnée sensible dans les
+journaux. Le journal sert à la fois à l'enquête après incident et au tableau de bord de
+l'administrateur.
+
+\begin{lstlisting}[language=Python, caption={apps/audit/models.py (extrait)}]
+class AuditLog(models.Model):
+    id          = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    actor       = models.ForeignKey(settings.AUTH_USER_MODEL, null=True,
+                                    on_delete=models.SET_NULL)
+    action      = models.CharField(max_length=32, choices=ActionType.choices)
+    target_type = models.CharField(max_length=64, blank=True)
+    target_id   = models.CharField(max_length=128, blank=True)
+    ip_address  = models.GenericIPAddressField(null=True, blank=True)
+    result      = models.CharField(max_length=8, choices=Result.choices)
+    detail      = models.CharField(max_length=255, blank=True)
+    created_at  = models.DateTimeField(auto_now_add=True, db_index=True)
+\end{lstlisting}
+
+\texttt{log\_action()} centralise l'écriture et \textbf{ne lève jamais d'exception} : une panne
+du journal ne doit pas empêcher un client de payer. Depuis cette itération, elle alimente
+aussi les compteurs Prometheus (paiements, téléchargements de rapports), sans code dupliqué
+dans les applications des autres membres.
+
+\subsection*{Paiements enfin tracés}
+
+Les événements du webhook de paiement n'étaient pas journalisés : le tableau de bord affichait
+toujours zéro paiement échoué. Le webhook Hyperswitch (Personne~2) journalise désormais les
+signatures invalides (webhook forgé, menace T04) et les paiements refusés. Les paiements
+confirmés étaient déjà journalisés par le service de paiement.
+
+\subsection*{Correction : échecs journalisés deux fois}
+
+Le tableau de bord affichait deux lignes identiques par tentative échouée. L'échec était écrit
+par la vue de connexion \textbf{et} par le signal Django \texttt{user\_login\_failed}, émis par
+\texttt{authenticate()}. Les compteurs et les seuils d'alerte étaient donc doublés. La vue ne
+journalise plus elle-même ; le signal, qui lisait l'identifiant sous la clé \texttt{username}
+(vide dans ce projet), lit maintenant la clé \texttt{email}. Un test vérifie qu'un échec produit
+exactement une entrée.
+
+\subsection*{Purge après 90 jours}
+
+Par minimisation des données, une commande supprime les entrées de plus de 90 jours. Elle
+refuse une durée inférieure à 30 jours (garde-fou contre la destruction de traces récentes)
+et propose un mode simulation. Le journal est aussi protégé contre la modification
+(section~\ref{sec:ecarts}).
+
+\begin{lstlisting}[style=console, caption={Commande de purge en mode simulation}]
+$ python manage.py purger_journal_audit --simulation
+0 entrée(s) antérieure(s) au 2026-09-20 seraient supprimées.
+\end{lstlisting}
+
+% =============================================================================
+\section{Tableau de bord administrateur}
+
+\subsection*{Intérêt}
+
+Exigence EF-20 : vue de synthèse des connexions, paiements et alertes de sécurité pour
+l'administrateur, afin de détecter rapidement une anomalie. L'endpoint
+\texttt{GET /api/audit/dashboard/} n'est accessible qu'au rôle administrateur (403 pour un
+client, 401 sans jeton).
+
+\capture[0.95]{10-dashboard-admin.png}{Tableau de bord après la démonstration : 6 échecs
+d'authentification (5 tentatives distribuées et 1 refus pour compte verrouillé), 4 webhooks
+de paiement falsifiés. Chaque tentative apparaît une seule fois, avec l'adresse IP réelle
+de l'attaquant (\texttt{203.0.113.x}).}
+
+% =============================================================================
+\section{Supervision continue : Prometheus, Grafana et alertes (T1-05)}
+
+\subsection*{Intérêt}
+
+Pratique Tier~1 T1-05 : tableaux de bord et alertes sur les échecs d'authentification, les
+erreurs 4xx/5xx et les anomalies de paiement. Les métriques du journal d'audit sont exposées
+sur \texttt{/metrics}, collectées toutes les 15 secondes par Prometheus et affichées dans
+Grafana. Tout est provisionné par fichiers : aucun réglage manuel dans l'interface.
+
+\subsection*{Métriques personnalisées}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{p{7.2cm}p{3.2cm}p{3.6cm}}
+  \toprule
+  \textbf{Métrique} & \textbf{Étiquettes} & \textbf{Alimentée par} \\
+  \midrule
+  \texttt{secondemand\_auth\_login\_total} & succes, echec, verrouille & vues de connexion \\
+  \texttt{secondemand\_auth\_register\_total} & succes, echec & inscription \\
+  \texttt{secondemand\_payment\_total} & confirme, echec & \texttt{log\_action()} \\
+  \texttt{secondemand\_report\_download\_total} & --- & \texttt{log\_action()} \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{Règles d'alerte provisionnées}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{longtable}{p{4.3cm}p{6.2cm}p{3.5cm}}
+  \toprule
+  \textbf{Alerte} & \textbf{Condition} & \textbf{Menace} \\
+  \midrule
+  \endhead
+  Bourrage d'identifiants & plus de 10 échecs ou verrouillages en 5 min & T01 \\
+  Compte verrouillé & au moins un verrouillage en 5 min & T01, ENF-S02 \\
+  Pic de refus d'autorisation & plus de 50 réponses 401/403/404 en 5 min & T10, T11 (BOLA) \\
+  Erreurs serveur 5xx & plus de 5 erreurs en 5 min & disponibilité \\
+  Anomalie de paiement & plus de 3 échecs de paiement en 15 min & T04 \\
+  Backend injoignable & cible Prometheus en panne depuis 2 min & disponibilité \\
+  \bottomrule
+\end{longtable}
+\end{center}
+
+\capture[1.0]{11-grafana-dashboard.png}{Tableau de bord Grafana pendant la démonstration. Le
+panneau \og Tentatives de connexion \fg{} montre le défaut décrit plus bas : entre 16\,h\,05 et
+16\,h\,15, les courbes oscillent sans rapport avec l'activité réelle (deux workers lus tour à
+tour). Après la correction (vers 16\,h\,20), elles reflètent exactement les 5 échecs et le
+verrouillage.}
+
+\capture[1.0]{12-grafana-alertes.png}{Les 6 règles provisionnées (badge \og Provisioned \fg{} :
+définies dans le dépôt, non modifiables à la main). \og Compte verrouillé \fg{} et
+\og Anomalie de paiement \fg{} sont déclenchées par l'attaque simulée ; les autres sont normales.}
+
+\subsection{Défauts corrigés dans la chaîne de supervision}
+
+\begin{secbox}[Les alertes ne pouvaient pas se déclencher de façon fiable]
+\textbf{1. Compteurs par worker.} Comme le cache, les compteurs Prometheus étaient gardés
+dans la mémoire de chaque worker gunicorn. \texttt{/metrics} renvoyait les valeurs du seul
+worker qui répondait : une collecte lisait \texttt{payment\_total = 1}, la suivante \texttt{3}.
+Prometheus interprétait ces variations comme des remises à zéro.
+
+\textbf{2. Séries absentes au démarrage.} Une série qui apparaît directement à 1 (premier
+verrouillage) a une \texttt{increase()} nulle : l'alerte \og Compte verrouillé \fg{} ne
+se déclenchait jamais au premier événement.
+\end{secbox}
+
+Corrections : un fichier \texttt{backend/gunicorn.conf.py}, chargé automatiquement par
+gunicorn, active le mode multiprocessus de \texttt{prometheus\_client} (déjà géré par
+\texttt{django-prometheus}). Toutes les séries sont initialisées à 0 au démarrage.
+
+\begin{lstlisting}[language=Python, caption={backend/gunicorn.conf.py}]
+REPERTOIRE_METRIQUES = os.environ.setdefault(
+    "PROMETHEUS_MULTIPROC_DIR", "/tmp/prometheus_multiproc")
+
+def on_starting(server):          # maître, avant le lancement des workers
+    shutil.rmtree(REPERTOIRE_METRIQUES, ignore_errors=True)
+    os.makedirs(REPERTOIRE_METRIQUES, exist_ok=True)
+
+def child_exit(server, worker):
+    from prometheus_client import multiprocess
+    multiprocess.mark_process_dead(worker.pid)
+\end{lstlisting}
+
+\begin{lstlisting}[style=console, caption={Après correction : valeurs identiques d'une collecte à l'autre}]
+$ curl http://backend:8000/metrics | grep secondemand_
+secondemand_payment_total{result="echec"} 8.0
+secondemand_auth_login_total{result="echec"} 5.0
+secondemand_auth_login_total{result="verrouille"} 1.0
+secondemand_report_download_total 0.0
+\end{lstlisting}
+
+% =============================================================================
+\section{Adresse IP réelle derrière le reverse proxy}
+
+\subsection*{Problème}
+
+Toutes les requêtes passent par nginx. Pour connaître l'IP du client, le backend lit l'en-tête
+\texttt{X-Forwarded-For}. Or la \textbf{première} valeur de cet en-tête est fournie par le
+client lui-même : en envoyant \texttt{X-Forwarded-For: 1.2.3.4}, un attaquant pouvait changer
+d'adresse à chaque requête. Il contournait ainsi la limite par IP et inscrivait une fausse
+adresse dans le journal d'audit.
+
+\subsection*{Correction}
+
+Le réglage \texttt{NUM\_PROXIES} indique combien de proxys de confiance se trouvent devant
+l'application (1 : nginx). On retient la valeur ajoutée par \textbf{notre} proxy, c'est-à-dire
+la \texttt{NUM\_PROXIES}-ième en partant de la fin. Le throttle DRF et le journal d'audit
+appliquent la même règle. Une valeur qui n'est pas une adresse IP est ignorée.
+
+\begin{lstlisting}[language=Python, caption={apps/audit/utils.py}]
+def get_client_ip(request):
+    nb_proxies = getattr(settings, "NUM_PROXIES", 1)
+    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR", "")
+    if nb_proxies and x_forwarded_for:
+        adresses = [a.strip() for a in x_forwarded_for.split(",")]
+        candidate = adresses[-min(nb_proxies, len(adresses))]
+        try:
+            return str(ipaddress.ip_address(candidate))
+        except ValueError:
+            pass
+    return request.META.get("REMOTE_ADDR")
+\end{lstlisting}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{p{6.5cm}p{2cm}p{4.5cm}}
+  \toprule
+  \textbf{En-tête reçu par le backend} & \textbf{Proxys} & \textbf{IP retenue} \\
+  \midrule
+  \texttt{203.0.113.7} & 1 & \texttt{203.0.113.7} \\
+  \texttt{1.2.3.4, 203.0.113.7} (\texttt{1.2.3.4} falsifiée) & 1 & \texttt{203.0.113.7} \\
+  \texttt{<script>} & 1 & \texttt{REMOTE\_ADDR} \\
+  \texttt{1.2.3.4} & 0 & \texttt{REMOTE\_ADDR} (en-tête ignoré) \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+% =============================================================================
+\section{Journalisation structurée JSON (Tier~2)}
+
+\subsection*{Intérêt}
+
+Les journaux applicatifs sont écrits sur la sortie standard, une ligne JSON par événement,
+pour être lus par un collecteur (Loki, ELK) sans expression régulière fragile. Un filtre
+masque les données sensibles \textbf{avant} l'écriture (ENF-S13), qu'elles se trouvent dans le
+message ou dans les champs ajoutés par \texttt{extra=}. Aucune dépendance supplémentaire :
+bibliothèque standard uniquement.
+
+Sont masqués : en-têtes \texttt{Authorization}, jetons JWT, clés Stripe et Hyperswitch,
+numéros de carte, et toute clé dont le nom évoque un secret (\texttt{password},
+\texttt{token}, \texttt{jeton}, \texttt{secret}, \texttt{otp}, \texttt{cvc}, \texttt{iban}\ldots).
+
+\begin{lstlisting}[style=console, caption={Un message volontairement truffé de secrets, tel qu'il est écrit dans le journal}]
+>>> logging.getLogger("apps.demo").warning(
+...   "Requête reçue : Authorization: Bearer eyJhbGciOi... password=Secret123 "
+...   "carte 4242 4242 4242 4242",
+...   extra={"mfa_jeton": "ticket-secret", "commande_id": "c-42"})
+
+{"horodatage": "2026-12-19T16:17:27.116562+00:00", "niveau": "WARNING",
+ "journal": "apps.demo", "message": "Requête reçue : Authorization: *** ***
+ password=*** carte ***", "mfa_jeton": "***", "commande_id": "c-42"}
+\end{lstlisting}
+
+Le jeton, le mot de passe, la carte et le ticket MFA sont remplacés par \texttt{***}, tandis que
+l'information utile au diagnostic (\texttt{commande\_id}) reste lisible. Les requêtes SQL ne
+sont jamais journalisées (leurs paramètres peuvent contenir des données personnelles).
+
+% =============================================================================
+\section{Tests de sécurité automatisés (T1-03)}
+
+\subsection*{Intérêt}
+
+Critère CA-02 : un client ne peut accéder à aucune commande, aucun rapport ni aucun reçu d'un
+autre client. Exigence ENF-S03 : refus par défaut sur toutes les vues non publiques. Ces règles
+sont vérifiées à chaque pull request par la CI, et toute régression bloque la fusion.
+
+\subsection*{Matrice BOLA / IDOR sur les ressources métier}
+
+Le fichier \texttt{test\_securite\_bola\_metier.py} (PR \#47, 32 tests) attaque les
+ressources des Personnes~2 et~3 avec deux clients, A et B, et un administrateur :
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{longtable}{p{5.3cm}p{8.4cm}}
+  \toprule
+  \textbf{Scénario} & \textbf{Résultat attendu et vérifié} \\
+  \midrule
+  \endhead
+  A lit la commande, le rapport, le lien de téléchargement ou le reçu de B &
+    404, \textbf{identique} à une ressource inexistante (on ne révèle pas son existence) \\
+  A crée un paiement pour la commande de B & 404 \\
+  Un client appelle une fonction admin (changement d'état, dépôt de rapport) &
+    403, y compris le propriétaire de la commande \\
+  L'administrateur paie pour un client ou lit ses reçus & 403 (séparation des rôles) \\
+  Anonyme sur 12 endpoints protégés & 401 \\
+  Envoi de champs protégés (\texttt{client}, \texttt{montant\_centimes}, \texttt{etat}) &
+    400 : le serveur refuse les champs qu'il ne doit pas recevoir (mass assignment) \\
+  \bottomrule
+\end{longtable}
+\end{center}
+
+\subsection*{Répartition des tests du périmètre P1}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{p{7.5cm}rp{5cm}}
+  \toprule
+  \textbf{Fichier} & \textbf{Tests} & \textbf{Sujet} \\
+  \midrule
+  \texttt{test\_accounts\_user.py} & 11 & Modèle utilisateur \\
+  \texttt{test\_auth.py} & 15 & JWT, throttle, déconnexion \\
+  \texttt{test\_mfa.py} & 10 & Activation TOTP \\
+  \texttt{test\_auth\_mfa\_verrouillage.py} & 38 & Connexion en 2 étapes, MFA admin, verrouillage \\
+  \texttt{test\_reinitialisation.py} & 10 & Mot de passe oublié \\
+  \texttt{test\_audit.py} & 9 & Journal d'audit \\
+  \texttt{test\_dashboard.py} & 4 & Tableau de bord \\
+  \texttt{test\_securite\_autorisation.py} & 26 & Refus par défaut, rôles \\
+  \texttt{test\_securite\_bola\_metier.py} & 32 & BOLA / IDOR inter-clients \\
+  \texttt{test\_supervision.py} & 26 & IP réelle, métriques, journaux, purge \\
+  \texttt{test\_asvs\_p1.py} & 28 & Sessions, mots de passe, TOTP, audit \\
+  \midrule
+  \textbf{Total} & \textbf{209} & sur 584 tests du projet (574 réussis, 10 ignorés) \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+% =============================================================================
+\section{Vérification ASVS du périmètre P1}
+\label{sec:asvs}
+
+\subsection*{Intérêt}
+
+L'ASVS (\emph{Application Security Verification Standard}) de l'OWASP est une liste d'exigences
+vérifiables. Les deux grilles demandées, versions 4.0.2 et 5.0, ont été remplies pour les
+chapitres du périmètre P1. Chaque ligne porte un verdict, le fichier du code concerné, un
+commentaire et, pour la 4.0.2, l'outil utilisé.
+
+\subsection*{Méthode}
+
+\begin{enumerate}
+  \item \textbf{Revue de code} : recherche du contrôle dans le code et la configuration.
+  \item \textbf{Tests existants} : un verdict favorable s'appuie si possible sur un test pytest.
+  \item \textbf{Sonde dynamique} (\texttt{docs/asvs/sonde\_asvs\_p1.py}) : envoi de vraies
+    requêtes à l'API pour observer son comportement, sans se fier à la seule lecture du code.
+\end{enumerate}
+
+Une mesure incomplète est notée non conforme, avec la mention \og Partiel \fg{} : la grille
+sert à trouver ce qui manque, pas à obtenir un bon score.
+
+\subsection*{Résultats}
+
+La première vérification a révélé de vrais défauts. Ils ont été corrigés
+(section~\ref{sec:ecarts}), puis les grilles ont été mises à jour. L'inventaire des journaux
+rédigé par la Personne~2 (\texttt{docs/securite/INVENTAIRE\_JOURNAUX.md}) a rendu conformes deux
+exigences de plus, V16.1.1 et V16.2.3.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{lrrrr}
+  \toprule
+  \textbf{Grille} & \textbf{Conformes} & \textbf{Non conformes} & \textbf{Sans objet} & \textbf{Total} \\
+  \midrule
+  4.0.2, première vérification & 39 & 33 & 26 & 98 \\
+  4.0.2, après corrections     & \textbf{51} & \textbf{21} & 26 & 98 \\
+  \midrule
+  5.0, première vérification   & 40 & 42 & 21 & 103 \\
+  5.0, après corrections       & \textbf{53} & \textbf{29} & 21 & 103 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{longtable}{p{7.4cm}rrr}
+  \toprule
+  \textbf{Chapitre (après corrections)} & \textbf{Conformes} & \textbf{Non conf.} & \textbf{Sans objet} \\
+  \midrule
+  \endhead
+  4.0.2 --- V2 Authentification            & 24 & 15 & 18 \\
+  4.0.2 --- V3 Gestion des sessions        & 10 & 2  & 8 \\
+  4.0.2 --- V4 Contrôle d'accès            & 8  & 1  & 0 \\
+  4.0.2 --- V7 Erreurs et journalisation   & 9  & 3  & 0 \\
+  \midrule
+  5.0 --- V6 Authentification              & 22 & 10 & 15 \\
+  5.0 --- V7 Gestion des sessions          & 7  & 9  & 3 \\
+  5.0 --- V8 Autorisation                  & 6  & 5  & 2 \\
+  5.0 --- V9 Jetons autoportants           & 5  & 1  & 1 \\
+  5.0 --- V16 Journalisation et erreurs    & 13 & 4  & 0 \\
+  \bottomrule
+\end{longtable}
+\end{center}
+
+\og Sans objet \fg{} désigne les mécanismes absents du projet : SMS, codes envoyés par
+courrier, biométrie, fédération d'identité, etc.
+
+\subsection*{Principales exigences encore non conformes}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{longtable}{p{3.4cm}p{5.6cm}p{5cm}}
+  \toprule
+  \textbf{Exigence} & \textbf{Constat} & \textbf{Suite possible} \\
+  \midrule
+  \endhead
+  4.0.2 : 2.1.7\newline 5.0 : V6.2.12 & Mots de passe courants refusés, mais aucune comparaison
+    à une base de mots de passe compromis & Interroger une base de type Have I Been Pwned \\
+  4.0.2 : 2.5.7\newline 5.0 : V6.4.4 & Aucune procédure en cas de perte du téléphone TOTP &
+    Codes de secours à usage unique \\
+  4.0.2 : 2.2.3\newline 5.0 : V6.3.7 & L'utilisateur n'est pas prévenu d'une réinitialisation ou
+    d'un changement de MFA & E-mail d'alerte \\
+  4.0.2 : 3.3.2\newline 5.0 : V7.3.2 & Une session active n'a pas de durée maximale : chaque
+    rotation repart pour 7 jours & Date de fin fixée à la connexion \\
+  4.0.2 : 3.3.4\newline 5.0 : V7.5.2 & Pas de liste des sessions ni de déconnexion à distance &
+    Page \og Mes appareils \fg{} \\
+  4.0.2 : 2.10.2 & Grafana démarre en \texttt{admin/admin} si
+    \texttt{GRAFANA\_ADMIN\_PASSWORD} est absent & Rendre la variable obligatoire
+    (décision avec la Personne~4) \\
+  5.0 : V6.3.8 & La connexion et la réinitialisation ne révèlent pas si un compte existe, mais
+    l'inscription répond que l'email est déjà utilisé & Réponse neutre, puis confirmation par e-mail \\
+  5.0 : V16.4.3 & Les journaux restent sur la machine de l'application & Envoi vers un
+    système séparé \\
+  \bottomrule
+\end{longtable}
+\end{center}
+
+La liste complète se trouve dans le dossier \texttt{docs/asvs/} : \texttt{ASVS-4.0.2\_P1.xlsx} et
+\texttt{ASVS-5.0\_P1.xlsx}.
+
+% =============================================================================
+\section{Corrections issues de l'ASVS}
+\label{sec:ecarts}
+
+Les écarts les plus graves ont été corrigés dans la PR \#131, fusionnée le 25 décembre 2026.
+
+\subsection{Sessions : un jeton volé restait utilisable}
+
+\begin{secbox}[Défaut constaté par la sonde]
+Après une réinitialisation du mot de passe, les anciens jetons continuaient de fonctionner :
+la victime d'un vol de compte changeait son mot de passe, mais l'attaquant restait connecté.
+De même, après une déconnexion, le jeton d'accès restait accepté jusqu'à 15 minutes.
+\end{secbox}
+
+Un JWT est normalement valable jusqu'à son expiration. Deux contrôles permettent maintenant de
+le refuser avant :
+
+\begin{itemize}
+  \item \textbf{Mot de passe changé} : le jeton contient une empreinte liée au mot de passe
+    (\texttt{CHECK\_REVOKE\_TOKEN}). Si elle ne correspond plus, le jeton est refusé : toutes
+    les sessions se ferment.
+  \item \textbf{Déconnexion} : tous les jetons d'une même connexion portent le même identifiant
+    \texttt{sid}. La déconnexion enregistre cet identifiant dans \texttt{SessionRevoquee} ;
+    les autres appareils restent connectés.
+\end{itemize}
+
+\begin{lstlisting}[language=Python, caption={apps/auth/authentification.py (extrait)}]
+class JWTSessionAuthentication(JWTAuthentication):
+    def get_user(self, validated_token):
+        sid = validated_token.get(CLAIM_SESSION)
+        if sid and SessionRevoquee.objects.filter(sid=sid).exists():
+            raise InvalidToken("Session fermée.")
+        # Compte actif et mot de passe inchangé : vérifiés par SimpleJWT.
+        return super().get_user(validated_token)
+\end{lstlisting}
+
+SimpleJWT ne fait pas ce contrôle lors du rafraîchissement : un jeton de rafraîchissement volé
+aurait redonné des jetons valides. \texttt{RefreshSessionSerializer} applique donc la même règle.
+
+\subsection{Mots de passe : la longueur plutôt que la composition}
+
+L'ancienne règle (8 caractères, une majuscule, une minuscule, un chiffre) acceptait
+\texttt{Password1} et refusait une longue phrase sans majuscule. L'ASVS et le NIST
+(SP~800-63B) recommandent l'inverse.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{p{4.2cm}p{4.2cm}p{5.6cm}}
+  \toprule
+  \textbf{Règle} & \textbf{Avant} & \textbf{Après} \\
+  \midrule
+  Longueur & 8 minimum, sans maximum & 12 à 128 caractères \\
+  Composition & Majuscule, minuscule, chiffre & Aucune \\
+  Mots de passe courants & Acceptés & 20\,000 refusés, avec leurs variantes \\
+  Nom du service & Accepté & Refusé \\
+  Ressemblance avec l'email & Acceptée & Refusée \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\capture[0.72]{13-mdp-courant-refuse.png}{\texttt{Password1234!} est refusé malgré ses 13
+caractères : c'est une variante de \texttt{password}, présent dans la liste. L'ancienne règle
+l'aurait accepté.}
+
+Un utilisateur connecté peut aussi changer son mot de passe depuis son profil
+(\texttt{POST /api/auth/mot-de-passe/}), en donnant le mot de passe actuel. Il reste
+connecté sur son appareil ; les autres sont déconnectés.
+
+\begin{figure}[H]
+  \centering
+  \fcolorbox{framecolor}{white}{\includegraphics[width=\dimexpr0.78\linewidth-2\fboxsep-2\fboxrule\relax,trim=0 0 0 440bp,clip]{14-changement-mdp.png}}
+  \caption{Changement du mot de passe depuis le profil. Le message confirme que les autres
+  appareils ont été déconnectés.}
+\end{figure}
+
+Une seconde session du même compte était ouverte pendant cette démonstration. Codes HTTP
+obtenus sur la pile Docker locale :
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{p{9.5cm}l}
+  \toprule
+  \textbf{Requête} & \textbf{Réponse} \\
+  \midrule
+  Jeton d'accès de l'autre appareil, après le changement & 401 \\
+  Jeton de rafraîchissement de l'autre appareil & 401 \\
+  Nouveau jeton de l'appareil utilisé & 200 \\
+  Même jeton, juste après la déconnexion & 401 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Secrets TOTP chiffrés en base}
+
+Le secret TOTP permet de fabriquer les codes. Il était stocké en clair : une copie de la base
+suffisait à contourner la MFA de tous les comptes. Il est maintenant chiffré en AES-256-GCM,
+avec une clé placée hors de la base (\texttt{TOTP\_CLES}, ou à défaut une clé dérivée de
+\texttt{SECRET\_KEY}). Le secret est lié à son utilisateur : recopié sur un autre compte, il
+devient illisible. Une migration a chiffré les secrets existants.
+
+\begin{lstlisting}[language=Python, caption={apps/accounts/chiffrement\_totp.py (extrait)}]
+def chiffrer(secret: bytes, user_id) -> str:
+    nonce = os.urandom(12)
+    chiffre = _cles()[0].encrypt(nonce, secret, str(user_id).encode())
+    return PREFIXE + base64.urlsafe_b64encode(nonce + chiffre).decode()
+\end{lstlisting}
+
+\begin{infobox}[Rotation de la clé]
+Avant de changer \texttt{SECRET\_KEY}, il faut copier l'ancienne valeur dans
+\texttt{TOTP\_CLES}. Sans cela, les MFA déjà activées ne fonctionnent plus. La procédure est
+dans \texttt{docs/securite/ROTATION\_SECRETS.md}.
+\end{infobox}
+
+\subsection{Journal d'audit en ajout seul}
+
+Un journal modifiable n'est pas une preuve fiable. Un déclencheur PostgreSQL refuse désormais
+toute modification ou suppression, même demandée par le code Django. Deux exceptions sont
+prévues : la purge des entrées de plus de 30 jours et l'anonymisation de l'auteur quand son
+compte est supprimé.
+
+\begin{minipage}{\linewidth}
+\begin{lstlisting}[language=SQL, caption={Migration audit/0003 (extrait)}]
+IF TG_OP = 'DELETE' THEN
+    IF OLD.created_at < now() - interval '30 days' THEN
+        RETURN OLD;
+    END IF;
+ELSIF NEW.actor_id IS NULL
+    AND to_jsonb(NEW) - 'actor_id' = to_jsonb(OLD) - 'actor_id' THEN
+    RETURN NEW;
+END IF;
+RAISE EXCEPTION 'journal d''audit en ajout seul : % refusé', TG_OP
+\end{lstlisting}
+\end{minipage}
+
+\subsection{Jetons dans le navigateur et dans les liens}
+
+\begin{itemize}
+  \item \textbf{Lien de réinitialisation} : le jeton est placé dans le fragment de l'adresse
+    (après le \texttt{\#}). Le navigateur n'envoie jamais cette partie au serveur : le jeton
+    n'apparaît plus dans les journaux nginx.
+  \item \textbf{Stockage web} : les jetons sont dans \texttt{sessionStorage} au lieu de
+    \texttt{localStorage}. Ils disparaissent à la fermeture de l'onglet.
+\end{itemize}
+
+\begin{successbox}[Résultats]
+28 tests dans \texttt{test\_asvs\_p1.py}. Suite complète : 584 tests, dont 574 réussis et
+10 ignorés. Tous les contrôles de la CI étaient au vert avant la fusion.
+\end{successbox}
+
+% =============================================================================
+\section{Application mobile : connexion et session}
+\label{sec:mobile}
+
+\subsection*{Intérêt}
+
+L'équipe a ajouté une application mobile (Expo / React Native) qui utilise la même API que le
+site. La Personne~1 est chargée de la connexion, du compte et de la session, donc des risques
+\textbf{M1}, \textbf{M3} et \textbf{M9} de l'OWASP Mobile Top~10 (2024). Règle suivie :
+l'application ne décide d'aucun droit. Un utilisateur qui la modifie n'obtient rien de plus que
+ce que l'API lui accorde.
+
+\subsection*{Fichiers}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{p{5.2cm}p{9cm}}
+  \toprule
+  \textbf{Fichier (\texttt{mobile/})} & \textbf{Rôle} \\
+  \midrule
+  \texttt{app/connexion.tsx} & Mot de passe, puis code TOTP si la MFA est active \\
+  \texttt{app/compte.tsx} & Profil et déconnexion \\
+  \texttt{app/\_layout.tsx} & Sans session, seul l'écran de connexion est affiché \\
+  \texttt{src/auth/} & État de la session et appels d'authentification \\
+  \texttt{src/api/token.ts} & Jetons dans le stockage sécurisé du téléphone \\
+  \texttt{src/api/client.ts} & Ajoute le jeton, le renouvelle et rejoue la requête \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{Mesures de sécurité}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{p{3.4cm}p{10.6cm}}
+  \toprule
+  \textbf{Risque} & \textbf{Mesure} \\
+  \midrule
+  M1 Mauvais usage des identifiants & Aucun secret dans l'application. Le mot de passe et le
+    ticket MFA restent en mémoire. Le jeton n'est envoyé qu'à l'API configurée. \\
+  M3 Authentification et autorisation & L'API ne délivre les jetons qu'après le code TOTP. La
+    déconnexion révoque la session côté serveur. \\
+  M9 Stockage des données & Jetons dans le Keystore (Android) ou le Keychain (iOS), effacés à
+    la déconnexion, même hors ligne. Sur iOS, ils sont lisibles seulement téléphone
+    déverrouillé et liés à l'appareil. \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\begin{lstlisting}[language=Java, caption={mobile/src/api/token.ts (extrait)}]
+const OPTIONS: SecureStore.SecureStoreOptions = {
+  keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+};
+
+export async function saveTokens(access: string, refresh: string) {
+  // Le refresh d'abord : l'ancien est déjà révoqué par l'API.
+  await SecureStore.setItemAsync(CLE_REFRESH, refresh, OPTIONS);
+  await SecureStore.setItemAsync(CLE_ACCES, access, OPTIONS);
+}
+\end{lstlisting}
+
+\subsection*{Difficulté : les rafraîchissements simultanés}
+
+L'API révoque l'ancien jeton de rafraîchissement à chaque rotation. Si deux écrans reçoivent un
+401 en même temps et rafraîchissent chacun de leur côté, le second présente un jeton déjà
+révoqué et l'utilisateur est déconnecté sans raison. Le client partage donc un seul
+rafraîchissement entre toutes les requêtes en attente.
+
+\begin{lstlisting}[language=Java, caption={mobile/src/api/client.ts (extrait)}]
+function rafraichirUneFois(): Promise<string | null> {
+  rafraichissement ??= rafraichir().finally(() => {
+    rafraichissement = null;
+  });
+  return rafraichissement;
+}
+\end{lstlisting}
+
+Une panne du serveur (503) ou une limite atteinte (429) ne ferme pas la session : seul un refus
+du jeton le fait.
+
+\subsection*{Essais}
+
+Sur un téléphone Android, la connexion avec un compte client a réussi et le jeton expiré a été
+renouvelé sans retour à l'écran de connexion. Sur iPhone, l'essai mené par la Personne~3
+confirme que l'API refuse l'espace client à un administrateur (figure~\ref{fig:mobile}).
+
+\begin{figure}[H]
+  \centering
+  \fcolorbox{framecolor}{white}{\includegraphics[width=0.3\linewidth]{15-mobile-admin-refuse.jpg}}
+  \caption{Refus de l'espace \og Commandes \fg{} à un compte administrateur, sur iPhone
+  (capture de la Personne~3, risque M3).}
+  \label{fig:mobile}
+\end{figure}
+
+\begin{successbox}[Résultats]
+20 tests automatiques pour la partie P1, sur 60 pour l'application, tous au vert.
+\end{successbox}
+
+\textbf{Limite} : la MFA se configure sur le site web. L'application demande le code, mais
+n'affiche pas le QR code.
+
+% =============================================================================
+\section{Intégration continue : défauts rencontrés et résolus}
+
+Plusieurs contrôles de la pipeline ont bloqué la PR \#48. Chacun a été traité à la racine
+plutôt que contourné.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{longtable}{p{3cm}p{5.2cm}p{5.8cm}}
+  \toprule
+  \textbf{Contrôle} & \textbf{Constat} & \textbf{Résolution} \\
+  \midrule
+  \endhead
+  Gitleaks & Une fausse clé Stripe dans un test de masquage était détectée comme un vrai secret. &
+    La chaîne est assemblée à l'exécution ; le commit a été réécrit, car Gitleaks analyse
+    tout l'historique. \\
+  Semgrep (règle du projet) & La règle \texttt{secondemand-\allowbreak allowany-\allowbreak hors-liste} refuse
+    \texttt{AllowAny} hors des fichiers revus ; la vue MFA était dans \texttt{mfa.py}. &
+    Vue déplacée dans \texttt{auth/views.py}, déjà revu avec les autres vues de connexion,
+    plutôt que d'élargir l'exception. \\
+  Trivy (système de fichiers) & Injection SQL CRITIQUE publiée sur Django 5.2.19
+    (GHSA-c7wh-8726-4mmj). & Mise à jour vers Django 5.2.20 via la PR Dependabot \#44. \\
+  Conflits & L'historique de \texttt{main} a été réécrit et le paiement est passé de Stripe à
+    Hyperswitch. & Commit reposé sur le nouveau \texttt{main} ; journalisation du webhook
+    réintégrée dans la version Hyperswitch. \\
+  \bottomrule
+\end{longtable}
+\end{center}
+
+% =============================================================================
+\section{Gestion des identités et des accès (IAM, Tier~2)}
+
+Principe du moindre privilège sur l'application, GitHub et le cloud :
+
+\begin{itemize}
+  \item \texttt{.github/CODEOWNERS} : chaque dossier est assigné à son responsable. Une
+    modification de l'authentification exige la revue de la Personne~1.
+  \item \texttt{docs/iam.md} : rôles GitHub, secrets CI/CD, rôles applicatifs et rôles
+    cloud minimaux.
+\end{itemize}
+
+\begin{lstlisting}[caption={.github/CODEOWNERS (extrait)}]
+/backend/apps/accounts/   @hind-za
+/backend/apps/auth/       @hind-za
+/backend/apps/audit/      @hind-za
+/backend/apps/payments/   @imane-arrach
+/backend/apps/catalogue/  @salma-bender
+\end{lstlisting}
+
+% =============================================================================
+\section{Récapitulatif}
+
+\subsection*{Pull Requests}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\small
+\begin{tabular}{p{1.2cm}lp{5.6cm}}
+  \toprule
+  \textbf{PR} & \textbf{Branche} & \textbf{Contenu} \\
+  \midrule
+  \#1, \#2 & \texttt{feat/p1-modele-utilisateur}   & Modèle Utilisateur, correctif de la CI \\
+  \#3  & \texttt{feat/p1-auth-jwt}                 & Authentification JWT et Argon2 \\
+  \#4  & \texttt{feat/p1-audit-journal}            & Journal d'audit \\
+  \#5  & \texttt{feat/p1-pages-auth}               & Pages web d'authentification \\
+  \#6, \#8 & ---                                  & Migrations au démarrage, accès de Prometheus au backend \\
+  \#7  & \texttt{feat/p1-metrics-supervision}      & Prometheus et Grafana \\
+  \#9  & \texttt{feat/p1-reinitialisation-mdp}     & Réinitialisation du mot de passe \\
+  \#10 & \texttt{feat/p1-mfa-totp}                 & MFA TOTP \\
+  \#11 & \texttt{feat/p1-dashboard-admin}          & Tableau de bord administrateur \\
+  \#14 & \texttt{feat/p1-tests-securite-bola}      & Tests de refus par défaut et de rôles \\
+  \#15 & \texttt{feat/p1-codeowners-iam}           & CODEOWNERS et IAM \\
+  \#47 & \texttt{feat/p1-tests-bola-metier}        & Matrice BOLA sur commandes, rapports, reçus \\
+  \#48 & \texttt{feat/p1-mfa-verrouillage-supervision} & MFA obligatoire, verrouillage,
+    IP réelle, alertes, journaux JSON, purge, correctifs multi-workers \\
+  \#111 & \texttt{docs/p1-iam-a-jour} & Revue IAM alignée sur le projet \\
+  \#112 & \texttt{fix/p1-mfa-admin-api} & MFA admin exigée par l'API \\
+  \#121 & \texttt{feat/p1-mobile-connexion} & Connexion, MFA et session de l'application mobile \\
+  \#131 & \texttt{fix/p1-ecarts-asvs} & Grilles ASVS et correction des écarts \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{Indicateurs}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{ll}
+  \toprule
+  \textbf{Indicateur} & \textbf{Valeur} \\
+  \midrule
+  Tests du périmètre P1             & 209 (584 pour le projet : 574 réussis, 10 ignorés) \\
+  Tests mobiles P1                  & 20 (60 pour l'application) \\
+  Exigences ASVS conformes          & 4.0.2 : 51 sur 72 ; 5.0 : 53 sur 82 (hors \og sans objet \fg{}) \\
+  Endpoints d'authentification      & 13 \\
+  Pages web                         & 7 \\
+  Règles d'alerte Grafana           & 6 \\
+  Défauts corrigés avant l'ASVS     & 8 (MFA contournable, MFA admin non exigée par l'API,\\
+                                    & \quad cache par worker, IP falsifiable,\\
+                                    & \quad journalisation doublée, paiements non tracés,\\
+                                    & \quad métriques par worker, quota du healthcheck) \\
+  Pratiques Tier~1 couvertes        & T1-03, T1-05, revue de code (CODEOWNERS) \\
+  Pratiques Tier~2 couvertes        & Journalisation structurée, IAM \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+% =============================================================================
+\clearpage
+\section{Correspondance avec le modèle de menaces et le cahier des charges}
+
+Les numéros de menaces de ce rapport sont ceux du modèle de menaces du dépôt,
+\texttt{docs/threat-model/THREAT\_MODEL.md} (v0.8, T01 à T32). Une ligne sans numéro désigne un
+risque traité, mais absent de ce modèle.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{longtable}{p{3.2cm}p{1.8cm}p{1.9cm}p{7cm}}
+  \toprule
+  \textbf{Menace / Exigence} & \textbf{Niveau} & \textbf{Réf. CDC} & \textbf{Contre-mesure} \\
+  \midrule
+  \endhead
+  T01 Bourrage d'identifiants & Critique & ENF-S02 & Throttle IP, verrouillage par compte
+    (cache partagé), Argon2, MFA en deux étapes, alerte Grafana \\
+  Énumération des comptes & Modéré & EF-05 & Même réponse et même verrouillage à la connexion, que
+    l'email existe ou non ; reste à traiter à l'inscription (section~\ref{sec:asvs}) \\
+  T11 BOLA / IDOR & Critique & CA-02 & UUID, filtrage par propriétaire, 404 générique,
+    58 tests, alerte sur pic de refus \\
+  T04, T20 Fraude au paiement & Critique & EF-14 & Montant calculé côté serveur (P2), webhook
+    forgé journalisé, alerte \og anomalie de paiement \fg{} \\
+  T02 Vol de jeton & Élevé & ENF-S01 & Accès 15 min, rotation du refresh, sessions fermées
+    à la déconnexion et au changement de mot de passe, ticket MFA inutilisable comme jeton \\
+  Secret commité & Élevé & ENF-S09 & Gitleaks sur tout l'historique, journaux masqués \\
+  T10 Refus par défaut & Élevé & ENF-S03 & \texttt{IsAuthenticated} par défaut, règle
+    Semgrep sur \texttt{AllowAny} \\
+  T06, T07 Journalisation & Élevé & ENF-S13 & Audit horodaté en ajout seul, JSON masqué, purge 90 jours \\
+  \bottomrule
+\end{longtable}
+\end{center}
+
+% =============================================================================
+\section{Limites connues}
+
+\begin{itemize}
+  \item \textbf{Exigences ASVS restantes.} 21 exigences de la version 4.0.2 et 29 de la
+    version 5.0 ne sont pas encore satisfaites ; les principales sont en section~\ref{sec:asvs}.
+  \item \textbf{Énumération à l'inscription.} Le formulaire d'inscription indique qu'un email est
+    déjà utilisé, ce qui révèle l'existence du compte.
+  \item \textbf{Déclencheur du journal.} Le propriétaire de la table peut le désactiver. Une
+    protection complète demande un compte SQL séparé ou une copie des journaux hors de la machine.
+  \item \textbf{Premier enrôlement MFA.} Un administrateur qui n'a jamais configuré sa MFA
+    n'a accès à aucune fonction d'administration, mais quelqu'un qui aurait volé son mot de
+    passe pourrait configurer la MFA à sa place. Un nouvel administrateur doit donc la
+    configurer dès sa création.
+  \item \textbf{Cache en base.} \texttt{DatabaseCache} est adapté à la charge du projet.
+    Pour un trafic important, un cache Redis partagé serait plus performant ; le code n'a pas à
+    changer, seul le réglage \texttt{CACHES} est concerné.
+  \item \textbf{Planification de la purge.} La commande existe ; son exécution quotidienne
+    (cron ou tâche planifiée) relève du déploiement (Personne~4).
+\end{itemize}
+
+\end{document}

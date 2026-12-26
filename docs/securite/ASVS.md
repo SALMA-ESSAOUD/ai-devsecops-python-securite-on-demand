@@ -15,10 +15,10 @@ le mobile), les tests en CI et les contrôles du staging du 2026-12-20.
 
 | | Nombre |
 |---|---|
-| Pass | 49 |
-| Fail | 11 |
+| Pass | 55 |
+| Fail | 5 |
 | N/A (fonction absente de l'application) | 10 |
-| **Taux de conformité** (Pass / exigences applicables) | **49/60 = 82 %** |
+| **Taux de conformité** (Pass / exigences applicables) | **55/60 = 92 %** |
 
 Les N/A ne sont pas des oublis : l'application n'a ni XML, ni éditeur HTML, ni
 WebSocket, ni cookie, et elle n'est pas un serveur d'autorisation OAuth (le SSO
@@ -35,19 +35,19 @@ SCA en CI).
 |---|---|---|---|
 | V3.4.1 | HSTS configuré dans settings/prod.py (1 an) mais absent des réponses du staging (contrôle du 2026-12-20). À ajouter dans nginx du staging (max-age=31536000). | P4 | Ajouter `Strict-Transport-Security: max-age=31536000` dans le nginx du staging |
 | V4.1.1 | JSON de l'API correct (application/json) mais les pages HTML sont servies en text/html sans charset. Correctif : directive « charset utf-8; » dans nginx.conf.template. | P4 | `charset utf-8;` dans `nginx.conf.template` |
-| V6.1.1 | Limitation documentée (T01, docstring auth/verrouillage.py : 5 échecs = blocage 15 min par compte, throttle par IP) mais la documentation ne traite pas le blocage malveillant d'un compte : n'importe qui peut bloquer la victime 15 min en connaissant son email. | P1 | Documenter (et limiter) le blocage malveillant : par exemple blocage progressif, ou déblocage par le lien de réinitialisation |
-| V6.2.2 | Pas de changement de mot de passe dans une session ouverte : seule la réinitialisation par email existe (auth/urls.py). | P1 | Endpoint `POST /api/auth/mot-de-passe/` (actuel + nouveau) et formulaire dans le profil |
-| V6.2.3 | Conséquence de V6.2.2 : pas de formulaire « mot de passe actuel + nouveau ». | P1 | Même correctif que V6.2.2 |
-| V6.2.4 | Aucune vérification contre une liste de mots de passe courants (ni CommonPasswordValidator ni AUTH_PASSWORD_VALIDATORS). | P1 | Activer `CommonPasswordValidator` de Django (20 000 mots de passe courants) |
-| V6.2.5 | Règle de composition imposée (majuscule, minuscule, chiffre : PASSWORD_PATTERN dans auth/serializers.py), contraire à l'ASVS 5.0. | P1 | Retirer `PASSWORD_PATTERN` ; garder la longueur minimale (idéalement 15) |
-| V7.4.1 | Déconnexion : refresh révoqué (blacklist), mais le jeton d'accès reste utilisable jusqu'à son expiration (15 min max, auth/views.py LogoutView). Correctif : liste de révocation des jti d'accès à la déconnexion. | P1 | Révoquer aussi le jti du jeton d'accès à la déconnexion (liste de révocation en cache, 15 min) |
+| V6.2.4 | Partiel. Les 20 000 mots de passe courants de Django et leurs variantes (« Password1234! ») sont refusés (auth/validateurs.py, PR 131), mais cette liste compte peu de mots de passe d'au moins 12 caractères : l'exigence en demande 3 000 conformes à notre règle. | P1 | Comparer à une liste de mots de passe compromis d'au moins 12 caractères |
 | V12.1.1 | Non vérifiable : la configuration TLS du staging n'est pas dans le dépôt et le staging était éteint le 2026-12-24. À contrôler (testssl.sh) dès qu'il est rallumé : TLS 1.2 et 1.3 seulement. | P4 | Passer testssl.sh sur le staging rallumé |
 | V12.2.1 | https://56-228-156-249.sslip.io répond en HTTPS et http redirige en 301, mais le port 8080 reste ouvert en HTTP sur le staging et les sous-domaines sdk./api. renvoient 502 (contrôle du 2026-12-20). | P4 | Fermer le port 8080 au public (ou le rediriger vers HTTPS) ; corriger les 502 des sous-domaines |
-| V14.2.1 | Jetons d'API dans l'en-tête et secret de paiement mobile dans le fragment (T28), mais le lien de réinitialisation du mot de passe porte le jeton dans la query string (auth/email.py : ?token=…&uid=…). Correctif : le passer dans le fragment (#). | P1 | Mettre le jeton du lien de réinitialisation dans le fragment `#`, comme le paiement mobile (T28) |
 
-Sept écarts sur onze concernent l'authentification et les sessions (P1) ; quatre
-concernent le staging et nginx (P4). Les correctifs de V4.1.1, V6.2.4, V6.2.5 et
-V14.2.1 tiennent en quelques lignes.
+La première évaluation (2026-12-24) comptait onze écarts. La PR 131 de P1, fusionnée
+le 2026-12-25, en a corrigé six : V6.1.1, V6.2.2, V6.2.3, V6.2.5, V7.4.1 et V14.2.1.
+V6.2.4 n'est corrigé qu'en partie et reste donc « Fail ». Les quatre autres écarts
+concernent le staging et nginx (P4).
+
+La grille détaillée de P1 (`docs/asvs/ASVS-5.0_P1.xlsx`, niveaux 1 à 3) est plus
+sévère sur quatre exigences notées Pass ici : V7.2.4, V16.2.1, V16.2.4 et V16.3.1.
+Elle y demande aussi l'identité dans les journaux techniques, un format commun à
+nginx et gunicorn, et la fermeture de la session précédente à la connexion.
 
 ## Détail par chapitre
 
@@ -106,12 +106,12 @@ V14.2.1 tiennent en quelques lignes.
 
 | Exigence | Statut | Preuve | Porteur |
 |---|---|---|---|
-| V6.1.1 | Fail | Limitation documentée (T01, docstring auth/verrouillage.py : 5 échecs = blocage 15 min par compte, throttle par IP) mais la documentation ne traite pas le blocage malveillant d'un compte : n'importe qui peut bloquer la victime 15 min en connaissant son email. | P1 |
-| V6.2.1 | Pass | Minimum de 8 caractères (auth/serializers.py, min_length=8). | P1 |
-| V6.2.2 | Fail | Pas de changement de mot de passe dans une session ouverte : seule la réinitialisation par email existe (auth/urls.py). | P1 |
-| V6.2.3 | Fail | Conséquence de V6.2.2 : pas de formulaire « mot de passe actuel + nouveau ». | P1 |
-| V6.2.4 | Fail | Aucune vérification contre une liste de mots de passe courants (ni CommonPasswordValidator ni AUTH_PASSWORD_VALIDATORS). | P1 |
-| V6.2.5 | Fail | Règle de composition imposée (majuscule, minuscule, chiffre : PASSWORD_PATTERN dans auth/serializers.py), contraire à l'ASVS 5.0. | P1 |
+| V6.1.1 | Pass | docs/iam.md, section « Mots de passe et sessions » : seuils, durées et risque de blocage volontaire d'un compte documentés (PR 131). | P1 |
+| V6.2.1 | Pass | Minimum de 12 caractères, maximum de 128 (AUTH_PASSWORD_VALIDATORS, auth/validateurs.py) ; test_asvs_p1.py::test_mot_de_passe_refuse. | P1 |
+| V6.2.2 | Pass | Changement depuis la page Profil, POST /api/auth/mot-de-passe/ ; test_asvs_p1.py::test_changer_ferme_les_autres_sessions_et_garde_celle_ci (PR 131). | P1 |
+| V6.2.3 | Pass | Mot de passe actuel et nouveau exigés ; test_asvs_p1.py::test_changer_exige_le_mot_de_passe_actuel (PR 131). | P1 |
+| V6.2.4 | Fail | Partiel. Les 20 000 mots de passe courants de Django et leurs variantes (« Password1234! ») sont refusés (auth/validateurs.py, PR 131), mais cette liste compte peu de mots de passe d'au moins 12 caractères : l'exigence en demande 3 000 conformes à notre règle. | P1 |
+| V6.2.5 | Pass | Aucune règle de composition : une phrase sans majuscule ni chiffre est acceptée ; test_asvs_p1.py::test_mot_de_passe_long_sans_composition_accepte (PR 131). | P1 |
 | V6.2.6 | Pass | Champs type=password (web/src/pages/Connexion.tsx, Inscription.tsx ; secureTextEntry sur mobile). | P1 |
 | V6.2.7 | Pass | Coller autorisé, autoComplete current-password / new-password pour les gestionnaires de mots de passe. | P1 |
 | V6.2.8 | Pass | Vérification Django check_password avec Argon2, sans troncature ni changement de casse. | P1 |
@@ -128,7 +128,7 @@ V14.2.1 tiennent en quelques lignes.
 | V7.2.2 | Pass | Jetons JWT signés, générés à chaque connexion (SimpleJWT) ; aucune clé statique. | P1 |
 | V7.2.3 | N/A | Jetons autoportés (JWT), pas de jetons de référence. | - |
 | V7.2.4 | Pass | Nouvelle paire de jetons à chaque connexion et après le code MFA ; rotation du refresh à chaque renouvellement (ROTATE_REFRESH_TOKENS). | P1 |
-| V7.4.1 | Fail | Déconnexion : refresh révoqué (blacklist), mais le jeton d'accès reste utilisable jusqu'à son expiration (15 min max, auth/views.py LogoutView). Correctif : liste de révocation des jti d'accès à la déconnexion. | P1 |
+| V7.4.1 | Pass | La déconnexion ferme la session (claim sid, SessionRevoquee) : accès et refresh refusés aussitôt ; test_asvs_p1.py::test_deconnexion_refuse_aussitot_le_jeton_d_acces (PR 131). | P1 |
 | V7.4.2 | Pass | is_active = False refuse immédiatement accès et refresh (CHECK_USER_IS_ACTIVE) ; test_menaces_automatisees.py::test_t27_compte_desactive_perd_jeton_acces_et_refresh. | P1 |
 
 ### V8. Autorisation
@@ -185,7 +185,7 @@ V14.2.1 tiennent en quelques lignes.
 
 | Exigence | Statut | Preuve | Porteur |
 |---|---|---|---|
-| V14.2.1 | Fail | Jetons d'API dans l'en-tête et secret de paiement mobile dans le fragment (T28), mais le lien de réinitialisation du mot de passe porte le jeton dans la query string (auth/email.py : ?token=…&uid=…). Correctif : le passer dans le fragment (#). | P1 |
+| V14.2.1 | Pass | Jetons d'API dans l'en-tête ; secret de paiement mobile (T28) et jeton de réinitialisation dans le fragment, jamais envoyés au serveur ; test_asvs_p1.py::test_jeton_de_reinitialisation_dans_le_fragment (PR 131). | P1 |
 | V14.3.1 | Pass | Déconnexion : jetons effacés du localStorage (web/src/api.ts clearTokens) et du stockage sécurisé du téléphone, même hors ligne (mobile/src/auth/api.ts). | P1 |
 
 ### V15. Code et architecture
@@ -204,7 +204,7 @@ sensibles), V15 (dépendances et architecture) et V16 (journaux et erreurs).
 Les lignes correspondantes sont remplies dans le fichier Excel ; l'onglet
 STATISTICS reste réglé sur le niveau 1.
 
-**Résultat : 38 Pass et 2 Fail sur 40 exigences (95 %).**
+**Résultat : 39 Pass et 1 Fail sur 40 exigences (97,5 %).**
 
 La première évaluation donnait 31 Pass sur 40. Six écarts ont été comblés
 le 2026-12-24 :
@@ -227,17 +227,16 @@ bloque par CSP (V14.2.3).
 | V2. Validation et logique métier | 7 | 0 |
 | V14. Protection des données | 7 | 0 |
 | V15. Code et architecture | 10 | 0 |
-| V16. Journalisation et erreurs | 14 | 2 |
+| V16. Journalisation et erreurs | 15 | 1 |
 
 ### Écarts de niveau 2 restants
 
 | Exigence | Écart | Porteur |
 |---|---|---|
-| V16.4.2 | Journal d'audit en lecture seule seulement par convention (commentaire dans audit/models.py) : aucune contrainte en base n'empêche UPDATE ou DELETE. | P1/P4 |
 | V16.4.3 | Journaux restés sur l'hôte des conteneurs ; pas d'envoi vers un système séparé (Loki ou autre). Seules les métriques partent vers Prometheus/Grafana. | P4 |
 
-T32 (V14.2.3) est corrigé depuis le 2026-12-25 ; l'immuabilité du journal
-et son envoi vers un système séparé relèvent de P1 et P4.
+T32 (V14.2.3) et l'immuabilité du journal d'audit (V16.4.2, PR 131) sont corrigés
+depuis le 2026-12-25 ; l'envoi des journaux vers un système séparé relève de P4.
 
 ### Détail du niveau 2
 
@@ -263,7 +262,7 @@ et son envoi vers un système séparé relèvent de P1 et P4.
 | V14.2.3 | Pass | Sur le staging, nginx devant le SDK Hyperswitch retire le pixel static.scarf.sh (sub_filter) et pose une CSP img-src sans scarf ; test Chromium tests-navigateur/test_t32_pixel_scarf.py (T32). Limite : pile locale de développement sans nginx devant le SDK. | P2 |
 | V14.2.4 | Pass | Contrôles appliqués : chiffrement AES-GCM des rapports, filtre FiltreDonneesSensibles sur tous les journaux, purge de l'audit à 90 jours (purger_journal_audit), accès à l'audit réservé aux admins. | P2/P1 |
 | V14.3.2 | Pass | Cache-Control: no-store sur toutes les réponses /api/ (infra/nginx/nginx.conf.template), dont le client_secret ; vérifié en local le 2026-12-24. | P2/P4 |
-| V14.3.3 | Pass | localStorage du web : uniquement les jetons de session (exception admise) ; mobile : jetons dans le Keystore. | P1 |
+| V14.3.3 | Pass | sessionStorage du web : uniquement les jetons de session (exception admise), effacés à la fermeture de l'onglet ; mobile : jetons dans le Keystore. | P1 |
 
 #### V15. Code et architecture
 
@@ -295,7 +294,7 @@ et son envoi vers un système séparé relèvent de P1 et P4.
 | V16.3.3 | Pass | Tentatives de contournement journalisées : webhooks à signature invalide, refus anti-fraude, paiements échoués (PAIEMENT_ECHEC). | P2 |
 | V16.3.4 | Pass | Erreurs inattendues et pannes de Hyperswitch journalisées (« Hyperswitch injoignable », HTTP 5xx) ; alertes Grafana. | P2 |
 | V16.4.1 | Pass | json.dumps échappe retours à la ligne et caractères de contrôle : pas d'injection de ligne de journal. | Tous |
-| V16.4.2 | Fail | Journal d'audit en lecture seule seulement par convention (commentaire dans audit/models.py) : aucune contrainte en base n'empêche UPDATE ou DELETE. | P1/P4 |
+| V16.4.2 | Pass | Journal en ajout seul imposé par un déclencheur PostgreSQL (migration audit 0003) ; lecture réservée aux admins avec MFA ; test_asvs_p1.py::test_audit_ni_modifiable_ni_supprimable (PR 131). Réserve : le propriétaire de la table peut désactiver le déclencheur. | P1/P4 |
 | V16.4.3 | Fail | Journaux restés sur l'hôte des conteneurs ; pas d'envoi vers un système séparé (Loki ou autre). Seules les métriques partent vers Prometheus/Grafana. | P4 |
 | V16.5.1 | Pass | Message générique sur toute erreur 500 (secure_exception_handler) ; DEBUG=False. | P1 |
 | V16.5.2 | Pass | Hyperswitch indisponible : délai de 10 s, réponse 503 neutre au client, webhook renvoyé plus tard (T24, test_creation_paiement_service_indisponible). | P2 |

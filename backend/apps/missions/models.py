@@ -4,7 +4,7 @@ Modèle Commande — commande d'une prestation et suivi de mission
 
 Contrat d'interface partagé (P3, livré en début de projet) :
 
-- clé primaire UUID, non énumérable (T07, API1 BOLA) ;
+- clé primaire UUID, non énumérable (T11, API1 BOLA) ;
 - ``client`` et ``offre`` en PROTECT : l'historique n'est jamais perdu ;
 - ``montant_centimes`` et ``devise`` sont **copiés depuis l'offre côté
   serveur** à la création (EF-14, T09, T17). Aucun montant fourni par le

@@ -13,8 +13,8 @@
 
 ## Menace(s) du modèle de menaces concernée(s)
 
-<!-- Indiquer l'identifiant (T01 à T50) et le titre court de la menace.
-     Exemple : T07 — Injection SQL sur le endpoint /api/orders/ -->
+<!-- Indiquer l'identifiant (T01 à T32) et le titre court de la menace.
+     Exemple : T11 — Accès aux commandes d'un autre client -->
 
 - Menace : <!-- T__ — description -->
 
