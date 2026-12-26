@@ -165,7 +165,7 @@ const styles: Record<string, React.CSSProperties> = {
     border: "1px solid #ccc",
     borderRadius: 4,
     fontSize: "1.5rem",
-    letterSpacing: "0.5rem",
+    letterSpacing: "0.1em",
     textAlign: "center",
     boxSizing: "border-box",
   },

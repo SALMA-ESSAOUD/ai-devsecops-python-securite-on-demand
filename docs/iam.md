@@ -87,6 +87,10 @@ Règles :
   sans appareil TOTP confirmé, toute fonction d'administration répond 403
   (`EstAdministrateur`, PR #112) ; son jeton ne sert qu'à configurer la MFA.
   Un nouvel administrateur configure sa MFA dès sa création.
+- Codes TOTP faux : l'attente entre deux essais double à chaque échec (1 s,
+  2 s, 4 s…) et l'API l'annonce (429, `Retry-After`). Pas d'attente pendant
+  l'activation. `TOTP_EMETTEUR` donne un nom différent par environnement dans
+  l'application d'authentification.
 - Comptes désactivés (`is_active = False`) : jeton d'accès et refresh
   refusés immédiatement.
 - Jetons : accès 15 minutes, refresh 7 jours avec rotation et liste noire.

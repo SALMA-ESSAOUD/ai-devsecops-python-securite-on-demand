@@ -12,7 +12,8 @@ from prometheus_client import Counter
 auth_login_total = Counter(
     "secondemand_auth_login_total",
     "Nombre total de tentatives de connexion",
-    ["result"],  # labels: "succes" ou "echec"
+    # "bloque" : limite par adresse IP ; "verrouille" : compte bloqué
+    ["result"],  # "succes", "echec", "verrouille", "bloque"
 )
 
 # Inscriptions
@@ -38,7 +39,7 @@ report_download_total = Counter(
 # Chaque série existe dès le démarrage, à 0. Sans cela, une série qui apparaît
 # directement à 1 (premier verrouillage, premier paiement refusé) a un
 # increase() nul pour Prometheus et l'alerte correspondante ne se déclenche pas.
-for _resultat in ("succes", "echec", "verrouille"):
+for _resultat in ("succes", "echec", "verrouille", "bloque"):
     auth_login_total.labels(result=_resultat)
 for _resultat in ("succes", "echec"):
     auth_register_total.labels(result=_resultat)

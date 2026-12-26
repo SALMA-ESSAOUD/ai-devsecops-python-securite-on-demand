@@ -70,6 +70,10 @@ AUTH_PASSWORD_VALIDATORS = [
 # Clés de chiffrement des secrets TOTP, « nouvelle,ancienne ». Vide : clé
 # dérivée de SECRET_KEY (docs/securite/ROTATION_SECRETS.md).
 TOTP_CLES = os.environ.get("TOTP_CLES", "")
+# Nom affiché dans l'application d'authentification. À différencier par
+# environnement : sinon le même compte en local et sur le staging donne deux
+# entrées identiques, et un code de l'une est refusé par l'autre.
+OTP_TOTP_ISSUER = os.environ.get("TOTP_EMETTEUR") or "SecOnDemand"
 
 # --- Django REST Framework ---------------------------------------------------
 # Nombre de reverse proxies de confiance devant Django (nginx = 1).

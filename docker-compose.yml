@@ -30,6 +30,7 @@ services:
       DJANGO_SETTINGS_MODULE: ${DJANGO_SETTINGS_MODULE}
       # Chiffrement des secrets TOTP ; vide = clé dérivée de DJANGO_SECRET_KEY.
       TOTP_CLES: ${TOTP_CLES:-}
+      TOTP_EMETTEUR: ${TOTP_EMETTEUR:-SecOnDemand}
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
