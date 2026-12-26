@@ -44,6 +44,8 @@ La première version comptait 17 menaces. Le document a ensuite évolué avec le
   l'app au navigateur, un faux retour « paiement réussi », une redirection vers un autre serveur, les reçus d'un
   autre client, et la télémétrie du module Hyperswitch.
 - **v0.8**, le 25 décembre : T32, la dernière menace ouverte, est corrigée (section 3.6).
+- **v0.9**, le 26 décembre : le modèle existe aussi au format OWASP Threat Dragon
+  (`docs/threat-model/secondemand-threat-dragon.json`), avec le diagramme et les 32 menaces.
 
 Chaque menace est reliée à une protection et à un test dans `TRACEABILITY.md`. Aujourd'hui, **30 menaces sur 32
 sont couvertes par un test automatisé** lancé par la CI.
@@ -491,7 +493,7 @@ Chaque pull request passe une vingtaine de vérifications avant de pouvoir être
 - images Docker (Trivy) ;
 - infrastructure (Checkov) ;
 - contrats d'API (Schemathesis) ;
-- tests du serveur (595 au 26 décembre) ;
+- tests du serveur (613 au 26 décembre) et du site (36, dont 12 pour les pages de paiement et de reçus) ;
 - revue IA.
 
 Deux workflows s'ajoutent quand les fichiers concernés changent : l'application mobile (60 tests, build Android et
@@ -506,8 +508,6 @@ vulnérabilité connue, ou si une dépendance npm a une vulnérabilité de nivea
 
 ## 8. Limites et ce que je ferais ensuite
 
-- **Tester les pages web de paiement et de reçus** : le serveur et l'app mobile ont des tests unitaires, mais pas le
-  site.
 - **Couvrir T24 et T26** : la bascule entre deux processeurs et le vol d'un compte du Control Center ne sont
   vérifiés qu'à la main.
 - **Bloquer la CI sur MobSF** : ses résultats sont triés, mais aucun seuil n'arrête encore une pull request.
