@@ -62,9 +62,19 @@ jobs:
           DJANGO_SECRET_KEY: ci-secret-key-not-for-production
         run: python backend/manage.py migrate
 
+      # Le débit anonyme (100 requêtes par jour) bloquerait Schemathesis avec
+      # des 429. Un cache factice désactive les quotas, dans ce job seulement.
+      - name: Préparer les réglages de test sans quota
+        run: |
+          printf '%s\n' \
+            'from config.settings.dev import *' \
+            'CACHES = {"default": {"BACKEND": "django.core.cache.backends.dummy.DummyCache"}}' \
+            > "$RUNNER_TEMP/reglages_schemathesis.py"
+
       - name: Démarrer le serveur Django
         env:
-          DJANGO_SETTINGS_MODULE: config.settings.dev
+          DJANGO_SETTINGS_MODULE: reglages_schemathesis
+          PYTHONPATH: ${{ runner.temp }}
           POSTGRES_DB: test_db
           POSTGRES_USER: test_user
           POSTGRES_PASSWORD: test_password
@@ -73,15 +83,27 @@ jobs:
           DJANGO_SECRET_KEY: ci-secret-key-not-for-production
         run: |
           python backend/manage.py runserver 0.0.0.0:8000 &
-          sleep 3
+          curl --silent --fail --retry 15 --retry-connrefused --retry-delay 1 http://localhost:8000/api/health/
 
-      - name: Lancer Schemathesis
+      # Bloquant : aucune requête générée ne doit provoquer d'erreur 5xx.
+      # Pas de continue-on-error ici : une option invalide doit se voir.
+      - name: Chercher les erreurs du serveur
+        run: |
+          st run http://localhost:8000/api/schema/ \
+            --checks not_a_server_error \
+            --max-examples 10
+
+      # Informatif : écarts entre le schéma OpenAPI et les réponses réelles
+      # (codes ou types de contenu non documentés), à corriger peu à peu.
+      - name: Comparer les réponses au schéma OpenAPI
+        if: always()
         continue-on-error: true
         run: |
           st run http://localhost:8000/api/schema/ \
             --checks all \
-            --hypothesis-max-examples 10 \
-            --report=schemathesis-report.xml
+            --phases coverage \
+            --report junit \
+            --report-junit-path schemathesis-report.xml
 
       - name: Upload rapport Schemathesis
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
@@ -89,3 +111,4 @@ jobs:
         with:
           name: schemathesis-report
           path: schemathesis-report.xml
+          if-no-files-found: error
