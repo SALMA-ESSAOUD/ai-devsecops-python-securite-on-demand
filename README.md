@@ -114,7 +114,7 @@ ai-devsecops-python-securite-on-demand/
 │   ├── nginx.conf                  # Port 8080 · SPA routing
 │   └── vite.config.ts              # Proxy /api/ → localhost:8000 en dev
 │
-├── mobile/                         # Application React Native (à venir)
+├── mobile/                         # Application React Native Expo (socle, écrans en cours)
 │
 ├── infra/
 │   └── nginx/
