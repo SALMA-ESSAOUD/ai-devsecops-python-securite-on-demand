@@ -4,18 +4,18 @@ import { Link } from "react-router-dom";
 /**
  * Page de réinitialisation du mot de passe (EF-05).
  *
- * L'endpoint backend /api/auth/reinitialisation/ sera créé dans une tâche
- * ultérieure. Pour l'instant la page affiche le formulaire et indique un
- * message générique quel que soit le résultat (ne révèle pas si l'email
- * existe, EF-05).
+ * Le message affiché après l'envoi est le même quel que soit le résultat : il
+ * ne révèle pas si l'email existe.
  */
 export default function Reinitialisation() {
   const [email, setEmail] = useState("");
   const [envoye, setEnvoye] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
   const [chargement, setChargement] = useState(false);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    setErreur(null);
     setChargement(true);
     try {
       await fetch("/api/auth/reinitialisation/", {
@@ -25,6 +25,8 @@ export default function Reinitialisation() {
       });
       // Toujours afficher le même message (EF-05 — ne révèle pas si l'email existe)
       setEnvoye(true);
+    } catch {
+      setErreur("Impossible de contacter le serveur. Réessayez plus tard.");
     } finally {
       setChargement(false);
     }
@@ -35,9 +37,11 @@ export default function Reinitialisation() {
       <div className="sod-verre" style={styles.carte}>
         <h1 style={styles.titre}>Mot de passe oublié</h1>
 
+        {erreur && <p role="alert" style={styles.erreur}>{erreur}</p>}
+
         {envoye ? (
           <div>
-            <p style={styles.succes}>
+            <p role="status" style={styles.succes}>
               Si un compte correspond à cette adresse, un lien de
               réinitialisation valable 15 minutes vous a été envoyé.
             </p>
@@ -105,6 +109,14 @@ const styles: Record<string, React.CSSProperties> = {
     color: "#27ae60",
     padding: "0.75rem",
     borderRadius: 4,
+    fontSize: "0.9rem",
+  },
+  erreur: {
+    background: "#fde8e8",
+    color: "#c0392b",
+    padding: "0.75rem",
+    borderRadius: 4,
+    marginBottom: "1rem",
     fontSize: "0.9rem",
   },
   champ: { marginBottom: "1rem" },

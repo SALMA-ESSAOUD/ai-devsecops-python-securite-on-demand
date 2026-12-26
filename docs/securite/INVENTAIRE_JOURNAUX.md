@@ -14,7 +14,7 @@ doit être ajoutée ici (V16.2.3).
 | **gunicorn (accès)** | une ligne par requête reçue par le backend (`--access-logfile -`) | format texte par défaut de gunicorn | sortie standard du conteneur `backend` | accès à l'hôte (P4) | rotation de Docker sur l'hôte |
 | **nginx** | requêtes HTTP (accès) et erreurs | format par défaut de l'image nginx | sortie standard du conteneur `nginx` | accès à l'hôte (P4) | rotation de Docker sur l'hôte |
 | **Métriques** | compteurs de connexions, refus, paiements, erreurs 5xx, latence | Prometheus | conteneur `prometheus` (scrape `backend:8000/metrics` toutes les 15 s) | Grafana, authentifié | rétention par défaut de Prometheus (15 jours) |
-| **Alertes** | 6 règles Grafana : bourrage d'identifiants (T01), compte verrouillé, pic de refus BOLA (T11), erreurs 5xx, anomalie de paiement (T04), backend injoignable | règles Grafana (`infra/grafana/alerting/alertes.yml`) | Grafana | équipe | - |
+| **Alertes** | 6 règles Grafana : bourrage d'identifiants (T01), compte verrouillé, pic de refus BOLA (T11), erreurs 5xx, anomalie de paiement (T04), backend injoignable | règles Grafana (`infra/grafana/alerting/alertes.yml`) | Grafana, et e-mail si le `.env` le règle (`notifications.yml`) | équipe | - |
 | **CI** | résultats SAST, SCA, DAST, secrets | SARIF, rapports d'artefacts | GitHub Actions, onglet Security | membres du dépôt | 90 jours (artefacts GitHub) |
 
 `/metrics` n'est pas exposé publiquement : nginx ne relaie que `/api/` et le

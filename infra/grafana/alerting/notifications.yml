@@ -1,0 +1,25 @@
+# Envoi des alertes par e-mail (P1). Aucune adresse ni secret ici : tout vient
+# du .env de la machine, par docker-compose.yml (docs/guide-deploiement.md).
+# Sans ces variables, les alertes restent visibles dans Grafana, sans envoi.
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: equipe-secondemand
+    receivers:
+      - uid: secu-email-equipe
+        type: email
+        settings:
+          # Plusieurs adresses possibles, séparées par « ; ».
+          addresses: $ALERTES_EMAIL
+          singleEmail: true
+        disableResolveMessage: false
+
+policies:
+  - orgId: 1
+    receiver: equipe-secondemand
+    group_by: ["grafana_folder", "alertname"]
+    group_wait: 30s
+    group_interval: 5m
+    # Rappel tant que l'alerte dure, sans remplir la boîte de réception.
+    repeat_interval: 4h

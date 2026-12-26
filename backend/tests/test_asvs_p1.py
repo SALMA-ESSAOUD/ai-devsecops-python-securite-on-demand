@@ -25,6 +25,7 @@ from apps.accounts.models import AppareilTOTP, SessionRevoquee, User
 from apps.audit.models import ActionType, AuditLog, Result
 from apps.auth.throttles import LoginRateThrottle
 from apps.auth.tokens import generate_reset_token
+from apps.auth.validateurs import mots_de_passe_longs
 from tests.outils_audit import vieillir
 
 pytestmark = pytest.mark.django_db
@@ -186,6 +187,8 @@ def _inscrire(mdp, email="nouveau@exemple.com"):
         "Court1Mdp",
         "Password1",
         "Password1234!",
+        "Unbelievable",  # liste des mots de passe longs (V6.2.4)
+        "unbelievable2026!",
         "SecOnDemand-2026",
         "nouveau@exemple.com",
         "x9" * 65,
@@ -201,6 +204,13 @@ def test_mot_de_passe_refuse(mdp):
 def test_mot_de_passe_long_sans_composition_accepte(mdp):
     assert _inscrire(mdp).status_code == 201
     assert _connexion(mdp, "nouveau@exemple.com").status_code == 200
+
+
+def test_liste_de_mots_de_passe_longs():
+    """V6.2.4 : au moins 3 000 mots de passe courants conformes à notre règle."""
+    longs = mots_de_passe_longs()
+    assert len(longs) >= 3000
+    assert all(12 <= len(mdp) <= 128 and mdp == mdp.lower() for mdp in longs)
 
 
 def test_espaces_conserves():

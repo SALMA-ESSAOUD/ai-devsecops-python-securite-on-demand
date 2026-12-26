@@ -95,7 +95,8 @@ Règles :
 
 - Nouveau mot de passe (`AUTH_PASSWORD_VALIDATORS`) : 12 à 128 caractères,
   sans règle de composition ni expiration. Refusés : mots de passe courants et
-  leurs variantes (« Password1234! »), mots proches de l'e-mail, et mots liés
+  leurs variantes (« Password1234! »), 20 000 mots de passe divulgués de 12
+  caractères ou plus (`docs/asvs/generer_liste_mots_de_passe.py`), mots proches de l'e-mail, et mots liés
   au projet : `secondemand`, `cybersecurite`, `administrateur`
   (`backend/apps/auth/validateurs.py`). Les anciens mots de passe restent
   valables jusqu'à leur prochain changement.

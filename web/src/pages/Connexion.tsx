@@ -6,6 +6,7 @@ export default function Connexion() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const inscriptionOk = searchParams.get("inscription") === "ok";
+  const reinitOk = searchParams.get("reinit") === "ok";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -130,6 +131,12 @@ export default function Connexion() {
         {inscriptionOk && (
           <p role="status" style={styles.succes}>
             Compte créé avec succès. Connectez-vous.
+          </p>
+        )}
+
+        {reinitOk && (
+          <p role="status" style={styles.succes}>
+            Mot de passe modifié. Connectez-vous.
           </p>
         )}
 

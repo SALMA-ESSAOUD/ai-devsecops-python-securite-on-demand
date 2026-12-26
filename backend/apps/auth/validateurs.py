@@ -6,15 +6,29 @@ changement de mot de passe et ``createsuperuser``. La longueur protège mieux
 qu'une règle de composition (NIST SP 800-63B) : aucune majuscule, aucun chiffre
 ni symbole n'est imposé.
 """
+import gzip
 import re
+from functools import cache
+from pathlib import Path
 
 from django.contrib.auth.password_validation import CommonPasswordValidator
 from django.core.exceptions import ValidationError
 
 LONGUEUR_MAX = 128
 
+# 20 000 mots de passe divulgués de 12 caractères ou plus (ASVS 5.0 V6.2.4).
+# Origine et génération : docs/asvs/generer_liste_mots_de_passe.py.
+FICHIER_LONGS = Path(__file__).with_name("mots_de_passe_longs.txt.gz")
+
 # Mots liés au projet, trop faciles à deviner (documentés dans docs/iam.md).
 MOTS_INTERDITS = ("secondemand", "cybersecurite", "administrateur")
+
+
+@cache
+def mots_de_passe_longs():
+    """Lue une seule fois par processus."""
+    with gzip.open(FICHIER_LONGS, "rt", encoding="utf-8") as fichier:
+        return frozenset(fichier.read().split("\n"))
 
 
 class LongueurMaximale:
@@ -32,13 +46,15 @@ class LongueurMaximale:
 
 
 class MotDePasseCourant(CommonPasswordValidator):
-    """Liste de Django (20 000 mots de passe) étendue aux variantes simples :
-    « Password1234! » est refusé parce que « password » est dans la liste."""
+    """Liste de Django (20 000 mots de passe, courts pour la plupart), liste de
+    mots de passe longs, et variantes simples : « Password1234! » est refusé
+    parce que « password » est dans la liste."""
 
     def validate(self, password, user=None):
         super().validate(password, user)
-        racine = re.sub(r"[\W\d_]+$", "", password.lower())
-        if racine in self.passwords:
+        entier = password.lower().strip()
+        racine = re.sub(r"[\W\d_]+$", "", entier)
+        if racine in self.passwords or mots_de_passe_longs() & {entier, racine}:
             raise ValidationError(
                 "Ce mot de passe est trop courant.", code="password_too_common"
             )
