@@ -3,6 +3,7 @@ import ChatWidget from "./components/ChatWidget";
 import FondCyber from "./components/FondCyber";
 import { getAccessToken } from "./api";
 import { useRoleConnecte } from "./missions/ui";
+import ConfirmationEmail from "./pages/ConfirmationEmail";
 import Connexion from "./pages/Connexion";
 import Dashboard from "./pages/Dashboard";
 import Inscription from "./pages/Inscription";
@@ -39,6 +40,7 @@ export default function App() {
         <Route path="/inscription" element={<Inscription />} />
         <Route path="/connexion" element={<Connexion />} />
         <Route path="/profil" element={<Profil />} />
+        <Route path="/profil/email/confirmer" element={<ConfirmationEmail />} />
         <Route path="/mfa" element={<MFA />} />
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/reinitialisation" element={<Reinitialisation />} />

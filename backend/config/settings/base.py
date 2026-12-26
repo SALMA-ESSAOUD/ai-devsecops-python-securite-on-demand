@@ -222,6 +222,29 @@ RAPPORTS_STOCKAGE_DIR = os.environ.get(
 RAPPORT_TAILLE_MAX = 10 * 1024 * 1024  # 10 Mio
 RAPPORT_LIEN_DUREE_SECONDES = 300  # lien de téléchargement : 5 minutes
 
+# --- E-mails de compte (EF-05, EF-06) ----------------------------------------
+# Même serveur que les alertes Grafana, « hôte:port ». STARTTLS exigé, certificat
+# vérifié. Sans serveur, rien n'est envoyé (dev.py affiche dans les logs) : le
+# lien de réinitialisation ne doit jamais finir dans les journaux de production.
+EMAIL_ACTIF = os.environ.get("ALERTES_SMTP_ACTIF", "").lower() == "true"
+EMAIL_BACKEND = (
+    "django.core.mail.backends.smtp.EmailBackend"
+    if EMAIL_ACTIF
+    else "django.core.mail.backends.dummy.EmailBackend"
+)
+EMAIL_HOST, _, _port_smtp = os.environ.get("ALERTES_SMTP_HOTE", "").partition(":")
+EMAIL_PORT = int(_port_smtp or 587)
+EMAIL_HOST_USER = os.environ.get("ALERTES_SMTP_UTILISATEUR", "")
+EMAIL_HOST_PASSWORD = os.environ.get("ALERTES_SMTP_MOT_DE_PASSE", "")
+EMAIL_USE_TLS = True
+EMAIL_TIMEOUT = 10
+DEFAULT_FROM_EMAIL = (
+    os.environ.get("ALERTES_SMTP_EXPEDITEUR") or "noreply@secondemand.invalid"
+)
+# Adresse du site, mise dans les liens des e-mails (jamais déduite de l'en-tête
+# Host, qu'un attaquant peut choisir).
+FRONTEND_URL = (os.environ.get("FRONTEND_URL") or "http://localhost:8080").rstrip("/")
+
 # --- Chatbot (Groq) ----------------------------------------------------------
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "")
 

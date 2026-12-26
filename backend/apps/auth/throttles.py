@@ -34,3 +34,12 @@ class LoginRateThrottle(SimpleRateThrottle):
             "scope": self.scope,
             "ident": self.get_ident(request),
         }
+
+
+class ChangementEmailThrottle(LoginRateThrottle):
+    """Par compte : l'API ne doit pas servir à inonder l'adresse d'un tiers."""
+
+    scope = "changement_email"
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {"scope": self.scope, "ident": request.user.pk}

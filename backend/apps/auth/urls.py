@@ -7,7 +7,9 @@ from .mfa import (
     MFAVerifyView,
 )
 from .views import (
+    ChangementEmailView,
     ChangementMotDePasseView,
+    ConfirmationEmailView,
     LoginView,
     LogoutView,
     MFALoginView,
@@ -38,6 +40,12 @@ urlpatterns = [
         "mot-de-passe/",
         ChangementMotDePasseView.as_view(),
         name="auth-mot-de-passe",
+    ),
+    path("email/", ChangementEmailView.as_view(), name="auth-email"),
+    path(
+        "email/confirmer/",
+        ConfirmationEmailView.as_view(),
+        name="auth-email-confirmer",
     ),
     # MFA TOTP
     path("mfa/activer/", MFAActivateView.as_view(), name="mfa-activer"),

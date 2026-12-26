@@ -14,9 +14,9 @@ if not SECRET_KEY:
 if not ALLOWED_HOSTS:
     ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 
-# Email affiché dans les logs en dev (pas d'envoi réel)
-EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
-FRONTEND_URL = "http://localhost:8080"
+# Sans serveur SMTP, les e-mails sont affichés dans les logs.
+if not EMAIL_ACTIF:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 # Clé de chiffrement des rapports dérivée de la SECRET_KEY de développement
 # si aucune n'est fournie. Développement et tests uniquement : en

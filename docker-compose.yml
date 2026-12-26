@@ -31,6 +31,14 @@ services:
       # Chiffrement des secrets TOTP ; vide = clé dérivée de DJANGO_SECRET_KEY.
       TOTP_CLES: ${TOTP_CLES:-}
       TOTP_EMETTEUR: ${TOTP_EMETTEUR:-SecOnDemand}
+      # E-mails de compte (mot de passe oublié, changement d'adresse) : même
+      # serveur que les alertes Grafana.
+      ALERTES_SMTP_ACTIF: ${ALERTES_SMTP_ACTIF:-false}
+      ALERTES_SMTP_HOTE: ${ALERTES_SMTP_HOTE:-}
+      ALERTES_SMTP_UTILISATEUR: ${ALERTES_SMTP_UTILISATEUR:-}
+      ALERTES_SMTP_MOT_DE_PASSE: ${ALERTES_SMTP_MOT_DE_PASSE:-}
+      ALERTES_SMTP_EXPEDITEUR: ${ALERTES_SMTP_EXPEDITEUR:-}
+      FRONTEND_URL: ${FRONTEND_URL:-}
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
