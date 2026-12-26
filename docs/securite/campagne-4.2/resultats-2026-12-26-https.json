@@ -1,0 +1,70 @@
+{
+  "date": "2026-12-26T15:23:03+00:00",
+  "cible": "https://lab.test",
+  "type": "contre-test des vulnérabilités 01, 02, 03 et 07",
+  "resultats": [
+    {
+      "n": "C3",
+      "requete": "GET /api/rapports/commandes/9af5a954-a004-4ee0-b5fe-6f59ae65e363/",
+      "attendu": "200 (A lit son rapport)",
+      "code": 200,
+      "extrait": "{\"id\":\"46bcf4a7-e4ae-43b6-bafd-1b429a9aa5f2\",\"commande\":\"9af5a954-a004-4ee0-b5fe-6f59ae65e363\",\"nom_fichier\":\"rapport-9af5a954-a004-4ee0-b5fe-6f59ae65e363.pdf\",…",
+      "verdict": "Conforme",
+      "note": "rapport déposé et chiffré par le conteneur backend (appuser)"
+    },
+    {
+      "n": 5,
+      "requete": "GET /api/rapports/commandes/9af5a954-a004-4ee0-b5fe-6f59ae65e363/",
+      "attendu": "404",
+      "code": 404,
+      "extrait": "{\"detail\":\"Non trouvé.\"}",
+      "verdict": "Conforme",
+      "note": "exécutable depuis la correction de Vuln-03"
+    },
+    {
+      "n": 23,
+      "requete": "POST /api/auth/connexion/ (client-b, TOTP confirmé, mot de passe seul) puis GET /api/auth/moi/",
+      "attendu": "pas de JWT complet avant /api/auth/mfa/verifier/ (jeton intermédiaire mfa_required)",
+      "code": 200,
+      "extrait": "connexion : HTTP 200, clés ['mfa_jeton', 'mfa_requis'] ; /api/auth/moi/ avec ce jeton : HTTP None",
+      "verdict": "Conforme",
+      "note": "appareil TOTP confirmé pour client-b : True"
+    },
+    {
+      "n": 20,
+      "requete": "POST /api/auth/connexion/ ×6, comptes différents, 10 séries",
+      "attendu": "429 à la 6e requête dans chaque série",
+      "code": 429,
+      "extrait": "10/10 séries : [400, 400, 400, 400, 400, 429]",
+      "verdict": "Conforme",
+      "note": "compteur commun aux 2 workers gunicorn (Vuln-02)"
+    },
+    {
+      "n": "20b",
+      "requete": "POST /api/auth/connexion/ ×5, X-Forwarded-For et compte différents, pendant le 429",
+      "attendu": "429 maintenu",
+      "code": 429,
+      "extrait": "codes : [429, 429, 429, 429, 429]",
+      "verdict": "Conforme",
+      "note": "Vuln-01"
+    },
+    {
+      "n": "20c",
+      "requete": "POST /api/auth/connexion/ après redémarrage du backend, pendant le 429",
+      "attendu": "429 maintenu",
+      "code": 429,
+      "extrait": "codes : [429]",
+      "verdict": "Conforme",
+      "note": "Vuln-02 : le compteur survit au redémarrage"
+    },
+    {
+      "n": "20d",
+      "requete": "5 échecs sur client-a, limite par IP levée, puis bon mot de passe",
+      "attendu": "429 (compte verrouillé 15 min)",
+      "code": 429,
+      "extrait": "codes : [400, 400, 400, 400, 400] puis 429 {\"detail\":\"Trop de tentatives. Réessayez dans 15 minutes.\"}",
+      "verdict": "Conforme",
+      "note": "verrouillage par compte, indépendant de l'IP"
+    }
+  ]
+}

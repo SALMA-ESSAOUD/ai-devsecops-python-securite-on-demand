@@ -219,19 +219,19 @@ curl -s http://localhost:8080/api/health/ | python3 -c "import sys,json; print(j
 Si le temps le permet, démontrer aussi la protection anti-rejeu webhook :
 
 ```bash
-# Envoyer deux fois le même event_id Stripe (rejeu)
-PAYLOAD='{"id":"evt_test_replay","type":"payment_intent.succeeded","data":{"object":{"id":"pi_test","metadata":{"commande_id":"00000000-0000-0000-0000-000000000000"}}}}'
+# Envoyer un faux avis de paiement Hyperswitch
+PAYLOAD='{"event_id":"evt_test_replay","event_type":"payment_succeeded","content":{"object":{"payment_id":"pay_test"}}}'
 
-# Première fois : traité
+# Avec une fausse signature
 curl -s -X POST http://localhost:8080/api/payments/webhook/ \
   -H "Content-Type: application/json" \
-  -H "Stripe-Signature: t=1,v1=invalide" \
+  -H "X-Webhook-Signature-512: 00" \
   -d "$PAYLOAD"
 
 # Résultat attendu : {"detail": "Signature invalide."} (400)
 # La vérification HMAC bloque avant même l'idempotence
 
-# Sans en-tête Stripe-Signature : même résultat attendu (400)
+# Sans en-tête X-Webhook-Signature-512 : même résultat attendu (400)
 curl -s -X POST http://localhost:8080/api/payments/webhook/ \
   -H "Content-Type: application/json" \
   -d "$PAYLOAD"

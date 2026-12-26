@@ -4,6 +4,9 @@ name: DAST — ZAP
 # ZAP ne bloque JAMAIS la CI principale (continue-on-error: true sur tous les jobs).
 # pull_request_target n'est JAMAIS utilisé.
 # Ce workflow scanne une URL externe (staging AWS) — il ne démarre PAS l'appli localement.
+# Cible : le site public en HTTPS. Le port 8080 n'est plus ouvert de l'extérieur
+# (docker-compose.https.yml). Comme rien ne bloque, un scan qui n'a pas pu avoir
+# lieu est signalé par une annotation et dans le résumé de l'exécution.
 # Chaque job se termine par un tri des alertes par l'IA (avis, jamais bloquant).
 #
 # Sécurité du workflow : l'input target_url n'est JAMAIS interpolé avec
@@ -14,9 +17,9 @@ on:
   workflow_dispatch:
     inputs:
       target_url:
-        description: "URL cible (ex: http://56.228.156.249:8080)"
+        description: "URL cible (ex: https://56-228-156-249.sslip.io)"
         required: true
-        default: "http://56.228.156.249:8080"
+        default: "https://56-228-156-249.sslip.io"
   schedule:
     - cron: "0 3 * * 1"
   push:
@@ -31,7 +34,7 @@ permissions:
   contents: read
 
 env:
-  CIBLE_PAR_DEFAUT: "http://56.228.156.249:8080"
+  CIBLE_PAR_DEFAUT: "https://56-228-156-249.sslip.io"
 
 jobs:
 
@@ -67,9 +70,20 @@ jobs:
           TARGET: ${{ steps.cible.outputs.cible }}
         run: |
           echo "Cible : $TARGET"
-          curl --retry 3 --retry-delay 5 --max-time 30 "$TARGET/api/health/" \
-            && echo "Cible accessible" \
-            || { echo "Cible inaccessible — vérifier que la VM AWS est allumée"; exit 1; }
+          # Le corps est vérifié : une redirection ou une page d'erreur ne
+          # suffit pas. Les essais couvrent le redémarrage de nginx quand le
+          # déploiement du staging tourne en même temps.
+          for essai in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 30 "$TARGET/api/health/" | grep -q '"status" *: *"ok"'; then
+              echo "Cible accessible"
+              exit 0
+            fi
+            echo "Pas de réponse valide (essai $essai/6)"
+            sleep 10
+          done
+          echo "::error title=Scan ZAP non effectué::$TARGET ne répond pas : aucun scan n'a eu lieu. Vérifier que la VM est allumée et l'adresse à jour."
+          echo "**Scan ZAP non effectué** : $TARGET ne répond pas." >> "$GITHUB_STEP_SUMMARY"
+          exit 1
 
       - name: ZAP Baseline Scan
         uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25  # v0.15.0

@@ -23,8 +23,13 @@ Règles :
 - les comptes et données de test sont créés s'ils n'existent pas, puis
   réutilisés (script rejouable).
 
-Conseil : redémarrer le backend juste avant (docker compose restart backend)
-pour remettre à zéro le compteur de connexion (cache LocMem en mémoire).
+Le compteur de connexion est dans le cache partagé (table PostgreSQL) : un
+redémarrage du backend ne le remet pas à zéro. ``--seulement correctifs`` le
+vide avant chaque essai ; sinon, attendre 15 minutes entre deux campagnes.
+
+``--seulement correctifs`` : contre-test des vulnérabilités 01, 02, 03 et 07
+de BURP_RAPPORT.md (tests C3, 5, 20, 20b, 20c, 20d et 23), sans le paiement.
+Avec l'overlay HTTPS, passer l'adresse https:// du site en URL_BASE.
 """
 from __future__ import annotations
 
@@ -266,6 +271,77 @@ def test_23(c, base, d):
             verdict, f"appareil TOTP confirmé pour client-b : {d.get('mfa_b_confirme')}")
 
 
+def vider_compteurs(projet):
+    """Remet à zéro les compteurs de connexion (pile de test uniquement)."""
+    shell_django(projet, "from django.core.cache import cache; cache.clear()")
+
+
+def essais_connexion(base, emails, entetes=None):
+    """Un mauvais mot de passe par email ; renvoie la liste des codes HTTP."""
+    codes = []
+    for i, email in enumerate(emails):
+        code, _ = http(base, "POST", "/api/auth/connexion/",
+                       corps={"email": email, "password": f"mauvais_mdp_{i}"},
+                       entetes=entetes(i) if entetes else None)
+        codes.append(code)
+    return codes
+
+
+def contre_test_limite(c, base, projet, series=10):
+    """Vuln-01 et Vuln-02 : la limite par IP tient-elle, sans l'aide du
+    verrouillage par compte ? Chaque essai vise donc un compte différent."""
+    print("Contre-test de la limite de connexion :")
+    unique = uuid.uuid4().hex[:8]
+
+    def comptes(serie, n):
+        return [f"inconnu-{unique}-{serie}-{i}@test.local" for i in range(n)]
+
+    attendu = [400] * 5 + [429]
+    resultats = []
+    for serie in range(series):
+        vider_compteurs(projet)
+        resultats.append(essais_connexion(base, comptes(serie, 6)))
+    bons = sum(codes == attendu for codes in resultats)
+    c.noter(20, f"POST /api/auth/connexion/ ×6, comptes différents, {series} séries",
+            "429 à la 6e requête dans chaque série", resultats[-1][-1],
+            f"{bons}/{series} séries : {attendu}" + ("" if bons == series else f" ; obtenu {resultats}"),
+            "Conforme" if bons == series else "Non conforme",
+            "compteur commun aux 2 workers gunicorn (Vuln-02)")
+
+    # L'IP est maintenant bloquée : changer X-Forwarded-For ne doit rien donner.
+    codes = essais_connexion(base, comptes("xff", 5),
+                             lambda i: {"X-Forwarded-For": f"203.0.113.{i + 1}"})
+    c.noter("20b", "POST /api/auth/connexion/ ×5, X-Forwarded-For et compte différents, pendant le 429",
+            "429 maintenu", codes[-1], f"codes : {codes}",
+            "Conforme" if set(codes) == {429} else "Non conforme", "Vuln-01")
+
+    compose(projet, "restart", "backend")
+    for _ in range(60):
+        if http(base, "GET", "/api/health/")[0] == 200:
+            break
+        time.sleep(1)
+    codes = essais_connexion(base, comptes("redemarrage", 1))
+    c.noter("20c", "POST /api/auth/connexion/ après redémarrage du backend, pendant le 429",
+            "429 maintenu", codes[-1], f"codes : {codes}",
+            "Conforme" if codes == [429] else "Non conforme", "Vuln-02 : le compteur survit au redémarrage")
+
+    # Verrouillage par compte : le bon mot de passe est refusé après 5 échecs.
+    vider_compteurs(projet)
+    email = "client-a@test.local"
+    codes = essais_connexion(base, [email] * 5)
+    shell_django(projet, "from django.core.cache import cache; "
+                         "[cache.delete(k) for k in ['throttle_login_' + ip for ip in "
+                         "__import__('apps.audit.models', fromlist=['AuditLog']).AuditLog.objects"
+                         ".values_list('ip_address', flat=True).distinct() if ip]]")
+    code, txt = http(base, "POST", "/api/auth/connexion/",
+                     corps={"email": email, "password": COMPTES[email][0]})
+    c.noter("20d", "5 échecs sur client-a, limite par IP levée, puis bon mot de passe",
+            "429 (compte verrouillé 15 min)", code, f"codes : {codes} puis {code} {txt}",
+            "Conforme" if codes == [400] * 5 and code == 429 else "Non conforme",
+            "verrouillage par compte, indépendant de l'IP")
+    vider_compteurs(projet)
+
+
 def afficher(resultats):
     print("\n| N° | Requête | Attendu | Code | Extrait | Verdict |")
     print("|----|---------|---------|------|---------|---------|")
@@ -280,8 +356,9 @@ def main() -> int:
     ap.add_argument("--projet", default=os.getcwd(), help="dossier contenant docker-compose.yml")
     ap.add_argument("--sortie", default=os.path.join(
         os.path.dirname(os.path.abspath(__file__)), f"resultats-{dt.date.today():%Y-%m-%d}.json"))
-    ap.add_argument("--seulement", choices=["23"],
-                    help="ne lancer que ce test et l'ajouter au fichier JSON existant")
+    ap.add_argument("--seulement", choices=["23", "correctifs"],
+                    help="23 : ce test seul, ajouté au fichier JSON existant ; "
+                         "correctifs : contre-test des vulnérabilités corrigées, nouveau fichier")
     args = ap.parse_args()
     base = args.base
 
@@ -311,6 +388,29 @@ def main() -> int:
             f.write("\n")
         afficher(c.resultats)
         return 0
+    if args.seulement == "correctifs":
+        print("Dépôt puis lecture d'un rapport (Vuln-03) :")
+        if d["rapport_a"]:
+            c.test("C3", "GET", f"/api/rapports/commandes/{cl}/", "200 (A lit son rapport)", {200}, jeton=ja,
+                   note="rapport déposé et chiffré par le conteneur backend (appuser)")
+            c.test(5, "GET", f"/api/rapports/commandes/{cl}/", "404", {404}, jeton=jb,
+                   note="exécutable depuis la correction de Vuln-03")
+        else:
+            c.noter("C3", "dépôt d'un rapport", "rapport déposé", None, "", "Non conforme", d["erreur_rapport"] or "?")
+        vider_compteurs(args.projet)
+        test_23(c, base, d)
+        contre_test_limite(c, base, args.projet)
+        rapport = {
+            "date": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+            "cible": base,
+            "type": "contre-test des vulnérabilités 01, 02, 03 et 07",
+            "resultats": c.resultats,
+        }
+        with open(args.sortie, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(rapport, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+        afficher(c.resultats)
+        return 0 if all(r["verdict"] == "Conforme" for r in c.resultats) else 1
     print("Contrôles positifs (le propriétaire accède bien à ses ressources) :")
     c.test("C1", "GET", f"/api/commandes/{ca}/", "200 (A lit sa commande)", {200}, jeton=ja)
     c.test("C2", "GET", f"/api/payments/recus/{recu}/", "200 (A lit son reçu)", {200}, jeton=ja)

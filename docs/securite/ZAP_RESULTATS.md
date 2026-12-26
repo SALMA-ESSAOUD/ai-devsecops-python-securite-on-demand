@@ -46,7 +46,7 @@ Content, Sec-Fetch-* manquants (en-têtes envoyés par le navigateur, pas par le
 | Z-1 | Aucune (faux positif) ; à marquer `IGNORE` pour `/api/commandes/` si l'alerte revient en CI | P2 | Analysé |
 | Z-2 | `'unsafe-inline'` retiré de `style-src` (limité à `style-src-attr`) | P4 | Corrigé (`91077c8`) |
 | Z-3, Z-5, Z-6, Z-7 | En-têtes nginx (CSP minimale sur `/api/`, `server_tokens off`, `Permissions-Policy`, `COOP`) | P4 | Corrigé (`91077c8`, vérifié sur le staging) ; COEP accepté |
-| Z-4 | 404 au lieu de 500 pour un POST sans barre finale | P4 | Ouvert |
+| Z-4 | 404 au lieu de 500 pour un POST sans barre finale | P4 | Sans objet en HTTPS (réglages de production) : redirection 301 vers l'adresse avec barre, plus de 500 (vérifié le 2026-12-26). Reste visible avec les réglages de développement |
 
 ## Scan sur le staging (job `dast.yml`)
 
@@ -71,6 +71,10 @@ Z-6 (Permissions-Policy) et Z-7 (COOP, COEP, CORP). Aucune injection ni fuite d'
 
 Limite : le spider ne voit que les pages du site (SPA) ; le scan d'API à partir du schéma OpenAPI n'est fait qu'en local,
 car `/api/schema/` n'est routé qu'en développement. La couverture des routes `/api/` est donc celle des scans locaux ci-dessus.
+
+**Cible depuis le 2026-12-26 :** `https://56-228-156-249.sslip.io`. Le port 8080 n'est plus ouvert de l'extérieur depuis le
+passage du staging en HTTPS : les exécutions lancées entre-temps sur l'ancienne adresse sont vertes mais n'ont rien scanné.
+`dast.yml` signale désormais ce cas par une annotation et dans le résumé de l'exécution.
 
 ### Nouveau scan après les correctifs nginx de P4 (commit `91077c8`)
 

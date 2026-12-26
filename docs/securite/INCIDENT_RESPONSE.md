@@ -1,7 +1,7 @@
 # Procédure de réponse aux incidents — SecOnDemand
 
-> **Version :** 1.0  
-> **Date :** 2026-12-04  
+> **Version :** 1.1 (paiement Hyperswitch à la place de Stripe)  
+> **Date :** 2026-12-04, mise à jour le 2026-12-26  
 > **Statut :** Approuvé  
 > **Propriétaire :** Équipe Sécurité SecOnDemand
 
@@ -47,14 +47,14 @@ Cette procédure couvre l'ensemble du système SecOnDemand :
 
 | Composant | Description |
 |-----------|-------------|
-| Backend Django 5.2 / DRF | API REST, authentification JWT, webhooks Stripe |
+| Backend Django 5.2 / DRF | API REST, authentification JWT, webhooks de paiement |
 | Frontend React | Interface web (`web/`) |
 | Base de données PostgreSQL 17 | Données utilisateurs, commandes, événements de paiement |
-| Intégration Stripe | Webhooks signés HMAC-SHA256, `ProcessedStripeEvent` |
+| Paiement Hyperswitch (API, SDK, Control Center) | Webhooks signés HMAC-SHA512, paiement relu par l'API, anti-rejeu `ProcessedPaymentEvent` |
 | Infrastructure Docker | Réseau `backend_net`, nginx, Gunicorn |
 | Pipeline CI/CD | GitHub Actions (lint, tests, SCA, Schemathesis) |
 
-Sont exclus : l'infrastructure physique des hébergeurs, les systèmes internes Stripe, et les terminaux personnels des utilisateurs finaux.
+Sont exclus : l'infrastructure physique des hébergeurs, les processeurs de paiement reliés à Hyperswitch, et les terminaux personnels des utilisateurs finaux.
 
 ---
 
@@ -69,7 +69,7 @@ Un **incident de sécurité** est tout événement réel ou suspecté qui compro
 | Niveau | Libellé | Critères | Délai de réponse initial | Délai de résolution cible |
 |--------|---------|----------|--------------------------|---------------------------|
 | **P1** | Critique | Fuite de données personnelles ou de paiement confirmée ; service totalement indisponible ; accès non autorisé à la production | < 15 minutes | < 4 heures |
-| **P2** | Élevé | Tentative d'intrusion active ; anomalie Stripe non expliquée ; dégradation significative des performances | < 30 minutes | < 8 heures |
+| **P2** | Élevé | Tentative d'intrusion active ; anomalie de paiement non expliquée ; dégradation significative des performances | < 30 minutes | < 8 heures |
 | **P3** | Modéré | Comportement suspect isolé ; alerte SCA (CVE haute) sans exploitation confirmée ; erreur d'autorisation ponctuelle | < 2 heures | < 24 heures |
 | **P4** | Faible | Anomalie de configuration non critique ; avertissement de scan ; incident potentiel non confirmé | < 24 heures | < 72 heures |
 
@@ -78,7 +78,7 @@ Un **incident de sécurité** est tout événement réel ou suspecté qui compro
 | Type d'incident | Exemples | Sévérité par défaut |
 |-----------------|----------|----------------------|
 | Violation de données | Fuite de tokens JWT, exposition base de données | P1 |
-| Fraude au paiement | Webhook Stripe falsifié, `ProcessedStripeEvent` bypass | P1 |
+| Fraude au paiement | Webhook Hyperswitch falsifié ou rejoué (T04, T19), clé API volée (T21), remboursement abusif (T22) | P1 |
 | Compromission de compte | Vol de credentials admin, escalade de privilège (T10, T11) | P1–P2 |
 | Attaque par injection | SQLi, XSS sur l'interface React | P1–P2 |
 | Déni de service | Flood d'authentification (T12), flood webhook (T13) | P2–P3 |
@@ -117,7 +117,7 @@ Analyste sécurité (évaluation initiale)
                         │
                         ├─ Données personnelles concernées ──► DPO (< 1h)
                         │
-                        ├─ Paiements concernés ──► Responsable infra + contact Stripe
+                        ├─ Paiements concernés ──► Responsable infra + Control Center Hyperswitch
                         │
                         └─ Médias ou clients ──► Responsable communication
 ```
@@ -135,7 +135,8 @@ Analyste sécurité (évaluation initiale)
 | Logs Django | Erreurs 500, tentatives d'authentification échouées, exceptions | Gunicorn / stdout Docker |
 | Logs nginx | Anomalies de trafic, erreurs TLS, réponses 4xx/5xx en masse | `/var/log/nginx/` |
 | Grafana / Prometheus | Métriques applicatives : latence, taux d'erreur, saturation | Dashboard Grafana (tâche 2.x) |
-| Alertes Stripe Dashboard | Paiements suspects, webhooks en échec répété | Email Stripe |
+| Alerte Grafana « Anomalie de paiement (T17) » | Webhooks à signature invalide, paiements échoués | `infra/grafana/alerting/alertes.yml` |
+| Control Center Hyperswitch | Paiements, remboursements et webhooks en échec (consultation manuelle) | *Operations → Payments / Refunds*, *Developers → Webhooks* |
 
 ### 4.2 Signalement humain
 
@@ -159,7 +160,8 @@ Avant tout incident, s'assurer que les éléments suivants sont en place :
 - [ ] Contacts d'escalade à jour dans ce document
 - [ ] Liste des secrets à rotation d'urgence documentée (voir §5.4)
 - [ ] Sauvegardes PostgreSQL vérifiées et restaurables
-- [ ] `STRIPE_WEBHOOK_SECRET` routable vers un endpoint de test si nécessaire
+- [ ] Accès au Control Center Hyperswitch vérifié pour l'IRT (tunnel SSH sur le staging, port 9000 fermé)
+- [ ] Rotation de `HYPERSWITCH_API_KEY` et `HYPERSWITCH_WEBHOOK_KEY` connue de l'équipe ([ROTATION_SECRETS.md](ROTATION_SECRETS.md))
 
 ---
 
@@ -212,7 +214,8 @@ docker exec secondemand_backend find /app -newer /app/manage.py -type f 2>/dev/n
 | T01 — Credential stuffing | `> 5 tentatives login / 15 min` pour une même IP ou email |
 | T02 — Vol de token JWT | Token utilisé depuis plusieurs IPs géographiquement distantes |
 | T03 — Falsification JWT | Erreur `InvalidSignatureError` dans les logs d'authentification |
-| T04 — Replay webhook Stripe | `ProcessedStripeEvent` : doublon `event_id` tenté |
+| T04 — Rejeu ou falsification de webhook | Journal d'audit : `paiement_echec`, « signature webhook invalide » ; réponse `already_processed` pour un `event_id` déjà vu |
+| T19 — Faux webhook bien signé | Journal d'audit : « Webhook signé non confirmé par l'API Hyperswitch » (clé de signature sans doute volée) |
 | T10/T11 — Escalade / BOLA | Accès à `/api/admin/` par un compte non-admin ; accès à l'objet d'un autre user |
 | T12 — Flood auth | Taux de requêtes > 100/jour sur `/api/auth/login/` depuis une IP |
 | T13 — Flood webhook | Rafale de POST sur `/api/payments/webhook/` avec signatures invalides |
@@ -269,12 +272,22 @@ User.objects.filter(email='[EMAIL_COMPROMIS]').update(is_active=False)
 docker exec secondemand_nginx nginx -s reload
 ```
 
-**Secret Stripe compromis :**
+**Secret Hyperswitch compromis :**
 
-1. Générer immédiatement un nouveau `STRIPE_WEBHOOK_SECRET` depuis le dashboard Stripe.
-2. Mettre à jour la variable d'environnement dans le fichier `.env` de production.
-3. Redémarrer le conteneur backend : `docker compose restart backend`
-4. Vérifier que les webhooks Stripe reprennent normalement.
+*Clé API (`HYPERSWITCH_API_KEY`)* : elle permet de créer des paiements et des remboursements, à traiter en premier.
+
+1. Créer une nouvelle clé dans le Control Center : *Developers → API Keys*.
+2. La mettre dans le `.env` de la machine, puis recréer le backend avec les mêmes fichiers `-f` que le déploiement : `docker compose … up -d backend` (`restart` ne relit pas le `.env`).
+3. Supprimer l'ancienne clé dans le Control Center.
+4. Chercher un remboursement ou un paiement inconnu dans *Operations → Refunds* et *Operations → Payments*.
+
+*Clé de signature des webhooks (`HYPERSWITCH_WEBHOOK_KEY`)* :
+
+1. Changer la *Payment Response Hash Key* du profil (commande dans [PAIEMENT_HYPERSWITCH.md](PAIEMENT_HYPERSWITCH.md)).
+2. Mettre la même valeur dans le `.env` et recréer le backend, comme ci-dessus.
+3. Vérifier que les webhooks sont de nouveau acceptés. Ceux refusés entre-temps sont renvoyés par Hyperswitch.
+
+Même avec cette clé, un faux webhook ne suffit pas à livrer une commande : le backend relit le paiement par l'API (T19). Noter la rotation dans [ROTATION_SECRETS.md](ROTATION_SECRETS.md), section 5.
 
 **Secret Django (`SECRET_KEY`) compromis :**
 
@@ -337,7 +350,7 @@ Restaurer le service en production de manière sécurisée et progressive.
 3. **Surveiller activement** pendant au moins 2 heures après le déploiement :
    - Taux d'erreur dans les logs
    - Métriques Grafana (latence, saturation)
-   - Alertes Stripe (si incident lié aux paiements)
+   - Paiements et webhooks dans le Control Center Hyperswitch (si incident lié aux paiements)
 4. **Confirmer la résolution** : vérifier que les indicateurs d'alerte ont disparu.
 5. **Lever le confinement** progressivement (réouvrir les IPs bloquées si approprié, réactiver les comptes).
 6. **Mettre à jour la fiche d'incident** avec l'heure de résolution et les actions prises.
@@ -398,10 +411,11 @@ Notifier les clients uniquement si leurs données personnelles ou de paiement on
 - Notification obligatoire dans les **72 heures** (Art. 33 RGPD) si risque pour les droits et libertés.
 - Formulaire disponible sur [notifications.cnil.fr](https://notifications.cnil.fr/).
 
-#### Stripe
+#### Hyperswitch et processeurs de paiement
 
-- Contacter le support Stripe en cas d'incident affectant le traitement des paiements.
-- Référence : [stripe.com/docs/security](https://stripe.com/docs/security)
+- Hyperswitch est hébergé par l'équipe : le responsable infrastructure intervient directement, il n'y a pas de support fournisseur à attendre.
+- Faille dans Hyperswitch lui-même : la signaler en privé au projet ([github.com/juspay/hyperswitch](https://github.com/juspay/hyperswitch), onglet *Security*).
+- Avec de vrais processeurs de paiement (aujourd'hui fictifs, mode test), prévenir aussi le processeur concerné.
 
 ---
 
@@ -430,8 +444,8 @@ docker exec secondemand_backend env | grep -v "SECRET\|KEY\|PASSWORD\|TOKEN" \
   | tee /tmp/forensic/$INCIDENT_ID/env_safe.txt
 
 # État des tables de base de données sensibles (sans données personnelles)
-docker exec secondemand_db psql -U postgres secondemand -c \
-  "SELECT id, event_id, received_at FROM payments_processedstripeevent ORDER BY received_at DESC LIMIT 50;" \
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c \
+  "SELECT id, event_id, event_type, received_at FROM payments_processedpaymentevent ORDER BY received_at DESC LIMIT 50;"' \
   | tee /tmp/forensic/$INCIDENT_ID/processed_events.txt
 
 # Hash MD5 des fichiers sources critiques
@@ -476,16 +490,16 @@ Chaque artefact collecté doit être accompagné de :
 
 ---
 
-### 8.2 Fraude au paiement / Webhook Stripe compromis
+### 8.2 Fraude au paiement / Webhook Hyperswitch compromis
 
-**Indicateurs :** `ProcessedStripeEvent` pour des `event_id` inconnus du dashboard Stripe ; montants incohérents ; rejets Stripe répétés.
+**Indicateurs :** alerte Grafana « Anomalie de paiement » ; `event_id` en base absents du Control Center ; « Webhook signé non confirmé par l'API Hyperswitch » dans le journal d'audit ; remboursement que personne n'a demandé ; série de paiements refusés (test de cartes, T23).
 
 **Réponse immédiate :**
-1. Vérifier l'intégrité de `STRIPE_WEBHOOK_SECRET` (rotation si doute)
-2. Consulter le dashboard Stripe : *Developers → Webhooks → Recent deliveries*
-3. Comparer les `event_id` en base avec les événements réels Stripe
-4. Désactiver temporairement l'endpoint webhook si fraude active confirmée (`STRIPE_WEBHOOK_ENABLED=false` ou désactivation dans nginx)
-5. Contacter le support Stripe
+1. Changer `HYPERSWITCH_WEBHOOK_KEY` si un faux webhook était bien signé, et `HYPERSWITCH_API_KEY` si un paiement ou un remboursement est inconnu (§5.4)
+2. Consulter le Control Center : *Operations → Payments*, *Operations → Refunds* et *Developers → Webhooks*
+3. Comparer les commandes payées et les `event_id` en base (§7.2) avec les paiements réels de Hyperswitch
+4. Si la fraude est en cours, vider `HYPERSWITCH_WEBHOOK_KEY` dans le `.env` et recréer le backend : tous les webhooks sont alors refusés et aucune commande ne passe « payée ». Vider aussi `HYPERSWITCH_API_KEY` bloque les nouveaux paiements et les remboursements
+5. Compte administrateur suspect : le désactiver (§5.4), car lui seul peut rembourser (T22, T25)
 
 ---
 
@@ -580,7 +594,7 @@ Décrire en 2-3 phrases l'incident tel qu'il a été détecté initialement.
 ## Systèmes affectés
 - [ ] Backend Django
 - [ ] Base de données PostgreSQL
-- [ ] Intégration Stripe
+- [ ] Paiement Hyperswitch
 - [ ] Frontend React
 - [ ] Pipeline CI/CD
 - [ ] Autre : ___
@@ -588,7 +602,7 @@ Décrire en 2-3 phrases l'incident tel qu'il a été détecté initialement.
 ## Données exposées
 - [ ] Aucune donnée exposée
 - [ ] Données personnelles (RGPD) → Notifier DPO
-- [ ] Données de paiement → Notifier Stripe
+- [ ] Données de paiement → Vérifier dans Hyperswitch, prévenir le processeur concerné
 - [ ] Credentials/secrets → Rotation immédiate
 
 ## Cause racine
@@ -609,7 +623,7 @@ Lister les correctifs appliqués.
 - [ ] DPO notifié le : ___
 - [ ] CNIL notifiée le : ___ (si applicable)
 - [ ] Clients notifiés le : ___ (si applicable)
-- [ ] Stripe notifié le : ___ (si applicable)
+- [ ] Processeur de paiement notifié le : ___ (si applicable)
 ```
 
 ---
@@ -661,13 +675,14 @@ Chronologie complète de la détection à la résolution.
 
 | Document | Chemin | Description |
 |----------|--------|-------------|
-| Modèle de menaces STRIDE | `docs/threat-model/THREAT_MODEL.md` | 17 menaces T01–T17, contre-mesures |
+| Modèle de menaces STRIDE | `docs/threat-model/THREAT_MODEL.md` | 32 menaces T01–T32, contre-mesures |
 | Matrice de traçabilité | `docs/threat-model/TRACEABILITY.md` | Lien menaces ↔ tests ↔ code |
 | IAM et contrôle d'accès | `docs/iam.md` | Rôles, permissions, JWT |
 | Workflow SCA | `.github/workflows/sca.yml` | pip-audit, npm audit, SBOM Syft |
 | Workflow Schemathesis | `.github/workflows/schemathesis.yml` | Fuzzing API contrat OpenAPI |
 | RGPD — Article 33 | [cnil.fr](https://www.cnil.fr/fr/la-notification-des-violations-de-donnees-personnelles) | Notification de violation de données |
-| Stripe Security | [stripe.com/docs/security](https://stripe.com/docs/security) | Bonnes pratiques sécurité Stripe |
+| Paiement Hyperswitch | `docs/securite/PAIEMENT_HYPERSWITCH.md` | Installation, clés, webhooks, vérifications |
+| Rotation des secrets | `docs/securite/ROTATION_SECRETS.md` | Procédure par secret, journal des rotations |
 
 ---
 

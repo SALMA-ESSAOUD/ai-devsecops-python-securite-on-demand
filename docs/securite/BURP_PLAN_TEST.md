@@ -37,8 +37,9 @@ print('Comptes prêts')
 "
 ```
 
-> Chaque connexion compte dans le rate limit (5 requêtes / 15 min par IP et par worker) :
-> faire le test 20 en dernier, ou redémarrer le backend avant (`docker compose restart backend`).
+> Chaque connexion compte dans le rate limit (5 requêtes / 15 min par IP, compteur commun aux workers et conservé
+> au redémarrage) : faire le test 20 en dernier. Pour remettre le compteur à zéro sur une pile de test :
+> `docker compose exec backend python manage.py shell -c "from django.core.cache import cache; cache.clear()"`.
 
 ### 1.3 Récupérer les tokens JWT
 

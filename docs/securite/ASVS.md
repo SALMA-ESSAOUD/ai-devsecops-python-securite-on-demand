@@ -8,17 +8,18 @@ exigence y porte un statut (Pass, Fail, N/A), la preuve et le membre de l'équip
 concerné.
 
 **Périmètre** : niveau 1, les 70 exigences minimales attendues de toute
-application web. Évalué le 2026-12-24 sur le code de `main` (et la PR 122 pour
-le mobile), les tests en CI et les contrôles du staging du 2026-12-20.
+application web. Évalué le 2026-12-24, puis mis à jour le 2026-12-26 sur le code
+de `main` (commit `554891c`), les tests en CI et une pile Docker montée avec
+l'overlay HTTPS.
 
 ## Résultat
 
 | | Nombre |
 |---|---|
-| Pass | 55 |
-| Fail | 5 |
+| Pass | 58 |
+| Fail | 2 |
 | N/A (fonction absente de l'application) | 10 |
-| **Taux de conformité** (Pass / exigences applicables) | **55/60 = 92 %** |
+| **Taux de conformité** (Pass / exigences applicables) | **58/60 = 97 %** |
 
 Les N/A ne sont pas des oublis : l'application n'a ni XML, ni éditeur HTML, ni
 WebSocket, ni cookie, et elle n'est pas un serveur d'autorisation OAuth (le SSO
@@ -33,21 +34,24 @@ SCA en CI).
 
 | Exigence | Écart | Porteur | Correctif proposé |
 |---|---|---|---|
-| V3.4.1 | HSTS configuré dans settings/prod.py (1 an) mais absent des réponses du staging (contrôle du 2026-12-20). À ajouter dans nginx du staging (max-age=31536000). | P4 | Ajouter `Strict-Transport-Security: max-age=31536000` dans le nginx du staging |
-| V4.1.1 | JSON de l'API correct (application/json) mais les pages HTML sont servies en text/html sans charset. Correctif : directive « charset utf-8; » dans nginx.conf.template. | P4 | `charset utf-8;` dans `nginx.conf.template` |
-| V6.2.4 | Partiel. Les 20 000 mots de passe courants de Django et leurs variantes (« Password1234! ») sont refusés (auth/validateurs.py, PR 131), mais cette liste compte peu de mots de passe d'au moins 12 caractères : l'exigence en demande 3 000 conformes à notre règle. | P1 | Comparer à une liste de mots de passe compromis d'au moins 12 caractères |
-| V12.1.1 | Non vérifiable : la configuration TLS du staging n'est pas dans le dépôt et le staging était éteint le 2026-12-24. À contrôler (testssl.sh) dès qu'il est rallumé : TLS 1.2 et 1.3 seulement. | P4 | Passer testssl.sh sur le staging rallumé |
-| V12.2.1 | https://56-228-156-249.sslip.io répond en HTTPS et http redirige en 301, mais le port 8080 reste ouvert en HTTP sur le staging et les sous-domaines sdk./api. renvoient 502 (contrôle du 2026-12-20). | P4 | Fermer le port 8080 au public (ou le rediriger vers HTTPS) ; corriger les 502 des sous-domaines |
+| V4.1.1 | JSON de l'API correct (application/json) mais les pages HTML sont servies en text/html sans charset (revérifié le 2026-12-26). | P4 | `charset utf-8;` dans `nginx.conf.template` |
+| V6.2.4 | Mots de passe courants refusés, mais la liste de Django ne contient que 187 entrées de 12 caractères ou plus, notre longueur minimale ; l'exigence en demande au moins 3 000. | P1 | Ajouter une liste de mots de passe compromis de 12 caractères et plus à `MotDePasseCourant` |
 
-La première évaluation (2026-12-24) comptait onze écarts. La PR 131 de P1, fusionnée
-le 2026-12-25, en a corrigé six : V6.1.1, V6.2.2, V6.2.3, V6.2.5, V7.4.1 et V14.2.1.
-V6.2.4 n'est corrigé qu'en partie et reste donc « Fail ». Les quatre autres écarts
-concernent le staging et nginx (P4).
+### Écarts corrigés depuis la première évaluation
 
-La grille détaillée de P1 (`docs/asvs/ASVS-5.0_P1.xlsx`, niveaux 1 à 3) est plus
-sévère sur quatre exigences notées Pass ici : V7.2.4, V16.2.1, V16.2.4 et V16.3.1.
-Elle y demande aussi l'identité dans les journaux techniques, un format commun à
-nginx et gunicorn, et la fermeture de la session précédente à la connexion.
+La première évaluation (2026-12-24) comptait 49 Pass sur 60. Neuf écarts ont
+été corrigés puis revérifiés le 2026-12-26 :
+
+- **P1** (PR 131) : V6.1.1, V6.2.2, V6.2.3, V6.2.5, V7.4.1 et V14.2.1 ;
+- **P4** (HTTPS du staging, PR 133 et suivantes) : V3.4.1, V12.1.1 et V12.2.1.
+
+### Différences avec la grille de P1
+
+La grille de P1 (`docs/asvs/ASVS-5.0_P1.xlsx`, niveaux 1 à 3) est plus sévère sur
+quatre exigences notées Pass ici : V7.2.4, V16.2.1, V16.2.4 et V16.3.1. Elle
+demande aussi la fermeture de la session précédente à la connexion, l'identité
+dans les journaux techniques, un format commun à nginx et gunicorn, et la trace
+des codes MFA refusés à l'activation.
 
 ## Détail par chapitre
 
@@ -80,7 +84,7 @@ nginx et gunicorn, et la fermeture de la session précédente à la connexion.
 | V3.2.1 | Pass | Réponses /api/ : CSP default-src 'none' + nosniff (infra/nginx/nginx.conf.template) ; rapports PDF servis en Content-Disposition: attachment (rapports/views.py). | P4/P3 |
 | V3.2.2 | Pass | Rendu React (textContent) partout ; aucun innerHTML. | P1/P3 |
 | V3.3.1 | N/A | L'application n'utilise pas de cookie : jetons JWT envoyés dans l'en-tête Authorization (cookies Secure prévus dans settings/prod.py si l'admin Django est un jour activé). | - |
-| V3.4.1 | Fail | HSTS configuré dans settings/prod.py (1 an) mais absent des réponses du staging (contrôle du 2026-12-20). À ajouter dans nginx du staging (max-age=31536000). | P4 |
+| V3.4.1 | Pass | HSTS max-age=31536000 posé par nginx sur le site, l'API et le SDK (infra/nginx/nginx-https.conf.template) ; contre-test du 2026-12-26 sur la pile Docker avec l'overlay HTTPS : en-tête présent sur / et /api/. | P4 |
 | V3.4.2 | Pass | Aucun en-tête Access-Control-Allow-Origin : pas de CORS ouvert (pas de django-cors-headers). | Tous |
 | V3.5.1 | Pass | Fonctions sensibles appelables seulement avec l'en-tête Authorization: Bearer (non « CORS-safelisted ») : une requête intersite forgée ne peut pas le poser. Pas de cookie de session. | P1 |
 | V3.5.2 | Pass | Même raison : l'en-tête Authorization impose une pré-requête CORS, que l'API ne valide pour aucune origine étrangère. | P1 |
@@ -106,16 +110,16 @@ nginx et gunicorn, et la fermeture de la session précédente à la connexion.
 
 | Exigence | Statut | Preuve | Porteur |
 |---|---|---|---|
-| V6.1.1 | Pass | docs/iam.md, section « Mots de passe et sessions » : seuils, durées et risque de blocage volontaire d'un compte documentés (PR 131). | P1 |
-| V6.2.1 | Pass | Minimum de 12 caractères, maximum de 128 (AUTH_PASSWORD_VALIDATORS, auth/validateurs.py) ; test_asvs_p1.py::test_mot_de_passe_refuse. | P1 |
-| V6.2.2 | Pass | Changement depuis la page Profil, POST /api/auth/mot-de-passe/ ; test_asvs_p1.py::test_changer_ferme_les_autres_sessions_et_garde_celle_ci (PR 131). | P1 |
-| V6.2.3 | Pass | Mot de passe actuel et nouveau exigés ; test_asvs_p1.py::test_changer_exige_le_mot_de_passe_actuel (PR 131). | P1 |
-| V6.2.4 | Fail | Partiel. Les 20 000 mots de passe courants de Django et leurs variantes (« Password1234! ») sont refusés (auth/validateurs.py, PR 131), mais cette liste compte peu de mots de passe d'au moins 12 caractères : l'exigence en demande 3 000 conformes à notre règle. | P1 |
-| V6.2.5 | Pass | Aucune règle de composition : une phrase sans majuscule ni chiffre est acceptée ; test_asvs_p1.py::test_mot_de_passe_long_sans_composition_accepte (PR 131). | P1 |
+| V6.1.1 | Pass | docs/iam.md, « Mots de passe et sessions » : seuils, durées et blocage volontaire d'un compte documentés. Risque accepté : blocage de 15 min, sessions ouvertes conservées, alerte Grafana. | P1 |
+| V6.2.1 | Pass | Minimum de 12 caractères, maximum 128 (AUTH_PASSWORD_VALIDATORS, settings/base.py) ; test_asvs_p1.py::test_mot_de_passe_refuse. | P1 |
+| V6.2.2 | Pass | Changement depuis le profil : POST /api/auth/mot-de-passe/ (auth/views.py, web/src/pages/ChangementMotDePasse.tsx) ; test_asvs_p1.py::test_changer_ferme_les_autres_sessions_et_garde_celle_ci. | P1 |
+| V6.2.3 | Pass | Mot de passe actuel et nouveau exigés ; les erreurs comptent dans le verrouillage du compte ; test_asvs_p1.py::test_changer_exige_le_mot_de_passe_actuel. | P1 |
+| V6.2.4 | Fail | Partiel : liste de Django (près de 20 000 mots de passe courants) et variantes simples refusées (auth/validateurs.py), mais seuls 187 d'entre eux font 12 caractères ou plus ; l'exigence demande au moins 3 000 mots de passe conformes à notre règle de longueur. | P1 |
+| V6.2.5 | Pass | Aucune règle de composition : PASSWORD_PATTERN retiré, une phrase sans majuscule ni chiffre est acceptée ; test_asvs_p1.py::test_mot_de_passe_long_sans_composition_accepte. | P1 |
 | V6.2.6 | Pass | Champs type=password (web/src/pages/Connexion.tsx, Inscription.tsx ; secureTextEntry sur mobile). | P1 |
 | V6.2.7 | Pass | Coller autorisé, autoComplete current-password / new-password pour les gestionnaires de mots de passe. | P1 |
 | V6.2.8 | Pass | Vérification Django check_password avec Argon2, sans troncature ni changement de casse. | P1 |
-| V6.3.1 | Pass | Throttle DRF par IP + verrouillage par compte, conformes à la documentation ; test_auth.py::test_connexion_rate_limit, test_auth_mfa_verrouillage.py ; rejoué sous Burp (test 20, 429 à la 6e tentative). | P1 |
+| V6.3.1 | Pass | Throttle DRF par IP + verrouillage par compte, conformes à la documentation ; test_auth.py::test_connexion_rate_limit, test_auth_mfa_verrouillage.py ; contre-test du 2026-12-26 (BURP_RAPPORT.md, tests 20 à 20d : 429 à la 6e tentative, non contournable par X-Forwarded-For). | P1 |
 | V6.3.2 | Pass | Aucun compte par défaut : le rôle admin n'est jamais donné à l'inscription et se crée en ligne de commande (T25). Les comptes @test.local ne servent qu'aux tests locaux. | P1 |
 | V6.4.1 | Pass | Pas de mot de passe initial généré. Jetons de réinitialisation HMAC-SHA256, valables 15 min, invalidés dès que le mot de passe change (auth/tokens.py). | P1 |
 | V6.4.2 | Pass | Ni indice de mot de passe ni question secrète. | P1 |
@@ -128,7 +132,7 @@ nginx et gunicorn, et la fermeture de la session précédente à la connexion.
 | V7.2.2 | Pass | Jetons JWT signés, générés à chaque connexion (SimpleJWT) ; aucune clé statique. | P1 |
 | V7.2.3 | N/A | Jetons autoportés (JWT), pas de jetons de référence. | - |
 | V7.2.4 | Pass | Nouvelle paire de jetons à chaque connexion et après le code MFA ; rotation du refresh à chaque renouvellement (ROTATE_REFRESH_TOKENS). | P1 |
-| V7.4.1 | Pass | La déconnexion ferme la session (claim sid, SessionRevoquee) : accès et refresh refusés aussitôt ; test_asvs_p1.py::test_deconnexion_refuse_aussitot_le_jeton_d_acces (PR 131). | P1 |
+| V7.4.1 | Pass | La déconnexion ferme la session (SessionRevoquee, auth/authentification.py) : jeton d'accès et refresh refusés aussitôt ; test_asvs_p1.py::test_deconnexion_refuse_aussitot_le_jeton_d_acces. | P1 |
 | V7.4.2 | Pass | is_active = False refuse immédiatement accès et refresh (CHECK_USER_IS_ACTIVE) ; test_menaces_automatisees.py::test_t27_compte_desactive_perd_jeton_acces_et_refresh. | P1 |
 
 ### V8. Autorisation
@@ -171,8 +175,8 @@ nginx et gunicorn, et la fermeture de la session précédente à la connexion.
 
 | Exigence | Statut | Preuve | Porteur |
 |---|---|---|---|
-| V12.1.1 | Fail | Non vérifiable : la configuration TLS du staging n'est pas dans le dépôt et le staging était éteint le 2026-12-24. À contrôler (testssl.sh) dès qu'il est rallumé : TLS 1.2 et 1.3 seulement. | P4 |
-| V12.2.1 | Fail | https://56-228-156-249.sslip.io répond en HTTPS et http redirige en 301, mais le port 8080 reste ouvert en HTTP sur le staging et les sous-domaines sdk./api. renvoient 502 (contrôle du 2026-12-20). | P4 |
+| V12.1.1 | Pass | ssl_protocols TLSv1.2 TLSv1.3 sur les trois serveurs HTTPS (nginx-https.conf.template) ; contre-test du 2026-12-26 sur la pile Docker avec l'overlay HTTPS : TLS 1.0 et 1.1 refusés, 1.2 et 1.3 acceptés (openssl s_client). | P4 |
+| V12.2.1 | Pass | Site, API et SDK en HTTPS, port 80 limité à la redirection 301 ; port 8080 publié sur 127.0.0.1 seulement (docker-compose.https.yml), fermé de l'extérieur. Limite : Grafana (3000) reste en HTTP, ouvert à la seule adresse de l'opérateur (infra/terraform-aws). | P4 |
 | V12.2.2 | Pass | Certificat Let's Encrypt public, valide jusqu'au 2027-03-19 (contrôle du 2026-12-20). | P4 |
 
 ### V13. Configuration
@@ -185,8 +189,8 @@ nginx et gunicorn, et la fermeture de la session précédente à la connexion.
 
 | Exigence | Statut | Preuve | Porteur |
 |---|---|---|---|
-| V14.2.1 | Pass | Jetons d'API dans l'en-tête ; secret de paiement mobile (T28) et jeton de réinitialisation dans le fragment, jamais envoyés au serveur ; test_asvs_p1.py::test_jeton_de_reinitialisation_dans_le_fragment (PR 131). | P1 |
-| V14.3.1 | Pass | Déconnexion : jetons effacés du localStorage (web/src/api.ts clearTokens) et du stockage sécurisé du téléphone, même hors ligne (mobile/src/auth/api.ts). | P1 |
+| V14.2.1 | Pass | Jetons d'API dans l'en-tête ; secret de paiement mobile (T28) et jeton de réinitialisation dans le fragment (#), jamais envoyé au serveur ; test_asvs_p1.py::test_jeton_de_reinitialisation_dans_le_fragment. | P1 |
+| V14.3.1 | Pass | Déconnexion : jetons effacés du sessionStorage (web/src/api.ts clearTokens), vidé aussi à la fermeture de l'onglet, et du stockage sécurisé du téléphone, même hors ligne (mobile/src/auth/api.ts). | P1 |
 
 ### V15. Code et architecture
 
@@ -220,7 +224,8 @@ le 2026-12-24 :
 
 Le 2026-12-25, T32 a été corrigé à son tour : nginx retire de la page du SDK
 Hyperswitch le pixel de télémétrie qui recevait le `client_secret`, et le
-bloque par CSP (V14.2.3).
+bloque par CSP (V14.2.3). Le même jour, la PR 131 de P1 a rendu le journal
+d'audit non modifiable en base (V16.4.2).
 
 | Chapitre | Pass | Fail |
 |---|---|---|
@@ -235,8 +240,9 @@ bloque par CSP (V14.2.3).
 |---|---|---|
 | V16.4.3 | Journaux restés sur l'hôte des conteneurs ; pas d'envoi vers un système séparé (Loki ou autre). Seules les métriques partent vers Prometheus/Grafana. | P4 |
 
-T32 (V14.2.3) et l'immuabilité du journal d'audit (V16.4.2, PR 131) sont corrigés
-depuis le 2026-12-25 ; l'envoi des journaux vers un système séparé relève de P4.
+T32 (V14.2.3) et l'immuabilité du journal d'audit (V16.4.2, déclencheur
+PostgreSQL de la PR 131) sont corrigés depuis le 2026-12-25 ; l'envoi des
+journaux vers un système séparé relève de P4.
 
 ### Détail du niveau 2
 
@@ -262,7 +268,7 @@ depuis le 2026-12-25 ; l'envoi des journaux vers un système séparé relève de
 | V14.2.3 | Pass | Sur le staging, nginx devant le SDK Hyperswitch retire le pixel static.scarf.sh (sub_filter) et pose une CSP img-src sans scarf ; test Chromium tests-navigateur/test_t32_pixel_scarf.py (T32). Limite : pile locale de développement sans nginx devant le SDK. | P2 |
 | V14.2.4 | Pass | Contrôles appliqués : chiffrement AES-GCM des rapports, filtre FiltreDonneesSensibles sur tous les journaux, purge de l'audit à 90 jours (purger_journal_audit), accès à l'audit réservé aux admins. | P2/P1 |
 | V14.3.2 | Pass | Cache-Control: no-store sur toutes les réponses /api/ (infra/nginx/nginx.conf.template), dont le client_secret ; vérifié en local le 2026-12-24. | P2/P4 |
-| V14.3.3 | Pass | sessionStorage du web : uniquement les jetons de session (exception admise), effacés à la fermeture de l'onglet ; mobile : jetons dans le Keystore. | P1 |
+| V14.3.3 | Pass | sessionStorage du web : uniquement les jetons de session (exception admise) ; mobile : jetons dans le Keystore. | P1 |
 
 #### V15. Code et architecture
 
@@ -294,7 +300,7 @@ depuis le 2026-12-25 ; l'envoi des journaux vers un système séparé relève de
 | V16.3.3 | Pass | Tentatives de contournement journalisées : webhooks à signature invalide, refus anti-fraude, paiements échoués (PAIEMENT_ECHEC). | P2 |
 | V16.3.4 | Pass | Erreurs inattendues et pannes de Hyperswitch journalisées (« Hyperswitch injoignable », HTTP 5xx) ; alertes Grafana. | P2 |
 | V16.4.1 | Pass | json.dumps échappe retours à la ligne et caractères de contrôle : pas d'injection de ligne de journal. | Tous |
-| V16.4.2 | Pass | Journal en ajout seul imposé par un déclencheur PostgreSQL (migration audit 0003) ; lecture réservée aux admins avec MFA ; test_asvs_p1.py::test_audit_ni_modifiable_ni_supprimable (PR 131). Réserve : le propriétaire de la table peut désactiver le déclencheur. | P1/P4 |
+| V16.4.2 | Pass | Journal d'audit en ajout seul imposé par un déclencheur PostgreSQL (audit/migrations/0003_journal_ajout_seul.py), purge possible après 30 jours seulement ; lecture réservée aux admins avec MFA ; test_asvs_p1.py::test_audit_ni_modifiable_ni_supprimable. Limite : le propriétaire de la table peut désactiver le déclencheur. | P1 |
 | V16.4.3 | Fail | Journaux restés sur l'hôte des conteneurs ; pas d'envoi vers un système séparé (Loki ou autre). Seules les métriques partent vers Prometheus/Grafana. | P4 |
 | V16.5.1 | Pass | Message générique sur toute erreur 500 (secure_exception_handler) ; DEBUG=False. | P1 |
 | V16.5.2 | Pass | Hyperswitch indisponible : délai de 10 s, réponse 503 neutre au client, webhook renvoyé plus tard (T24, test_creation_paiement_service_indisponible). | P2 |
