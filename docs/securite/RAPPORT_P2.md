@@ -336,7 +336,7 @@ J'ai évalué l'application avec la version 5.0 (`ASVS.md` et le fichier Excel),
 
 | Périmètre | Première évaluation (24 décembre) | Au 26 décembre |
 | --- | --- | --- |
-| Niveau 1, toute l'application (60 exigences applicables) | 49, soit 82 % | **58, soit 97 %** |
+| Niveau 1, toute l'application (60 exigences applicables) | 49, soit 82 % | **60, soit 100 %** |
 | Niveau 2, chapitres liés au paiement (40 exigences) | 31, soit 78 % | **39, soit 97,5 %** |
 
 Dans ma partie, l'ASVS m'a fait corriger des points que ni ZAP ni Burp n'avaient vus. Le client Hyperswitch aurait
@@ -345,8 +345,7 @@ L'appel au modèle du chatbot n'avait pas de délai maximal (PR 123). J'ai aussi
 l'inventaire des journaux et la liste des fonctions coûteuses. Hind et Salma Essaoud ont corrigé les écarts de leurs
 parties.
 
-Il reste trois écarts, hors de ma partie : le charset des pages HTML (V4.1.1), la liste des mots de passe interdits
-de 12 caractères et plus (V6.2.4), et l'envoi des journaux vers un système séparé (V16.4.3, niveau 2).
+Il reste un écart de niveau 2, hors de ma partie : l'envoi des journaux vers un système séparé (V16.4.3).
 
 ### 4.4 L'application mobile : OWASP Mobile et MobSF
 
