@@ -25,6 +25,10 @@ name: CD — Déploiement staging
 #   STAGING_USER     — azureuser
 #   STAGING_SSH_KEY  — clé privée SSH (contenu de ~/.ssh/id_ed25519, ne jamais la mettre dans Git)
 #
+# SSH : le port 22 de la VM n'est pas limite a une seule adresse, car les
+# runners GitHub ont des IP dynamiques. Choix documente : cle SSH dediee
+# en secret GitHub, authentification par cle uniquement. Alternative
+# future : runner auto-heberge ou bastion a IP fixe.
 # pull_request_target n'est JAMAIS utilisé.
 
 on:
@@ -92,6 +96,14 @@ jobs:
             exit 1
           fi
           precedent=$(git rev-parse HEAD)
+          retour_arriere() {
+            echo "Echec du deploiement, retour arriere vers $precedent"
+            git checkout "$precedent" || true
+            docker compose "${compose_files[@]}" up -d --build || true
+            docker compose "${compose_files[@]}" up -d --no-deps --force-recreate nginx || true
+            git checkout main || true
+          }
+          trap retour_arriere ERR
           git pull origin main
           # Le .env de staging est déjà sur la VM (créé une fois à la main,
           # jamais committé). On ne l'écrase pas.
