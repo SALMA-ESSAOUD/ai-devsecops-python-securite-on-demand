@@ -1,9 +1,9 @@
 # Scénario d'incident de sécurité — SecOnDemand (Tâche 4.3)
 
-> **Version :** 1.1  
-> **Date :** 2026-12-06 (exécution : 2026-12-18)  
+> **Version :** 1.2  
+> **Date :** 2026-12-06 (exécutions : 2026-12-18 et 2026-12-26)  
 > **Auteur :** P2 (Imane Arrach)  
-> **Statut :** Exécuté le 2026-12-18 sur la stack locale (commit bfcc939)  
+> **Statut :** Exécuté le 2026-12-18 sur la stack locale (commit bfcc939) ; attaque rejouée le 2026-12-26 pour les captures Grafana  
 > **Référence :** `docs/securite/INCIDENT_RESPONSE.md`
 
 ---
@@ -61,6 +61,9 @@ située **entre la 6e et la 11e**.
 > compteur dans le cache `LocMemCache`, propre à chaque processus. Le backend tourne avec
 > **2 workers gunicorn** : chaque worker compte ses propres 5 requêtes, donc jusqu'à 10
 > requêtes peuvent passer avant le blocage. Une connexion réussie juste avant compte aussi.
+>
+> **Depuis la PR 48**, le cache est partagé entre les workers : le 429 arrive dès la 6e tentative
+> (vérifié le 2026-12-26).
 
 ### 1.3 Vérifier la détection dans les logs
 
@@ -210,7 +213,7 @@ curl -s http://localhost:8080/api/health/ | python3 -c "import sys,json; print(j
 | Métriques visibles dans Grafana | ☒ Oui ☐ Non — mais sous-estimées (4 échecs comptés sur 11) |
 | Health check nominal après incident | ☒ Oui ☐ Non — `{"status":"ok"}` |
 
-- [ ] **Preuves : captures Grafana à joindre par Imane** (panneau « Tentatives de connexion » pendant l'attaque)
+- [x] **Preuves : captures Grafana** (2026-12-26), voir « Nouvelle exécution » ci-dessous. Le tableau ci-dessus décrit l'exécution du 2026-12-18.
 
 ---
 
@@ -264,6 +267,33 @@ Sorties brutes complètes : `.agents/incident-4.3-sorties.txt` (fichier local no
 
 ---
 
+## Nouvelle exécution (2026-12-26) : captures Grafana
+
+La phase 1.2 a été rejouée sur la stack locale (port 8088) de 16:10:33 à 16:11:19 UTC, avec le compte
+`victime@test.local`. Le tableau de bord provisionné du projet a été ouvert dans une instance Grafana temporaire, en
+lecture seule, reliée au même Prometheus. L'image du backend datait du 2026-12-20.
+
+| Mesure | Résultat |
+|--------|----------|
+| Tentatives 1 à 5 | 400 `Identifiants incorrects.` |
+| Tentatives 6 à 12 | 429, bloquées par la limite de connexion |
+| `secondemand_auth_login_total{result="echec"}` | 5 : tous les échecs traités sont comptés (4 sur 11 le 2026-12-18) |
+| `increase(secondemand_auth_login_total[5m])` | environ 5,2 (Prometheus extrapole, d'où la valeur non entière) |
+| Alerte « Bourrage d'identifiants (T01) » | **Non déclenchée** |
+
+![Panneau « Tentatives de connexion » pendant l'attaque](incident-4.3/captures/grafana-tentatives-connexion.png)
+
+![Tableau de bord SecOnDemand pendant l'attaque](incident-4.3/captures/grafana-tableau-de-bord.png)
+
+La courbe 429 reste à 0 alors que 7 requêtes ont été bloquées : elles sont toutes arrivées entre deux lectures de
+Prometheus, qui ne voit donc pas d'augmentation. Le compteur brut vaut bien 7.
+
+**Pourquoi l'alerte ne s'est pas déclenchée :** elle demande plus de 10 échecs en 5 minutes, et les requêtes bloquées
+en 429 ne sont pas comptées. Une seule adresse IP, arrêtée après 5 échecs, ne peut donc pas l'atteindre. L'alerte vise
+une attaque répartie sur plusieurs adresses (écart 7).
+
+---
+
 ## Retour d'expérience et actions correctives
 
 | # | Écart constaté | Menace | Propriétaire proposé | Action |
@@ -274,6 +304,7 @@ Sorties brutes complètes : `.agents/incident-4.3-sorties.txt` (fichier local no
 | 4 | Double écriture d'audit des échecs (`apps/audit/signals.py` + `apps/auth/views.py:83`) ; requêtes bloquées en 429 non journalisées | T01 | P1 | Garder une seule écriture par échec ; journaliser les 429 |
 | 5 | Métriques par worker (`prometheus_client` sans mode multiprocess) : 4 échecs comptés sur 11 ; aucun compteur des 429 | T01 | P1 | Mode multiprocess Prometheus (`PROMETHEUS_MULTIPROC_DIR`) + compteur des 429 |
 | 6 | Healthcheck du conteneur `web` en échec (`wget: can't connect to remote host: Connection refused`), alors que le front répond | — | P4 | Corriger le port/la commande du healthcheck |
+| 7 | Une attaque depuis une seule IP est bloquée, mais ne déclenche aucune alerte : les 429 ne sont pas comptés (constaté le 2026-12-26) | T01 | P1 | Compter les connexions bloquées en 429 et les inclure dans l'alerte T01 |
 
 ---
 
