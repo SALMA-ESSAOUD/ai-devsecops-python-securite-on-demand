@@ -20,8 +20,60 @@ jobs:
         run: |
           npx expo prebuild --platform android --no-install
           cd android && ./gradlew assembleRelease
-      - name: MobSF scan
+      # MobSF (OWASP Mobile M7) : analyse statique de l'APK release.
+      # La clé API est éphémère, générée dans le job : MobSF n'écoute que
+      # sur le runner (127.0.0.1), aucun secret GitHub n'est nécessaire.
+      # Le job échoue si l'upload ou le scan échoue. Les résultats ne
+      # bloquent pas encore : le tri doit d'abord être documenté dans
+      # docs/securite/OWASP_MOBILE.md, ensuite on mettra un seuil.
+      - name: MobSF scan de l'APK
         run: |
-          docker run --rm -p 8000:8000 opensecurity/mobile-security-framework-mobsf:latest &
-          sleep 30
-          echo "MobSF démarré, upload APK via API avec MOBSF_API_KEY en secret GitHub"
+          set -euo pipefail
+          APK=$(find android/app/build/outputs/apk/release -name '*.apk' | head -n 1)
+          if [ -z "$APK" ]; then echo "APK release introuvable"; exit 1; fi
+          echo "APK analysé : $APK"
+          MOBSF_API_KEY=$(openssl rand -hex 32)
+          echo "::add-mask::$MOBSF_API_KEY"
+          docker run -d --name mobsf -p 127.0.0.1:8000:8000 \
+            -e MOBSF_API_KEY="$MOBSF_API_KEY" \
+            opensecurity/mobile-security-framework-mobsf:latest
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8000/ > /dev/null 2>&1; then break; fi
+            if [ "$i" = "60" ]; then echo "MobSF ne répond pas"; docker logs mobsf; exit 1; fi
+            sleep 5
+          done
+          mkdir -p mobsf-report
+          curl -fsS -F "file=@$APK" -H "Authorization: $MOBSF_API_KEY" \
+            http://127.0.0.1:8000/api/v1/upload > mobsf-report/upload.json
+          HASH=$(python3 -c "import json;print(json.load(open('mobsf-report/upload.json'))['hash'])")
+          SCAN_TYPE=$(python3 -c "import json;print(json.load(open('mobsf-report/upload.json'))['scan_type'])")
+          FILE_NAME=$(python3 -c "import json;print(json.load(open('mobsf-report/upload.json'))['file_name'])")
+          curl -fsS --max-time 900 -X POST \
+            --data-urlencode "scan_type=$SCAN_TYPE" \
+            --data-urlencode "file_name=$FILE_NAME" \
+            --data-urlencode "hash=$HASH" \
+            -H "Authorization: $MOBSF_API_KEY" \
+            http://127.0.0.1:8000/api/v1/scan > mobsf-report/scan.json
+          curl -fsS --max-time 300 -X POST \
+            --data-urlencode "hash=$HASH" \
+            -H "Authorization: $MOBSF_API_KEY" \
+            http://127.0.0.1:8000/api/v1/report_json > mobsf-report/report.json
+          curl -fsS --max-time 300 -X POST \
+            --data-urlencode "hash=$HASH" \
+            -H "Authorization: $MOBSF_API_KEY" \
+            http://127.0.0.1:8000/api/v1/download_pdf -o mobsf-report/report.pdf
+          python3 - <<'PY'
+          import json
+          r = json.load(open('mobsf-report/report.json'))
+          print('MobSF security_score :', r.get('security_score'))
+          print('MobSF appsec :', r.get('appsec'))
+          PY
+          docker rm -f mobsf > /dev/null
+      - name: Artefact rapport MobSF
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobsf-report
+          path: mobile/mobsf-report/
+          retention-days: 14
+          if-no-files-found: warn
