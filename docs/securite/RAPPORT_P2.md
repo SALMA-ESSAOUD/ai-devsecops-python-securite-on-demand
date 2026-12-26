@@ -491,7 +491,7 @@ Chaque pull request passe une vingtaine de vérifications avant de pouvoir être
 - images Docker (Trivy) ;
 - infrastructure (Checkov) ;
 - contrats d'API (Schemathesis) ;
-- tests du serveur (584 au 26 décembre) ;
+- tests du serveur (595 au 26 décembre) ;
 - revue IA.
 
 Deux workflows s'ajoutent quand les fichiers concernés changent : l'application mobile (60 tests, build Android et
