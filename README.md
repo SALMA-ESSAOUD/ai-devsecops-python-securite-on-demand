@@ -121,7 +121,7 @@ ai-devsecops-python-securite-on-demand/
 │       └── nginx.conf              # Reverse proxy · X-Frame-Options · nosniff · Referrer-Policy
 │
 ├── docs/
-│   └── threat-model/               # Modèle de menaces STRIDE v0.8 (32 menaces · T01–T32)
+│   └── threat-model/               # Modèle de menaces STRIDE v0.9 (32 menaces · T01–T32)
 │
 ├── .github/
 │   ├── workflows/
@@ -235,7 +235,7 @@ push / pull_request
 
 ### Modèle de menaces
 
-Le modèle de menaces (méthode STRIDE, v0.8) est versionné dans [`docs/threat-model/`](docs/threat-model/) : **32 menaces (T01 à T32)**, chacune reliée à sa contre-mesure et à son test dans la [matrice de traçabilité](docs/threat-model/TRACEABILITY.md).
+Le modèle de menaces (méthode STRIDE, v0.9) est versionné dans [`docs/threat-model/`](docs/threat-model/) : **32 menaces (T01 à T32)**, chacune reliée à sa contre-mesure et à son test dans la [matrice de traçabilité](docs/threat-model/TRACEABILITY.md).
 
 | Catégorie STRIDE | Usurpation | Falsification | Répudiation | Divulgation | Déni de service | Élévation de privilège | Total |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
