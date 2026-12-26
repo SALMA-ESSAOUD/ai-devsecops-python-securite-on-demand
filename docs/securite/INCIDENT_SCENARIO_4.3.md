@@ -1,6 +1,6 @@
 # Scénario d'incident de sécurité — SecOnDemand (Tâche 4.3)
 
-> **Version :** 1.2  
+> **Version :** 1.3 (écarts 2 à 6 mis à jour)  
 > **Date :** 2026-12-06 (exécutions : 2026-12-18 et 2026-12-26)  
 > **Auteur :** P2 (Imane Arrach)  
 > **Statut :** Exécuté le 2026-12-18 sur la stack locale (commit bfcc939) ; attaque rejouée le 2026-12-26 pour les captures Grafana  
@@ -299,11 +299,11 @@ une attaque répartie sur plusieurs adresses (écart 7).
 | # | Écart constaté | Menace | Propriétaire proposé | Action |
 |---|----------------|--------|----------------------|--------|
 | 1 | Échec de connexion renvoyé en **400** et non 401 (document faux) | T01 | P2 (doc) | Corrigé dans ce document (v1.1) |
-| 2 | Cache `LocMemCache` par worker : 429 entre la 6e et la 11e tentative, connexion acceptée pendant le blocage, compteur remis à zéro au redémarrage | T01 | P4 (`config/settings`, infra) | Cache Redis partagé pour le rate limiting |
-| 3 | **Contournement du rate limiting** en changeant `X-Forwarded-For` : la clé du throttle est la chaîne XFF fournie par le client (`NUM_PROXIES` non défini, nginx conserve la valeur du client) ; l'IP falsifiée est aussi écrite dans le journal d'audit | T01 | P4 (nginx), P1 (`apps/auth`) | `NUM_PROXIES = 1` dans `REST_FRAMEWORK`, ou `proxy_set_header X-Forwarded-For $remote_addr;` dans nginx. La PR P1 de verrouillage par compte (commit `6e15015`, branche `feat/p1-mfa-verrouillage-supervision`, non fusionnée) atténuerait ce contournement |
-| 4 | Double écriture d'audit des échecs (`apps/audit/signals.py` + `apps/auth/views.py:83`) ; requêtes bloquées en 429 non journalisées | T01 | P1 | Garder une seule écriture par échec ; journaliser les 429 |
-| 5 | Métriques par worker (`prometheus_client` sans mode multiprocess) : 4 échecs comptés sur 11 ; aucun compteur des 429 | T01 | P1 | Mode multiprocess Prometheus (`PROMETHEUS_MULTIPROC_DIR`) + compteur des 429 |
-| 6 | Healthcheck du conteneur `web` en échec (`wget: can't connect to remote host: Connection refused`), alors que le front répond | — | P4 | Corriger le port/la commande du healthcheck |
+| 2 | Cache `LocMemCache` par worker : 429 entre la 6e et la 11e tentative, connexion acceptée pendant le blocage, compteur remis à zéro au redémarrage | T01 | P4 (`config/settings`, infra) | Corrigé : cache partagé en base (`DatabaseCache`), commun à tous les workers (PR 48) |
+| 3 | **Contournement du rate limiting** en changeant `X-Forwarded-For` : la clé du throttle est la chaîne XFF fournie par le client (`NUM_PROXIES` non défini, nginx conserve la valeur du client) ; l'IP falsifiée est aussi écrite dans le journal d'audit | T01 | P4 (nginx), P1 (`apps/auth`) | Corrigé : `NUM_PROXIES` dans `REST_FRAMEWORK` et pour le journal d'audit, verrouillage par compte (PR 48, puis PR 138 pour le HTTPS) ; test Burp 20b conforme |
+| 4 | Double écriture d'audit des échecs (`apps/audit/signals.py` + `apps/auth/views.py:83`) ; requêtes bloquées en 429 non journalisées | T01 | P1 | Corrigé pour la double écriture : une seule entrée par échec (`apps/audit/signals.py`). Les 429 par IP ne sont pas dans le journal d'audit, mais ils sont comptés dans Prometheus (voir l'écart 7) |
+| 5 | Métriques par worker (`prometheus_client` sans mode multiprocess) : 4 échecs comptés sur 11 ; aucun compteur des 429 | T01 | P1 | Corrigé : mode multiprocess (`backend/gunicorn.conf.py`) ; compteur des 429 ajouté (écart 7) |
+| 6 | Healthcheck du conteneur `web` en échec (`wget: can't connect to remote host: Connection refused`), alors que le front répond | — | P4 | Corrigé : le test vise `127.0.0.1:8080` (`web/Dockerfile`, commit `5ac6249`) |
 | 7 | Une attaque depuis une seule IP est bloquée, mais ne déclenche aucune alerte : les 429 ne sont pas comptés (constaté le 2026-12-26) | T01 | P1 | Corrigé : compteur `secondemand_auth_login_total{result="bloque"}`, inclus dans l'alerte T01 (test `test_mfa_attente_et_blocages.py`) |
 
 ---
