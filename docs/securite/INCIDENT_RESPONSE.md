@@ -135,7 +135,7 @@ Analyste sécurité (évaluation initiale)
 | Logs Django | Erreurs 500, tentatives d'authentification échouées, exceptions | Gunicorn / stdout Docker |
 | Logs nginx | Anomalies de trafic, erreurs TLS, réponses 4xx/5xx en masse | `/var/log/nginx/` |
 | Grafana / Prometheus | Métriques applicatives : latence, taux d'erreur, saturation | Dashboard Grafana (tâche 2.x) |
-| Alerte Grafana « Anomalie de paiement (T17) » | Webhooks à signature invalide, paiements échoués | `infra/grafana/alerting/alertes.yml` |
+| Alerte Grafana « Anomalie de paiement (T04) » | Webhooks à signature invalide, paiements échoués | `infra/grafana/alerting/alertes.yml` |
 | Control Center Hyperswitch | Paiements, remboursements et webhooks en échec (consultation manuelle) | *Operations → Payments / Refunds*, *Developers → Webhooks* |
 
 ### 4.2 Signalement humain
