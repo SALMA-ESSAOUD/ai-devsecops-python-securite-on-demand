@@ -12,7 +12,8 @@ modifie l'app n'obtient rien de plus que ce que l'API lui accorde.
 
 État au 2026-12-26 : socle (P4), connexion (P1), paiement / reçus (P2) et
 catalogue / commandes / rapport (P3) faits. Connexion et paiement ont été essayés
-sur Android, la partie P3 sur iPhone ; reste l'essai de la partie P3 sur Android.
+sur Android, la partie P3 sur iPhone (pile locale, puis staging) ; reste l'essai de
+la partie P3 sur Android.
 
 | Risque | Intitulé | Porteur | Statut |
 |---|---|---|---|
@@ -237,6 +238,25 @@ appartenait à root et le dépôt d'un rapport échouait (erreur 500). Le
 
 Non vérifié pendant cet essai : le même parcours sur Android, et l'effacement du
 PDF à la déconnexion, couvert seulement par un test automatique.
+
+## Essai de la partie P3 sur le staging, avec un iPhone (2026-12-26)
+
+App ouverte dans Expo Go, reliée directement au staging en HTTPS
+(`https://56-228-156-249.sslip.io`), sans tunnel, avec un compte client créé sur
+le staging. Commande suivie : `589311d3-219e-4291-8b23-1ed896cba79f`.
+
+| Essai | Résultat | Capture |
+|---|---|---|
+| Suivre une commande passée et payée sur le site | « Payée » dans l'app, avec le périmètre et le montant du site | [voir](essai-mobile-p3/captures/staging-commande-payee.jpg) |
+| Suivre la mission après le dépôt du rapport | « Livrée », chaque étape datée | [voir](essai-mobile-p3/captures/staging-mission-livree.jpg) |
+| Ouvrir le rapport PDF (M4, M6) | Empreinte vérifiée, puis PDF ouvert | [voir](essai-mobile-p3/captures/staging-rapport-ouvert.jpg) |
+
+Le paiement a été fait dans Chrome, sur ordinateur, avec la carte de test. Sur
+l'iPhone, la page de paiement échouait (« Le module de paiement n'a pas pu être
+chargé »). Cause probable, reproduite dans Chrome en simulant l'erreur de Safari : le
+SDK Hyperswitch était servi par son serveur de développement, dont le client de
+rechargement ouvre un WebSocket que notre CSP bloque. Le SDK servi depuis ne contient
+plus ce client. Le paiement depuis un iPhone reste à revérifier.
 
 ## Essai sur un vrai téléphone Android (2026-12-24)
 
