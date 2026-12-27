@@ -17,8 +17,9 @@ Test d'intrusion · Surveillance SOC · Audit cloud · Analyse de vulnérabilit�
 <p>
   <a href="#-aperçu">Aperçu</a> ·
   <a href="#-architecture">Architecture</a> ·
-  <a href="#-démarrage-rapide">Démarrage rapide</a> ·
-  <a href="#-pipeline-ci">Pipeline CI</a> ·
+  <a href="#-installation-et-exécution">Installation et exécution</a> ·
+  <a href="#-pipeline-devsecops">Pipeline DevSecOps</a> ·
+  <a href="#-documentation">Documentation</a> ·
   <a href="#-sécurité">Sécurité</a> ·
   <a href="#-contribuer">Contribuer</a>
 </p>
@@ -54,8 +55,8 @@ graph TB
         U2[📱 Mobile<br/>React Native]
     end
 
-    subgraph "DMZ — Port 8080"
-        NX[nginx 1.27<br/>Reverse proxy<br/>En-têtes de sécurité]
+    subgraph "DMZ — Port 8088 en local"
+        NX[nginx 1.31<br/>Reverse proxy<br/>En-têtes de sécurité]
     end
 
     subgraph "Réseau privé Docker"
@@ -84,7 +85,9 @@ graph TB
 |---|---|
 | **Comptes et accès** | Inscription, authentification JWT, rôles client / administrateur, MFA TOTP |
 | **Missions et rapports** | Catalogue des prestations, suivi de l'état, téléchargement sécurisé par lien signé |
-| **Paiements** | Montant calculé côté serveur, création PaymentIntent, validation webhook, émission de reçus |
+| **Paiements** | Montant calculé côté serveur, création du paiement, validation du webhook, reçus et remboursements |
+| **Audit et supervision** | Journal d'audit des actions sensibles, métriques Prometheus, tableau de bord et alertes Grafana |
+| **Chatbot** | Assistant du site, avec un modèle de langage appelé chez Groq |
 
 ---
 
@@ -93,141 +96,201 @@ graph TB
 ```
 ai-devsecops-python-securite-on-demand/
 │
-├── backend/                        # API REST (Django + DRF)
+├── backend/                        # API REST (Django 5.2 + DRF)
 │   ├── apps/
-│   │   └── health/                 # GET /api/health/ → {"status":"ok"}
-│   ├── config/
-│   │   └── settings/
-│   │       ├── base.py             # Paramètres communs (DEBUG=False par défaut)
-│   │       ├── dev.py              # Développement local
-│   │       └── prod.py             # Production (SECRET_KEY obligatoire)
-│   ├── tests/                      # pytest — sans dépendance à la DB pour /health/
-│   ├── Dockerfile                  # python:3.14-slim · utilisateur non root (UID 1001)
-│   ├── requirements.txt            # Versions figées et vérifiées
-│   └── ruff.toml                   # Linter Python
+│   │   ├── accounts/  auth/        # Utilisateurs, connexion JWT, MFA TOTP
+│   │   ├── audit/                  # Journal d'audit
+│   │   ├── catalogue/  missions/   # Offres, commandes et suivi des missions
+│   │   ├── rapports/               # Rapports chiffrés (AES-256-GCM)
+│   │   ├── payments/               # Paiements Hyperswitch, reçus, remboursements
+│   │   ├── chatbot/                # Assistant du site
+│   │   └── common/  health/        # Code partagé, GET /api/health/
+│   ├── config/settings/            # base.py, dev.py, prod.py
+│   ├── tests/                      # Tests pytest
+│   ├── Dockerfile
+│   └── requirements.txt            # Versions figées
 │
-├── web/                            # Front-end (React 19 · Vite 8 · TypeScript 7)
-│   ├── src/
-│   │   ├── App.tsx                 # Appel /api/health/ · affichage du statut
-│   │   └── main.tsx
-│   ├── Dockerfile                  # Build multi-étapes · nginx:1.27-alpine non root
-│   ├── nginx.conf                  # Port 8080 · SPA routing
-│   └── vite.config.ts              # Proxy /api/ → localhost:8000 en dev
+├── web/                            # Site (React 19, Vite, TypeScript)
+│   ├── src/                        # Pages, client API et tests Vitest
+│   └── Dockerfile
 │
-├── mobile/                         # Application React Native Expo (Expo, écrans connexion, catalogue, paiement, reçus)
+├── mobile/                         # Application React Native (Expo) : voir mobile/README.md
+├── tests-navigateur/               # Tests de la CSP dans Chromium (Playwright)
 │
 ├── infra/
-│   └── nginx/
-│       └── nginx.conf              # Reverse proxy · X-Frame-Options · nosniff · Referrer-Policy
+│   ├── nginx/                      # Reverse proxy, en-têtes de sécurité, HTTPS
+│   ├── prometheus/  grafana/       # Supervision, tableau de bord et alertes
+│   ├── terraform-aws/              # Infrastructure AWS
+│   └── terraform/                  # Variante Azure
 │
 ├── docs/
-│   └── threat-model/               # Modèle de menaces STRIDE v0.9 (32 menaces · T01–T32)
+│   ├── guide-deploiement.md        # Déploiement local, staging et production
+│   ├── threat-model/               # Modèle de menaces STRIDE et traçabilité
+│   ├── securite/                   # OWASP, ASVS, ZAP, Burp, paiement, incidents
+│   └── devsecops/                  # Pré-commit, correctifs, collaboration
 │
 ├── .github/
-│   ├── workflows/
-│   │   └── ci.yml                  # Lint · Tests · Build Docker (SHA 40 car. épinglés)
-│   ├── CODEOWNERS                  # Revue obligatoire : @SALMA-ESSAOUD
-│   └── pull_request_template.md    # Checklist sécurité liée au modèle de menaces
+│   ├── workflows/                  # Les 14 workflows de la pipeline
+│   ├── scripts/                    # Revue de code et tri des alertes par IA
+│   └── CODEOWNERS                  # Propriétaire de chaque dossier
 │
-├── docker-compose.yml              # Services : db · backend · web · nginx
-├── .env.example                    # Template des variables d'environnement
-└── .gitignore
+├── .semgrep/  .gitleaks.toml  .pre-commit-config.yaml   # Règles de sécurité
+├── docker-compose.yml              # db, backend, web, nginx, prometheus, grafana
+├── docker-compose.hyperswitch.yml  # Raccordement à Hyperswitch (paiement)
+├── docker-compose.https.yml        # HTTPS sur le staging
+└── .env.example                    # Modèle des variables d'environnement
 ```
 
 ---
 
-## 🚀 Démarrage rapide
+## 🚀 Installation et exécution
 
 ### Prérequis
 
-- [Docker](https://docs.docker.com/get-docker/) ≥ 24 et Docker Compose v2
 - [Git](https://git-scm.com/)
+- [Docker](https://docs.docker.com/get-docker/) ≥ 24 avec Docker Compose v2
+- 8 Go de mémoire au moins pour lancer aussi Hyperswitch
 
-### 1 — Cloner le dépôt
+Les commandes sont écrites pour un terminal Bash. Sous Windows, utiliser Git Bash ou WSL.
+
+### 1. Cloner le dépôt
 
 ```bash
-git clone git@github.com:SALMA-ESSAOUD/ai-devsecops-python-securite-on-demand.git
+git clone https://github.com/SALMA-ESSAOUD/ai-devsecops-python-securite-on-demand.git
 cd ai-devsecops-python-securite-on-demand
 ```
 
-### 2 — Configurer l'environnement
+### 2. Configurer l'environnement
 
 ```bash
 cp .env.example .env
-# Ouvrir .env et remplacer toutes les valeurs "changeme-"
+openssl rand -base64 48                       # valeur de DJANGO_SECRET_KEY
+openssl rand -base64 32 | tr '+/' '-_'        # clé de chiffrement des rapports
 ```
 
-### 3 — Démarrer tous les services
+Ouvrir `.env` et renseigner :
+
+| Variable | Valeur | Obligatoire |
+|---|---|---|
+| `DJANGO_SECRET_KEY` | Première valeur générée | Oui |
+| `POSTGRES_PASSWORD` | Un mot de passe au choix | Oui |
+| `RAPPORTS_CLES` | `v1:` suivi de la deuxième valeur générée | Oui, sinon le dépôt d'un rapport échoue |
+| `GRAFANA_ADMIN_PASSWORD` | Un mot de passe au choix | Oui |
+| `APP_PORT` | Port du site, `8088` par défaut dans `.env.example` | Déjà rempli |
+| `GROQ_API_KEY` | Clé API Groq | Seulement pour le chatbot |
+| `HYPERSWITCH_*` et `VITE_HYPERSWITCH_*` | Voir l'étape 5 | Seulement pour le paiement |
+| `ALERTES_*` | Voir le [guide de déploiement](docs/guide-deploiement.md) | Seulement pour les e-mails |
+
+Le fichier `.env` ne doit jamais être commité.
+
+### 3. Démarrer l'application
 
 ```bash
-docker compose up --build
+docker compose up --build -d
+docker compose ps                             # les six services doivent être « Up »
 ```
 
-| Service | URL |
+Les migrations et les quatre offres du catalogue sont créées au premier démarrage.
+
+| Service | Adresse |
 |---|---|
-| Application complète | http://localhost:8080 |
-| Endpoint de santé API | http://localhost:8080/api/health/ |
+| Site | http://localhost:8088 |
+| Santé de l'API | http://localhost:8088/api/health/ |
+| Documentation de l'API (Swagger) | http://localhost:8088/api/schema/swagger-ui/ |
+| Grafana (compte `admin`) | http://localhost:3000 |
 
-### Développement backend (hors Docker)
+### 4. Créer les comptes
+
+Un compte client se crée sur le site, avec la page « Inscription ». Un compte administrateur se crée en ligne de commande :
 
 ```bash
+docker compose exec backend python manage.py createsuperuser
+```
+
+L'administrateur doit ensuite activer le second facteur (MFA) dans le site : sans lui, l'API refuse les pages d'administration.
+
+### 5. Activer le paiement (Hyperswitch)
+
+Sans cette étape, l'application fonctionne, mais le paiement échoue.
+
+1. Installer Hyperswitch, puis récupérer ses clés et configurer le webhook : [guide du paiement](docs/securite/PAIEMENT_HYPERSWITCH.md), sections 2 à 4.
+2. Reporter les clés dans `.env`.
+3. Relancer l'application avec le deuxième fichier Compose :
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.hyperswitch.yml up --build -d
+```
+
+Carte de test acceptée : `4242 4242 4242 4242`, avec une date future et un CVV quelconque.
+
+### 6. Lancer l'application mobile
+
+Prérequis : Node.js 22 ou plus, et Expo Go sur le téléphone.
+
+```bash
+cd mobile
+cp .env.example .env                          # adresse HTTPS de l'API
+npm install
+npx expo start
+```
+
+Scanner ensuite le QR code avec le téléphone. L'application n'accepte qu'une API en HTTPS. Détails dans [mobile/README.md](mobile/README.md).
+
+### Lancer les tests
+
+Prérequis : Python 3.14 et Node.js 24. Les tests du backend ont besoin de PostgreSQL :
+
+```bash
+# Backend
+docker run -d --name tests-db -p 5432:5432 -e POSTGRES_USER=test_user \
+  -e POSTGRES_PASSWORD=test_password -e POSTGRES_DB=test_db postgres:17-alpine
 cd backend
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-export DJANGO_SETTINGS_MODULE=config.settings.dev
-pytest                   # Tests sans base de données requise
+export POSTGRES_HOST=localhost POSTGRES_DB=test_db
+export POSTGRES_USER=test_user POSTGRES_PASSWORD=test_password
+pytest
+docker rm -f tests-db
+
+# Site (depuis la racine du dépôt)
+cd web && npm ci --ignore-scripts && npm test
+
+# Mobile (depuis la racine du dépôt)
+cd mobile && npm ci && npm test
 ```
 
-### Développement front-end (hors Docker)
+### Arrêter l'application
 
 ```bash
-cd web
-npm install
-npm run dev              # Vite démarre sur http://localhost:5173
-                         # Le proxy /api/ redirige vers http://localhost:8000
+docker compose down                           # ajouter -v pour effacer aussi les données
 ```
 
 ---
 
-## ⚙️ Pipeline CI
+## ⚙️ Pipeline DevSecOps
 
-Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se déclenche automatiquement sur chaque `push` vers `main` et sur chaque `pull_request`.
+La pipeline compte 14 workflows GitHub Actions, dans [`.github/workflows/`](.github/workflows/).
 
-```
-push / pull_request
-        │
-        ├─── lint ──────────── ruff 0.17.5
-        │                      Vérifie le style et les erreurs statiques Python
-        │
-        ├─── tests ─────────── pytest 9.2 + service PostgreSQL 17
-        │                      Route /api/health/ · non-régression
-        │
-        └─── docker-build ──── Conditionné à lint + tests
-             (needs: lint, tests)
-                                Build backend (python:3.14-slim)
-                                Build web    (node:22-alpine → nginx:1.27-alpine)
-                                push: false  ← jamais de push en CI
-```
-
-**Règles de sécurité du workflow :**
-
-| Règle | Valeur |
-|---|---|
-| Trigger interdit | `pull_request_target` — jamais utilisé |
-| Permissions workflow | `contents: read` uniquement |
-| Épinglage des actions | SHA 40 caractères (commit exact, non le tag) |
-
-<details>
-<summary>SHA des actions utilisées</summary>
-
-| Action | Version | SHA |
+| Workflow | Rôle | Déclenchement principal |
 |---|---|---|
-| `actions/checkout` | v4 | `11d5960a326750d5838078e36cf38b85af677262` |
-| `actions/setup-python` | v5 | `a26af69be951a213d495a4c3e4e4022e16d87065` |
-| `docker/setup-buildx-action` | v3 | `8d2750c68a42422c14e847fe6c8ac0403b4cbd6f` |
-| `docker/build-push-action` | v6 | `10e90e3645eae34f1e60eeb005ba3a3d33f178e8` |
+| `ci.yml` | Lint, tests du backend et du site, construction des images | PR et `main` |
+| `sast.yml` | Analyse du code : Semgrep, Bandit, ESLint | PR, `main`, chaque semaine |
+| `sca.yml` | Dépendances vulnérables et SBOM | PR, `main`, chaque semaine |
+| `secrets.yml` | Recherche de secrets avec Gitleaks | PR, `main`, chaque semaine |
+| `trivy.yml` | Analyse des images et des dépendances | PR, `main`, chaque semaine |
+| `checkov.yml` | Analyse des Dockerfiles et de Terraform | PR concernée, `main`, chaque semaine |
+| `schemathesis.yml` | Tests du contrat de l'API | PR et `main` |
+| `csp-navigateur.yml` | Tests de la CSP dans Chromium | Changement de nginx ou de ces tests |
+| `mobile.yml` | Contrôles et construction de l'application mobile | Changement dans `mobile/` |
+| `ai-review.yml` | Avis d'une IA sur la PR, sans blocage | PR |
+| `dast.yml` | Scan ZAP du staging | Chaque semaine, à la main, changement du backend |
+| `cd-staging.yml` | Déploiement du staging | Après une CI réussie sur `main` |
+| `cd-production.yml` | Déploiement de la production | À la main, avec approbation |
+| `projet.yml` | Ajout des issues et des PR au tableau de l'équipe | Nouvelle issue ou PR |
 
-</details>
+Les actions sont épinglées par leur SHA complet et `pull_request_target` n'est jamais utilisé. Les mêmes contrôles de code et de secrets peuvent tourner avant chaque commit : [installation des hooks](docs/devsecops/PRE_COMMIT.md).
+
+Le déploiement sur AWS avec Terraform est décrit dans le [guide de déploiement](docs/guide-deploiement.md).
 
 ---
 
@@ -267,13 +330,27 @@ Exemples de menaces majeures et de leur test :
 
 ---
 
+## 📚 Documentation
+
+| Document | Contenu |
+|---|---|
+| [Guide de déploiement](docs/guide-deploiement.md) | Local, staging et production |
+| [Paiement Hyperswitch](docs/securite/PAIEMENT_HYPERSWITCH.md) | Installation, clés, cartes de test |
+| [Modèle de menaces](docs/threat-model/THREAT_MODEL.md) | Méthode STRIDE et contre-mesures |
+| [OWASP web et API](docs/securite/OWASP_WEB_API.md), [mobile](docs/securite/OWASP_MOBILE.md), [LLM](docs/securite/OWASP_LLM.md) | Mesures et preuves par risque |
+| [ASVS](docs/securite/ASVS.md) | Grille de vérification |
+| [Résultats ZAP](docs/securite/ZAP_RESULTATS.md) et [Burp](docs/securite/BURP_RAPPORT.md) | Tests dynamiques et manuels |
+| [Code généré par IA](docs/securite/CODE_GENERE_IA.md) | Règles de vérification |
+
+---
+
 ## 🤝 Contribuer
 
 1. Créer une branche depuis `main`
 2. Ouvrir une **pull request** — le template s'affiche automatiquement
 3. Remplir la **checklist de sécurité** et indiquer la menace concernée (T01–T32)
-4. Le CI doit passer intégralement (lint + tests + build)
-5. La revue de `@SALMA-ESSAOUD` est requise (CODEOWNERS)
+4. Les contrôles obligatoires de la pipeline doivent passer
+5. La revue du propriétaire de chaque dossier modifié est requise ([CODEOWNERS](.github/CODEOWNERS))
 
 ---
 
